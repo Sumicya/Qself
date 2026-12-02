@@ -117,8 +117,6 @@ private class MsgListUnderScroll(
     private val origRecyclerBottom = recycler.paddingBottom
     /** 记着挂在**哪一个** observer 上，而不是「挂过没有」。换代后旧登记失效，boolean 会挡住重挂。 */
     private var watchingOn: ViewTreeObserver? = null
-    /** 主线程每帧都要取一次窗口坐标，复用同一个数组，不每帧新建。 */
-    private val at = IntArray(2)
     /** 是否已经接管过这块消息区：没接管过就不要在 restore 里改回别的几何。 */
     private var active = false
     /** 为「从 y=0 铺下来」自己加过的位移，关开关时按这个数还回去。 */
@@ -191,6 +189,7 @@ private class MsgListUnderScroll(
      */
     private fun syncGeometry() {
         if (recycler.height <= 0) return
+        val at = IntArray(2) // 每帧取一次窗口坐标；只在本次调用内用，不必留成字段
         if (on("玻璃底栏") && aioHeaderBottom() > 0) {
             group.getLocationInWindow(at)
             val inset = topInsetPx()
@@ -203,7 +202,7 @@ private class MsgListUnderScroll(
                 group.getLocationInWindow(at)
             }
         } else {
-            at[1] = group.top
+            group.getLocationInWindow(at)
         }
         val groupTop = at[1]
         val groupBottom = groupTop + group.height
