@@ -219,7 +219,6 @@ class Glass(
     internal fun recordBehind(rc: Canvas, useTightBounds: Boolean = false) {
         // 底色只可能从玻璃板正下方那一带透出来。圈出这一带的全局矩形，逐个兄弟视图裁到它里面再画：
         // 否则消息列表会被整张重画一遍（真机 122Hz 下这就是帧预算的大头）。
-        val margin = if (kernel != null) 40 * dp else pad.toFloat()
         bandGlobal.set(bounds)
         if (bandGlobal.isEmpty || !useTightBounds) bandGlobal.set(0f, 0f, host.width.toFloat(), host.height.toFloat())
         bandGlobal.inset(-margin, -margin)
@@ -277,14 +276,20 @@ class Glass(
         return z < hostZ || (z == hostZ && index < hostIndex)
     }
 
+    /**
+     * 采样余量：走 KernelBar 时多留一圈（它自己往外扩 40dp），普通玻璃 12dp 够用。
+     * 算术见构造时的 [margin]，overlaps() 每个兄弟视图都要读它，不重算。
+     */
+    private val margin: Float = if (kernel != null) 40 * dp else pad.toFloat()
+
     private fun overlaps(v: View, useTightBounds: Boolean = true): Boolean {
         if (v.width <= 0 || v.height <= 0) return false
         overlapMatrix.reset()
         v.transformMatrixToGlobal(overlapMatrix); host.transformMatrixToLocal(overlapMatrix)
         overlapRect.set(0f, 0f, v.width.toFloat(), v.height.toFloat())
         overlapMatrix.mapRect(overlapRect)
-        val margin = if (kernel != null) 40 * dp else pad.toFloat()
         val b = bounds
+        // 和 recordBehind 圈的是同一带，余量必须一样，不然会画了裁掉 / 该画的没画。
         val l = (if (useTightBounds && !b.isEmpty) b.left else 0) - margin
         val t = (if (useTightBounds && !b.isEmpty) b.top else 0) - margin
         val r = (if (useTightBounds && !b.isEmpty) b.right else host.width) + margin
