@@ -84,7 +84,10 @@ fun featureGroupGaps(): List<String> {
         grouped.groupBy { it }.filter { it.value.size > 1 }.keys.map { "开关被分进多个组：$it" }
 }
 
-/** libxposed 入口。功能默认开启；配置入口在 QQ 主页独立设置短胶囊中，实际生效受对象生命周期限制。 */
+/**
+ * libxposed 入口。功能默认开启；配置入口在 QQ 主页独立设置短胶囊中，实际生效受对象生命周期限制。
+ * 三条进入路径（首次加载 / 热重载接棒 / 热重载重装）都收敛到 [install]，只在那里写两个全局句柄。
+ */
 class Qself : XposedModule() {
     private var process = ""
     private var installed: ClassLoader? = null
@@ -105,12 +108,14 @@ class Qself : XposedModule() {
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
-        var uninstallFailed = false
-        param.oldHookHandles.forEach { handle -> runCatching { handle.unhook() }.onFailure {
-            uninstallFailed = true
-            xposed.log(android.util.Log.ERROR, "Diag", "旧钩子卸载失败；停止新代安装，请强行停止 QQ 后再打开", it)
-        } }
-        if (uninstallFailed) return
+        // 旧钩子必须全部卸干净才装新代，否则同一方法上挂两套拦截器。
+        // 这里不能用 xposed.log：新一代的 onHotReloaded 可能早于 install() 跑，xposed 还没赋值，
+        // 直接访问会抛 UninitializedPropertyAccessException —— 报错路径自己先崩。log() 里各自兜住。
+        val stuck = param.oldHookHandles.mapNotNull { handle -> runCatching { handle.unhook() }.exceptionOrNull() }
+        if (stuck.isNotEmpty()) {
+            log("旧钩子卸载失败 ${stuck.size} 个；停止新代安装，请强行停止 QQ 后再打开", stuck.first())
+            return
+        }
         process = param.processName
         (param.savedInstanceState as? ClassLoader)?.let(::install)
     }
@@ -123,15 +128,16 @@ class Qself : XposedModule() {
     }
 }
 
+/** 装全部功能。每项单独 try，一项失败只记进 [failed]，不连累后面的。 */
 internal fun installAll(processName: String, classLoader: ClassLoader, main: Boolean = processName == "com.tencent.mobileqq") {
     failed.clear(); failures.clear()
     val report = StringBuilder("init ${BuildConfig.VERSION_NAME}")
     for (f in features) if (!f.main || main) report.append(installOne(f))
     feature = null // 视图扫描不归任何开关管，自带名字
     if (main) runCatching { installFeature(null, ::looks) }.onFailure { log("视图扫描安装失败", it) }
-    frameEventSink = ::recordQselfEvent // 帧率采样：导出日志里才有真机数字而不是自评
+    frameEventSink = ::recordQselfEvent
     runCatching { FrameMeter.install() }.onFailure { log("帧率采样安装失败", it) }
-    runCatching { stallWatch() }.onFailure { log("主线程计时安装失败", it) } // 谁不让出帧
+    runCatching { stallWatch() }.onFailure { log("主线程计时安装失败", it) }
     log(report.toString()); featureGroupGaps().forEach { log(it) }
 }
 
