@@ -254,16 +254,46 @@ private fun fmt(pattern: String, value: Double): String = String.format(java.uti
 private fun fmt(pattern: String, value: Float): String = String.format(java.util.Locale.US, pattern, value)
 private fun frameStamp(): String = synchronized(stampFormat) { stampFormat.format(java.util.Date()) }
 
+/**
+ * 一段观测窗口的累加器。
+ *
+ * 原来窗口统计（wFrames/wJank/wStall/wWorst/wSum/wStart/wMain*）和手势统计
+ * （gFrames/gJank/gStall/gWorst/gSum/gStart）是两套一模一样的字段、两处一模一样的累加，
+ * 加一个指标要记得改两遍，漏一处就是静默错数。这里只有一份。
+ *
+ * 全部是 double/float 累加，不分配对象：add() 在每帧的绘制回调里跑。
+ */
+private class Span {
+    var frames = 0
+    var jank = 0
+    var stall = 0
+    var worstMs = 0f
+    var sumMs = 0.0
+    var start = ""
+    var mainMs = 0.0
+    var mainCount = 0.0
+
+    val avgMs: Double get() = if (frames > 0) sumMs / frames else 0.0
+
+    /** 记一帧。[jankBudget] 由调用方算好传进来，预算随刷新率变，不在这里重复算。 */
+    inline fun add(dtMs: Float, jankBudget: Float) {
+        frames++
+        sumMs += dtMs
+        if (dtMs > jankBudget) jank++
+        if (dtMs > FRAME_STALL_MS) stall++
+        if (dtMs > worstMs) worstMs = dtMs
+    }
+}
+
 internal object FrameMeter {
     /** 单测与热重载用：清空累计重新采样。两条用例共用同一个采样器，不重置就会互相污染。 */
     @Synchronized
     fun reset() {
         ring.fill(0f); ringIdx = 0; ringSize = 0; lastNanos = 0L
         frames = 0L; janky = 0L; stalls = 0L; missed = 0L; worst = 0f; sum = 0.0
-        gap = 0; wFrames = 0; wJank = 0; wStall = 0; wWorst = 0f; wSum = 0.0; wStart = ""
+        gap = 0; window = Span()
         windows.clear(); periodMs = FRAME_BUDGET_MS
-        gOpen = false; gFrames = 0; gJank = 0; gStall = 0; gWorst = 0f; gSum = 0.0; gStart = ""; gLast = ""
-        wMainMs = 0.0; wMainN = 0.0
+        gOpen = false; gesture = Span(); gLast = ""
         MainThreadMeter.reset()
         reportFrames = 0; reportSum = 0.0
         CostMeter.reset()
@@ -279,29 +309,17 @@ internal object FrameMeter {
     private var worst = 0f
     private var missed = 0L
     private var sum = 0.0
-    private var wStart = ""
-    private var wFrames = 0
-    private var wJank = 0
-    private var wStall = 0
-    private var wWorst = 0f
-    private var wSum = 0.0
+    private var window = Span()
     private var gap = 0
     private var periodMs = FRAME_BUDGET_MS   // 这台机器的刷新周期，测出来之前按 60Hz 兜底
     private val windows = ArrayDeque<String>(FRAME_MAX_WINDOWS)
     private var reportFrames = 0
     private var reportSum = 0.0
     // 手势窗口：按下到抬起之间单独攒一份，抬手无条件写一行，滑动一次就有一次可读帧率。
+    private var gesture = Span()
     private var gOpen = false
-    private var gFrames = 0
-    private var gJank = 0
-    private var gStall = 0
-    private var gWorst = 0f
-    private var gSum = 0.0
-    private var gStart = ""
     private var gLast = ""
     private val msgDrain = DoubleArray(2)      // [0]=毫秒 [1]=条数，每帧取一次，不分配对象
-    private var wMainMs = 0.0
-    private var wMainN = 0.0
     @Volatile private var installed = false
     @Volatile private var drewSinceCallback = false
     @Volatile private var drawSignalSeen = false
@@ -314,41 +332,35 @@ internal object FrameMeter {
         if (dtMs <= 0f || dtMs > 1000f) return
         // 刷新周期从观测里取：这台机器是 120Hz 时，16.7ms 的预算会把一半掉帧漏掉。
         if (frames % FRAME_PERIOD_EVERY == 0L) refreshPeriod()
+        val budget = jankBudget()
         // 上一帧以来主线程在消息里花了多少：和帧间隔一比，就知道这帧是主线程忙掉的还是等出来的。
         MainThreadMeter.take(msgDrain)
-        wMainMs += msgDrain[0]
-        wMainN += msgDrain[1]
+        window.mainMs += msgDrain[0]
+        window.mainCount += msgDrain[1]
         frames++
         sum += dtMs
         ring[ringIdx] = dtMs
         ringIdx = (ringIdx + 1) % FRAME_RING
         if (ringSize < FRAME_RING) ringSize++
-        if (dtMs > jankBudget()) janky++
+        if (dtMs > budget) janky++
         // 掉帧只数帧数会低估：120Hz 上一帧 25ms 是错过两次同步，不是一个坏帧。
         missed += kotlin.math.round(dtMs / periodMs).toInt().coerceAtLeast(1) - 1
-        if (dtMs > FRAME_STALL_MS) stalls++
         if (dtMs > worst) worst = dtMs
-        if (wFrames == 0) wStart = frameStamp()
-        wFrames++
-        wSum += dtMs
-        if (dtMs > jankBudget()) wJank++
-        if (dtMs > wWorst) wWorst = dtMs
+        if (window.frames == 0) window.start = frameStamp()
+        window.add(dtMs, budget)
         if (gOpen) {
-            gFrames++
-            gSum += dtMs
-            if (dtMs > jankBudget()) gJank++
-            if (dtMs > FRAME_STALL_MS) gStall++
-            if (dtMs > gWorst) gWorst = dtMs
+            if (gesture.frames == 0) gesture.start = frameStamp()
+            gesture.add(dtMs, budget)
         }
         if (dtMs > FRAME_STALL_MS) {
-            wStall++
+            stalls++
             gap = 0
         } else {
             gap++
             // 卡顿段一结束就收口：一直滑的时候 stall 会把 gap 反复清零，等「连续 30 帧不卡」再收口等于永远等不到，
             // 真机日志里最卡的那几段就是这样丢的（导出的窗口全是 帧=30 掉帧=1 的静止画面）。
             // 窗口至少有 FRAME_WINDOW_MIN 帧才值得记，否则轻度卡顿会把窗口切成一堆碎片。
-            if (wStall > 0 && wFrames >= FRAME_WINDOW_MIN) closeWindow()
+            if (window.stall > 0 && window.frames >= FRAME_WINDOW_MIN) closeWindow()
         }
         // 每 60 帧吐一行归因：帧间隔归帧间隔，各环节花多久归各环节，谁在吃预算一眼可见。
         reportFrames++
@@ -357,6 +369,7 @@ internal object FrameMeter {
             val avg = reportSum / reportFrames
             reportFrames = 0
             reportSum = 0.0
+            // take() 必须每 60 帧无条件调用：它同时负责清零，放进 if 里会让没有 sink 时计数无限堆积。
             val cost = CostMeter.take()
             frameEventSink?.invoke(
                 "帧耗时 最近 60 帧 ${fmt("%.1f", avg)}ms（${fmt("%.0f", 1000.0 / avg)}fps）" +
@@ -385,23 +398,16 @@ internal object FrameMeter {
     @Synchronized fun period(): Float = periodMs
 
     private fun closeWindow() {
-        val n = wFrames
-        val jank = wJank
-        val stall = wStall
-        val worstMs = wWorst
-        val avg = if (n > 0) wSum / n else 0.0
-        val start = wStart
-        val mainMs = wMainMs
-        val mainN = wMainN
-        wFrames = 0; wJank = 0; wStall = 0; wWorst = 0f; wSum = 0.0; gap = 0; wStart = ""
-        wMainMs = 0.0; wMainN = 0.0
-        if (n < FRAME_WINDOW_MIN || (jank == 0 && stall == 0)) return
-        val main = if (mainN > 0) " 主线程=均${fmt("%.1f", mainMs / n)}ms/帧（${mainN.toInt()} 条消息）" else ""
-        val line = "帧率窗口 $start 帧=$n 平均=${fmt("%.1f", avg)}ms 掉帧=$jank(${fmt("%.0f", jank * 100.0 / n)}%) 卡顿=$stall 最长=${fmt("%.0f", worstMs)}ms$main"
+        val w = window
+        gap = 0
+        window = Span()
+        if (w.frames < FRAME_WINDOW_MIN || (w.jank == 0 && w.stall == 0)) return
+        val main = if (w.mainCount > 0) " 主线程=均${fmt("%.1f", w.mainMs / w.frames)}ms/帧（${w.mainCount.toInt()} 条消息）" else ""
+        val line = "帧率窗口 ${w.start} 帧=${w.frames} 平均=${fmt("%.1f", w.avgMs)}ms 掉帧=${w.jank}(${fmt("%.0f", w.jank * 100.0 / w.frames)}%) 卡顿=${w.stall} 最长=${fmt("%.0f", w.worstMs)}ms$main"
         while (windows.size >= FRAME_MAX_WINDOWS) windows.removeFirst()
         windows.addLast(line)
         // 只把「真有卡顿」的窗口写进 Qself 事件流，正常滑动不刷屏。
-        if (stall > 0) frameEventSink?.invoke(line)
+        if (w.stall > 0) frameEventSink?.invoke(line)
     }
 
     /** 导出日志用的一段文字：累计统计 + 最近 600 帧 + 最近若干次卡顿窗口。 */
@@ -471,16 +477,15 @@ internal object FrameMeter {
         when (action) {
             TOUCH_DOWN -> {
                 gOpen = true
-                gFrames = 0; gJank = 0; gStall = 0; gWorst = 0f; gSum = 0.0
-                gStart = frameStamp()
+                gesture = Span()
             }
             TOUCH_UP, TOUCH_CANCEL -> {
                 if (!gOpen) return
                 gOpen = false
-                if (gFrames < FRAME_GESTURE_MIN) return
-                val avg = gSum / gFrames
-                gLast = "$gStart-${frameStamp()} 帧=$gFrames 平均=${fmt("%.1f", avg)}ms（${fmt("%.0f", 1000.0 / avg)}fps）" +
-                    " 掉帧=$gJank(${fmt("%.0f", gJank * 100.0 / gFrames)}%) 卡顿=$gStall 最长=${fmt("%.0f", gWorst)}ms"
+                val g = gesture
+                if (g.frames < FRAME_GESTURE_MIN) return
+                gLast = "${g.start}-${frameStamp()} 帧=${g.frames} 平均=${fmt("%.1f", g.avgMs)}ms（${fmt("%.0f", 1000.0 / g.avgMs)}fps）" +
+                    " 掉帧=${g.jank}(${fmt("%.0f", g.jank * 100.0 / g.frames)}%) 卡顿=${g.stall} 最长=${fmt("%.0f", g.worstMs)}ms"
                 frameEventSink?.invoke("帧率手势 $gLast")
             }
         }
