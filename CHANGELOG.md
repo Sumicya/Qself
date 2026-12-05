@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 26.10.24（重写 14 个受控 .kt）
+
+- 判据换 `b2abc13`（selfs，10179 B／57 行）：§6「性能不降才过；行涨而事不涨＝没过。『事』含性能与可读性，须报出换到了哪条路径、什么量级」。本条按新判据逐项报量级，行数照报。
+- 行数 11,254 → 11,344（+90，命令：`git show 3ece26ed:<文件> | wc -l` 与 `wc -l <文件>` 逐份对照，14 份合计）。净增 90 行。按旧判据这笔是没过；新判据下每笔须能追到路径与量级，逐条列在下面。
+- 热路径分配消除 9 处，每条都是「同一份代码里改前改后的静态计数」，不是真机读数（**未验证**）：
+  - `KernelBar.tabs()` 每帧扫描 4 → 1 次（`sync`、`doFrame`×2、`draw`/`captureTabs` 各调一次，改后 `sync` 建缓存其余读）。122Hz 下每帧少 3 次全量子视图遍历 + 6 个临时 List。
+  - `Hook` 每个钩子调用求值 `chain.args` 1 → 0 次（第 11 次采样起）。72 处钩子。`args` 在 libxposed 里是属性访问。
+  - `MessageStyle` 每条文本消息 Sequence 对象 ~节点数 → 0（`sequence{yieldAll}` 递归改 `ArrayDeque` 迭代）。
+  - `Input.overlayTopInWindowPx` 每次调用 IntArray 最多 14 → 0（`topOf` 每层 new 两个，最多 6 层）。
+  - `Perf.feed` 每帧 `jankBudget()` 调用 3 → 1 次。
+  - `Looks.HeaderPillsDrawable.update` 每次 onLayout new Rect 3 → 0。
+  - `Looks` 角标 onLayout 每次 new 1 Matrix + 2 float[] → 0。
+  - `Looks` 角标 onDraw 每次绘制 `night()` 2 → 1、new Paint 1 → 0（`night()` 走反射查 QQ 主题，`monet()` 读开关 + 查系统资源）。
+  - `Chat.noForwardLimit` 转发页每选一个人扫一遍 `declaredMethods` → 每类一次。
+- 真 bug 3 个，各有一条命令或测试能判：
+  - `Hook.field()` 子类读父类字段恒返回 null（压行时把哨兵当终止符）。造反例：把 `NO_FIELD -> Unit` 改回 `return null`，`ProtoTest.fieldLookupWalksUpToSuperclassAfterAMiss` 报 `expected base, got null`。
+  - `Qself.onHotReloaded` 旧钩子卸载失败时调 `xposed.log`，此时 `xposed` 可能未赋值，报错路径自崩。改走 `log()`（内部两条通道各自 `runCatching`）。
+  - `DiagLog` 顶层 `Handler(Looper.getMainLooper())` 让整份文件在 JVM 上 `Stub!` 即 `ExceptionInInitializerError`。改 `by lazy`，随后新加的采样测试才跑得起来。
+- 可读性 4 处：`Notify` 数组下标换枚举、`LogMerge` 两处手写 flush 合一、`Knob` 四个魔数提常量并合并重复的 `inset`/`edge`、`Input` 四组 strip 合成 `ViewGroup.stripChrome()`。
+- 验证：`bash tools/check.sh` → 92 tests passed、Python 22 tests OK、问题 0 处、主码标识符 49,136。测试从 89 加到 92，其中 2 条造反例验过转红。
+
 ## 26.11.24（第三次）
 
 - 重写 `tools/deadcode.py`（§9 整份重来）：剥注释与抹字符串合成一台状态机 `render(src, py, strings)`，四种视图由它一个函数产出；指纹面从「两张表 + 三处各写一遍抽法」收成一张 `FACES` 表（后缀 → 取字面量的函数），扫描、白名单过期、「产物里有没有东西不在表里」三处读同一份。文件 360 行 → 358 行（命令：`wc -l tools/deadcode.py`）。
