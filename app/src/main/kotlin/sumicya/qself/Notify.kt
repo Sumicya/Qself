@@ -6,10 +6,8 @@ import android.app.NotificationManager
 import android.content.Context
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * 通知现代化：把 QQ 的通知换成 BigTextStyle，长消息在锁屏上不再只剩半句。
- * 只动系统标准样式；带自定义 RemoteViews 的一律放行。改写参数回填，不重调 notify。
- */
+// 通知现代化：把 QQ 的通知换成 BigTextStyle，长消息在锁屏上不再只剩半句。
+// 只动系统标准样式；带自定义 RemoteViews 的一律放行。改写参数回填，不重调 notify。
 
 /** 标题与正文上限。通知栏本身也会截断，超长只会拖慢 recoverBuilder。 */
 internal const val MODERN_TITLE_MAX = 120

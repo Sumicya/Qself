@@ -139,15 +139,6 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         posted = true; frameClock.postFrameCallback(frame)
     }
     /**
-     * 页签列表的缓存。
-     *
-     * 原来每次调用都扫一遍 strip 的子视图并 map+filter，一帧里最多调 4 次
-     * （doFrame 两次、draw 与 captureTabs 各一次）——122Hz 下就是每帧 8 个 ArrayList 的垃圾。
-     * 现在只在 sync()（每帧 pre-draw 一次，本来就要扫一遍算选中项）里重建，其余调用点读缓存。
-     *
-     * 缓存只在 synced=true 时可信：sync() 之前调用会退化成现算，保证行为不变。
-     */
-    /**
      * 页签列表缓存。原来每次调用都扫一遍 strip 并 map+filter，一帧里最多调 4 次
      * （doFrame 两次、draw 与 captureTabs 各一次）——122Hz 下每帧 8 个临时 List。
      * 现在 sync()（每帧 pre-draw，本来就要扫一遍算选中项）里重建，其余调用点读缓存。
