@@ -23,7 +23,13 @@ internal class ComponentScan(private val w: GroupRunWiring) {
     val slots = ArrayList<View>()
     val bubbles = ArrayList<BubbleSurface>()
 
+    /**
+     * 一个实例反复用：capture() 在滚动绑定的主线程上跑，每次绑定新造六个 ArrayList
+     * 是白白摊到滚动手感上的开销。调用方在安装时建一次，这里开跑先清空。
+     */
     fun run(binder: Any) {
+        avatars.clear(); avatarSlots.clear(); nicks.clear()
+        contents.clear(); slots.clear(); bubbles.clear()
         val table = w.components.invoke(w.registry.invoke(binder)) as SparseArray<*>
         val active = w.extras.get(binder) as SparseArray<*>
         val all = (0 until table.size()).map { table.valueAt(it) } +

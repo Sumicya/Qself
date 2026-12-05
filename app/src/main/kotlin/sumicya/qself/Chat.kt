@@ -1103,6 +1103,7 @@ fun groupRuns() {
     feature = null
     try {
         val w = GroupRunWiring()
+        val scan = ComponentScan(w)
         BubbleSurface.initFasterTextView(
             w.fasterViewType,
             w.fasterViewType.getDeclaredField("mIncludePad"),
@@ -1140,7 +1141,7 @@ fun groupRuns() {
             // 先释放上一轮绑定留下的 RunLayout，避免新 RunVisibility 把已被隐藏的 INVISIBLE/GONE 误存成 native。
             run.layout?.dispose()
             run.layout = runCatching {
-                val scan = ComponentScan(w).apply { run(binder) }
+                scan.run(binder)
                 val avatars = scan.avatars
                 val avatarSlots = scan.avatarSlots
                 val nicks = scan.nicks
@@ -1270,54 +1271,7 @@ fun groupRuns() {
                 chain.proceed().also { restyleTextMsgContent(chain.thisObject) }
             }
         }
-        val skinBgInfoClass = cls("com.tencent.mobileqq.aio.msglist.holder.skin.AIOBubbleSkinInfo\$BackgroundImageInfo")
-        for (minGetter in listOf("f", "g")) {
-            hook(skinBgInfoClass.getDeclaredMethod(minGetter)) { chain ->
-                if (on("气泡统一")) 0 else chain.proceed()
-            }
-        }
-        for (getterName in listOf("a", "b", "c", "d")) {
-            hook(w.holderMarginClass.getDeclaredMethod(getterName)) { chain ->
-                if (on("连发合并") || on("气泡统一")) 0 else chain.proceed()
-            }
-        }
-        for (getterName in listOf("b", "c", "d", "e")) {
-            hook(w.paddingType.getDeclaredMethod(getterName)) { chain ->
-                if (on("气泡统一")) 0 else chain.proceed()
-            }
-        }
-        for (getterName in listOf("j", "k", "l", "n", "o")) {
-            hook(w.richPaddingType.getDeclaredMethod(getterName)) { chain ->
-                if (on("气泡统一")) 0 else chain.proceed()
-            }
-        }
-        hook(w.richPaddingType.getDeclaredMethod("m")) { chain ->
-            if (on("气泡统一")) (4 * android.content.res.Resources.getSystem().displayMetrics.density).roundToInt() else chain.proceed()
-        }
-        fun compactBubblePadding(target: Any) {
-            if (!on("气泡统一")) return
-            // 外层 BubbleSurface 已设置统一的四周 5dp 内边距，内层 skin.padding 必须置 0 防止双重叠加。
-            w.padLeft.setInt(target, 0)
-            w.padRight.setInt(target, 0)
-            w.padTop.setInt(target, 0)
-            w.padBottom.setInt(target, 0)
-        }
-        hook(w.paddingCalc) { chain ->
-            chain.proceed().also { compactBubblePadding(chain.thisObject) }
-        }
-        hook(w.richPaddingCalc) { chain ->
-            chain.proceed().also {
-                compactBubblePadding(chain.thisObject)
-                if (!on("气泡统一")) return@also
-                val density = android.content.res.Resources.getSystem().displayMetrics.density
-                w.richPadLeft.setInt(chain.thisObject, 0)
-                w.richPadRight.setInt(chain.thisObject, 0)
-                w.richPadTop.setInt(chain.thisObject, 0)
-                w.richPadBottom.setInt(chain.thisObject, (4 * density).roundToInt())
-                w.richReplyTextTop.setInt(chain.thisObject, 0)
-                w.richQuoteInnerPad.setInt(chain.thisObject, 0)
-            }
-        }
+        BubblePadding(w).install()
         for (tplType in listOf(w.tplReceiver, w.tplSender)) {
             hook(tplType.getDeclaredMethod("q", java.lang.Boolean.TYPE)) { chain ->
                 chain.proceed().also {
