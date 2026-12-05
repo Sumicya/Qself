@@ -354,7 +354,7 @@ private fun collectBubbleInners(root: View, quote: View?, extras: List<View>): L
     return out
 }
 
-private class BubbleSurface(
+internal class BubbleSurface(
     surface: View,
     innerClears: List<View> = emptyList(),
     quote: View? = null,
@@ -639,7 +639,7 @@ private class BubbleSurface(
     }
 }
 
-private class ConstraintFields(params: Class<*>) {
+internal class ConstraintFields(params: Class<*>) {
     val topToTop = params.getDeclaredField("topToTop").apply { isAccessible = true }
     val topToBottom = params.getDeclaredField("topToBottom").apply { isAccessible = true }
     val bottomToBottom = params.getDeclaredField("bottomToBottom").apply { isAccessible = true }
@@ -1018,7 +1018,7 @@ internal fun releasedRunVisibility(native: Int): Int = if (native == View.INVISI
 
 private val runMeasurements = WeakHashMap<View, WeakReference<RunBinding>>()
 private val runVisibilities = WeakHashMap<View, RunVisibility>()
-private class RunVisibility(view: View) {
+internal class RunVisibility(view: View) {
     private val view = WeakReference(view)
     var native: Int = runVisibilities[view]?.native ?: view.visibility
     private var override: Int? = null
@@ -1041,7 +1041,7 @@ private class RunVisibility(view: View) {
         view.get()?.let { if (runVisibilities[it] === this) runVisibilities.remove(it) }
     }
 }
-private class RunAvatar(container: View, image: View) {
+internal class RunAvatar(container: View, image: View) {
     val container = WeakReference(container)
     val image = WeakReference(image)
     val visibility = RunVisibility(container)
@@ -1102,113 +1102,23 @@ fun groupRuns() {
     val owner = feature
     feature = null
     try {
-        val fasterViewType = cls("android.widget.FasterTextView")
-        val fasterWrapperClass = cls("com.tencent.fastertextview.wrapper.a")
-        val fasterWrapperView = fasterWrapperClass.getDeclaredMethod("g").apply { isAccessible = true }
-        val fasterWrapperSetPad = fasterWrapperClass.getDeclaredMethod("l", Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE).apply { isAccessible = true }
-        val fasterWrapperSetMinH = fasterWrapperClass.getDeclaredMethod("j", Integer.TYPE).apply { isAccessible = true }
-        val fasterWrapperSetMinW = fasterWrapperClass.getDeclaredMethod("k", Integer.TYPE).apply { isAccessible = true }
+        val w = GroupRunWiring()
         BubbleSurface.initFasterTextView(
-            fasterViewType,
-            fasterViewType.getDeclaredField("mIncludePad"),
-            fasterViewType.getDeclaredMethod("setIncludeFontPadding", java.lang.Boolean.TYPE),
-            fasterWrapperSetPad,
-            fasterWrapperSetMinH,
-            fasterWrapperSetMinW,
+            w.fasterViewType,
+            w.fasterViewType.getDeclaredField("mIncludePad"),
+            w.fasterViewType.getDeclaredMethod("setIncludeFontPadding", java.lang.Boolean.TYPE),
+            w.fasterWrapperSetPad,
+            w.fasterWrapperSetMinH,
+            w.fasterWrapperSetMinW,
         )
-        val adapter = cls("com.tencent.aio.part.root.panel.content.firstLevel.msglist.mvx.vb.ui.adapter.a")
-        val data = adapter.getMethod("d0")
-        val head = adapter.getMethod("i0")
-        val differ = cls("com.tencent.aio.part.root.panel.content.firstLevel.msglist.mvx.vb.ui.adapter.differ.AutoCancelAsyncListDiffer")
-        val current = differ.getDeclaredMethod("u")
-        val committed = differ.getDeclaredMethod("j", List::class.java,
-            cls("com.tencent.aio.part.root.panel.content.firstLevel.msglist.mvx.vb.ui.adapter.differ.e"))
-        val differAdapters = WeakHashMap<Any, WeakReference<Any>>()
-        val vb = cls("com.tencent.mobileqq.aio.msglist.holder.AIOBubbleMsgItemVB")
-        val vbRoot = vb.getMethod("s1")
-        val vbTemplate = vb.getDeclaredField("d").apply { isAccessible = true }
-        val templateClass = cls("com.tencent.mobileqq.aio.msglist.holder.template.n")
-        val tplAvatar = templateClass.getDeclaredMethod("a")
-        val tplContent = templateClass.getDeclaredMethod("b")
-        val tplNick = templateClass.getDeclaredMethod("e")
-        val tplTail = templateClass.getDeclaredMethod("i")
-        val tplHead = templateClass.getDeclaredMethod("u")
-        val tplReceiver = cls("com.tencent.mobileqq.aio.msglist.holder.template.g")
-        val tplSender = cls("com.tencent.mobileqq.aio.msglist.holder.template.l")
-        val registry = vb.getMethod("o1")
-        val components = cls("com.tencent.mobileqq.aio.msglist.holder.g").getMethod("get")
-        val component = cls("com.tencent.mobileqq.aio.msglist.holder.component.c")
-        val componentRoot = component.getMethod("f1")
-        val componentBubble = component.getMethod("h1")
-        val componentSlot = component.getMethod("i1")
-        val extras = vb.getDeclaredField("G").apply { isAccessible = true }
-        val constraints = cls("androidx.constraintlayout.widget.ConstraintLayout")
-        val params = cls("androidx.constraintlayout.widget.ConstraintLayout\$LayoutParams")
-        val constraintFields = ConstraintFields(params)
-        val widget = params.getDeclaredMethod("getConstraintWidget")
-        val widgetType = cls("androidx.constraintlayout.solver.widgets.ConstraintWidget")
-        val widgetY = widgetType.getDeclaredMethod("getY")
-        val widgetHeight = widgetType.getDeclaredMethod("getHeight")
-        val measured = View::class.java.getDeclaredMethod("setMeasuredDimension", Integer.TYPE, Integer.TYPE)
-            .apply { isAccessible = true }
-        val avatarType = cls("com.tencent.mobileqq.aio.msglist.holder.component.avatar.AIOAvatarContentComponent")
-        // 真包 C1 的访问标记为 0x12（private final），getMethod 只查 public 会使整项安装失败。
-        val avatarImage = avatarType.method("C1").apply { isAccessible = true }
-        val avatarLongClick = avatarType.getDeclaredMethod("w1", avatarType, View::class.java).apply { isAccessible = true }
-        hook(avatarLongClick) { chain ->
+        // 连发头像长按：命中后补一次震动，原逻辑其余部分不动。
+        hook(w.avatarLongClick) { chain ->
             val res = chain.proceed()
             if (res == true && on("连发合并")) {
                 (chain.args.getOrNull(1) as? View)?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             }
             res
         }
-        val nickType = cls("com.tencent.mobileqq.aio.msglist.holder.component.nick.pit.AIONickComponentV2")
-        val slotNickType = cls("com.tencent.mobileqq.aio.msglist.holder.component.nick.slot.AIONickComponentV4")
-        val contentType = cls("com.tencent.mobileqq.aio.msglist.holder.component.BaseContentComponent")
-        val mixType = cls("com.tencent.mobileqq.aio.msglist.holder.base.BaseMixContentComponent")
-        val mixFgGetter = mixType.getDeclaredMethod("j2").apply { isAccessible = true }
-        val mixImagesGetter = mixType.getDeclaredMethod("l2").apply { isAccessible = true }
-        val mixTextsGetter = mixType.getDeclaredMethod("m2").apply { isAccessible = true }
-        val aioMixType = cls("com.tencent.mobileqq.aio.msglist.holder.component.mix.AIOMixContentComponent")
-        val aioMixContainerGetter = aioMixType.getDeclaredMethod("G2").apply { isAccessible = true }
-        val replyType = cls("com.tencent.mobileqq.aio.msglist.holder.component.reply.AIOReplyComponent")
-        val replyContainerGetter = replyType.getDeclaredMethod("f3").apply { isAccessible = true }
-        val textType = cls("com.tencent.mobileqq.aio.msglist.holder.component.text.AIOTextContentComponent")
-        val textContentGetter = textType.getDeclaredMethod("k2").apply { isAccessible = true }
-        val textMsgContentType = cls("com.tencent.mobileqq.aio.msg.TextMsgContent")
-        val textFgField = textMsgContentType.getDeclaredField("b").apply { isAccessible = true }
-        val textSelectableField = textMsgContentType.getDeclaredField("c").apply { isAccessible = true }
-        val textLinearField = textMsgContentType.getDeclaredField("d").apply { isAccessible = true }
-        val textWrapperField = textMsgContentType.getDeclaredField("e").apply { isAccessible = true }
-        val textRelField = textMsgContentType.getDeclaredField("f").apply { isAccessible = true }
-        val textViewGetter = textMsgContentType.getDeclaredMethod("l").apply { isAccessible = true }
-        val aiMsgClass = cls("com.tencent.mobileqq.aio.msg.ai")
-        val textUpdateBubble = textMsgContentType.getDeclaredMethod("H", aiMsgClass).apply { isAccessible = true }
-        val textBindEntry = textMsgContentType.getDeclaredMethod("e", aiMsgClass).apply { isAccessible = true }
-        val textApplyPadR = textMsgContentType.getDeclaredMethod("r", cls("com.tencent.mobileqq.aio.msglist.holder.skin.AIOBubbleSkinInfo"), aiMsgClass).apply { isAccessible = true }
-        val textApplyPadS = textMsgContentType.getDeclaredMethod("s", cls("com.tencent.mobileqq.aio.msglist.holder.skin.AIOBubbleSkinInfo"), aiMsgClass).apply { isAccessible = true }
-        val textAddExtA = textMsgContentType.getDeclaredMethod("A", View::class.java, aiMsgClass, Integer.TYPE).apply { isAccessible = true }
-        val textUpdateRichF = textMsgContentType.getDeclaredMethod("F", aiMsgClass, cls("com.tencent.qqnt.kernel.nativeinterface.LinkInfo")).apply { isAccessible = true }
-        val pttType = cls("com.tencent.mobileqq.aio.msglist.holder.component.ptt.AIOPttContentComponent")
-        val unsupportType = cls("com.tencent.mobileqq.aio.msglist.holder.component.text.AIOUnsuportContentComponent")
-        val unsupportTextGetter = unsupportType.getDeclaredMethod("Y1").apply { isAccessible = true }
-        val skinInfoType = cls("com.tencent.mobileqq.aio.msglist.holder.skin.AIOBubbleSkinInfo")
-        val msgItemClass = cls("com.tencent.mobileqq.aio.msg.AIOMsgItem")
-        val paddingType = cls("com.tencent.mobileqq.aio.msglist.holder.skin.padding.j")
-        val paddingCalc = paddingType.getDeclaredMethod("a", msgItemClass)
-        val padLeft = paddingType.getDeclaredField("a").apply { isAccessible = true }
-        val padRight = paddingType.getDeclaredField("b").apply { isAccessible = true }
-        val padTop = paddingType.getDeclaredField("c").apply { isAccessible = true }
-        val padBottom = paddingType.getDeclaredField("d").apply { isAccessible = true }
-        val richPaddingType = cls("com.tencent.mobileqq.aio.msglist.holder.skin.padding.h")
-        val richPaddingCalc = richPaddingType.getDeclaredMethod("a", msgItemClass)
-        val richPadLeft = richPaddingType.getDeclaredField("j").apply { isAccessible = true }
-        val richPadRight = richPaddingType.getDeclaredField("k").apply { isAccessible = true }
-        val richPadTop = richPaddingType.getDeclaredField("l").apply { isAccessible = true }
-        val richPadBottom = richPaddingType.getDeclaredField("m").apply { isAccessible = true }
-        val richReplyTextTop = richPaddingType.getDeclaredField("n").apply { isAccessible = true }
-        val richQuoteInnerPad = richPaddingType.getDeclaredField("o").apply { isAccessible = true }
-        val holderMarginClass = cls("com.tencent.mobileqq.aio.msglist.holder.c")
         val bindingVB = ThreadLocal<Boolean>()
         var reported = false
         var warned = false
@@ -1230,119 +1140,45 @@ fun groupRuns() {
             // 先释放上一轮绑定留下的 RunLayout，避免新 RunVisibility 把已被隐藏的 INVISIBLE/GONE 误存成 native。
             run.layout?.dispose()
             run.layout = runCatching {
-                val table = components.invoke(registry.invoke(binder)) as SparseArray<*>
-                val active = extras.get(binder) as SparseArray<*>
-                val all = (0 until table.size()).map { table.valueAt(it) } +
-                    (0 until active.size()).map { active.valueAt(it) }
-                val avatars = ArrayList<RunAvatar>()
-                val avatarSlots = ArrayList<View>()
-                val nicks = ArrayList<View>()
-                val contents = ArrayList<View>()
-                val slots = ArrayList<View>()
-                val bubbles = ArrayList<BubbleSurface>()
-                // 主表 + 已激活附加表 G；不是把未创建容器的 f.a 全部拿来猜。
-                for (c in all.filterNotNull().distinct()) {
-                    when {
-                        avatarType.isInstance(c) -> {
-                            val view = componentRoot.invoke(c) as? View ?: continue
-                            val image = avatarImage.invoke(c) as? View ?: continue
-                            (componentSlot.invoke(c) as? View)?.let { avatarSlots.add(it) }
-                            if (avatars.none { it.container.get() === view }) avatars.add(RunAvatar(view, image))
-                        }
-                        (nickType.isInstance(c) || slotNickType.isInstance(c)) -> (componentSlot.invoke(c) as? View)?.let { nicks.add(it) }
-                        contentType.isInstance(c) -> {
-                            val rootView = componentRoot.invoke(c) as? View
-                            val bubbleView = runCatching { componentBubble.invoke(c) as? View }.getOrNull()
-                            (rootView ?: bubbleView)?.let { contents.add(it) }
-                            // VB.H1 改的是 component.i1().layoutParams.topMargin，不是 VB 根视图。
-                            (componentSlot.invoke(c) as? View)?.let { slots.add(it) }
-                            if (mixType.isInstance(c) && rootView != null) {
-                                val inners = ArrayList<View>()
-                                val wrappers = ArrayList<Any>()
-                                bubbleView?.let(inners::add)
-                                (runCatching { mixFgGetter.invoke(c) as? View }.getOrNull())?.let(inners::add)
-                                if (aioMixType.isInstance(c)) {
-                                    (runCatching { aioMixContainerGetter.invoke(c) as? View }.getOrNull())?.let(inners::add)
-                                }
-                                if (rootView is ViewGroup && rootView.childCount > 0) {
-                                    rootView.getChildAt(0)?.let(inners::add)
-                                }
-                                (runCatching { mixTextsGetter.invoke(c) as? Iterable<*> }.getOrNull())?.forEach { w ->
-                                    if (w != null) wrappers.add(w)
-                                    (runCatching { w?.let { fasterWrapperView.invoke(it) as? View } }.getOrNull())?.let(inners::add)
-                                }
-                                (runCatching { mixImagesGetter.invoke(c) as? Iterable<*> }.getOrNull())?.forEach { iv ->
-                                    (iv as? View)?.let(inners::add)
-                                }
-                                val quote = if (replyType.isInstance(c)) {
-                                    val replyBox = (runCatching { replyContainerGetter.invoke(c) as? ViewGroup }.getOrNull())
-                                        ?: (rootView as? ViewGroup)?.getChildAt(0) as? ViewGroup
-                                    replyBox?.let(inners::add)
-                                    val q = replyBox?.findViewById<View>(0x7f0a5c31) ?: replyBox?.getChildAt(0)
-                                    (q as? ViewGroup)?.findViewById<View>(0x7f0a5c11)?.let(inners::add)
-                                    q
-                                } else null
-                                bubbles.add(BubbleSurface(rootView, inners, quote, fasterWrappers = wrappers))
-                            } else if (textType.isInstance(c) && (rootView ?: bubbleView) != null) {
-                                val tmc = runCatching { textContentGetter.invoke(c) }.getOrNull()
-                                val fg = runCatching { tmc?.let { textFgField.get(it) as? View } }.getOrNull()
-                                val sel = runCatching { tmc?.let { textSelectableField.get(it) as? View } }.getOrNull()
-                                val linear = runCatching { tmc?.let { textLinearField.get(it) as? View } }.getOrNull()
-                                val rel = runCatching { tmc?.let { textRelField.get(it) as? View } }.getOrNull()
-                                val wrapper = runCatching { tmc?.let { textWrapperField.get(it) } }.getOrNull()
-                                val tv = runCatching { tmc?.let { textViewGetter.invoke(it) as? View } }.getOrNull()
-                                val surfaceTarget = rootView ?: bubbleView!!
-                                bubbles.add(
-                                    BubbleSurface(
-                                        surfaceTarget,
-                                        listOfNotNull(bubbleView, fg, sel, linear, rel, tv),
-                                        fasterWrappers = listOfNotNull(wrapper),
-                                    )
-                                )
-                            } else if (pttType.isInstance(c) && (bubbleView ?: rootView) != null) {
-                                val surfaceTarget = rootView ?: bubbleView!!
-                                val inners = if (rootView != null && bubbleView != null && rootView !== bubbleView) listOf(bubbleView) else emptyList()
-                                bubbles.add(BubbleSurface(surfaceTarget, inners))
-                            } else if (unsupportType.isInstance(c)) {
-                                (runCatching { unsupportTextGetter.invoke(c) as? View }.getOrNull())?.let { tv ->
-                                    bubbles.add(BubbleSurface(tv, compactPadding = true))
-                                }
-                            }
-                        }
-                    }
-                }
-                val rootView = vbRoot.invoke(binder) as View
-                val tpl = runCatching { vbTemplate.get(binder) }.getOrNull()
-                val isBubbleRow = tpl != null && (tplReceiver.isInstance(tpl) || tplSender.isInstance(tpl))
+                val scan = ComponentScan(w).apply { run(binder) }
+                val avatars = scan.avatars
+                val avatarSlots = scan.avatarSlots
+                val nicks = scan.nicks
+                val contents = scan.contents
+                val slots = scan.slots
+                val bubbles = scan.bubbles
+                val rootView = w.vbRoot.invoke(binder) as View
+                val tpl = runCatching { w.vbTemplate.get(binder) }.getOrNull()
+                val isBubbleRow = tpl != null && (w.tplReceiver.isInstance(tpl) || w.tplSender.isInstance(tpl))
                 // 居中灰字提示（template.m，含撤回后的「你撤回了一条消息」）不生成 RunLayout，保持原生居中且不进入连发浮绘。
                 if (!isBubbleRow) {
                     runMeasurements.remove(rootView)
                     null
                 } else {
-                    val avSlot = runCatching { tplAvatar.invoke(tpl) as? View }.getOrNull() ?: avatarSlots.firstOrNull()
-                    val ctSlot = runCatching { tplContent.invoke(tpl) as? View }.getOrNull() ?: slots.firstOrNull()
-                    val nkSlot = runCatching { tplNick.invoke(tpl) as? View }.getOrNull() ?: nicks.firstOrNull()
-                    val tlSlot = runCatching { tplTail.invoke(tpl) as? View }.getOrNull()
-                    val hdSlot = runCatching { tplHead.invoke(tpl) as? View }.getOrNull()
+                    val avSlot = runCatching { w.tplAvatar.invoke(tpl) as? View }.getOrNull() ?: avatarSlots.firstOrNull()
+                    val ctSlot = runCatching { w.tplContent.invoke(tpl) as? View }.getOrNull() ?: slots.firstOrNull()
+                    val nkSlot = runCatching { w.tplNick.invoke(tpl) as? View }.getOrNull() ?: nicks.firstOrNull()
+                    val tlSlot = runCatching { w.tplTail.invoke(tpl) as? View }.getOrNull()
+                    val hdSlot = runCatching { w.tplHead.invoke(tpl) as? View }.getOrNull()
                     val geom = if (avSlot != null && ctSlot != null) {
-                        RowGeometry(rootView, avSlot, ctSlot, nkSlot, tlSlot, hdSlot, constraintFields, bubbles.isNotEmpty())
+                        RowGeometry(rootView, avSlot, ctSlot, nkSlot, tlSlot, hdSlot, w.constraintFields, bubbles.isNotEmpty())
                     } else null
                     RunLayout(avatars, nicks.distinct(), contents.distinct(), slots.distinct(),
                         rootView, avatarSlots.distinct(), bubbles, geom, run.self, run.continues)
                 }
             }.onFailure { if (!warned) { warned = true; log("TG连发定位：组件读取失败，未改该消息布局", it) } }.getOrNull()
-            run.layout?.let { runMeasurements[vbRoot.invoke(binder) as View] = WeakReference(run) }
+            run.layout?.let { runMeasurements[w.vbRoot.invoke(binder) as View] = WeakReference(run) }
             run.layout?.apply(run.continued, on("连发合并"))
             if (run.layout != null) register(row, run) else unbind(row)
         }
         fun context(binder: Any): Pair<View, RunBinding>? {
             bindingRun.get()?.let { return it }
-            val root = runCatching { vbRoot.invoke(binder) as? View }.getOrNull() ?: return null
+            val root = runCatching { w.vbRoot.invoke(binder) as? View }.getOrNull() ?: return null
             val row = generateSequence(root) { it.parent as? View }.firstOrNull { pendingRun.containsKey(it) } ?: return null
             return pendingRun[row]?.let { row to it }
         }
-        hook(vb.method("k1")) { chain ->
-            if (!vb.isInstance(chain.thisObject)) return@hook chain.proceed()
+        hook(w.vb.method("k1")) { chain ->
+            if (!w.vb.isInstance(chain.thisObject)) return@hook chain.proceed()
             val context = context(chain.thisObject)
             context?.first?.let(::unbind)
             val previous = bindingVB.get()
@@ -1352,14 +1188,14 @@ fun groupRuns() {
             } } finally { if (previous == null) bindingVB.remove() else bindingVB.set(previous) }
         }
         // 延后激活昵称等附加组件也要登记，不能只拍第一次 k1 的组件快照。
-        hook(vb.getDeclaredMethod("j1", Integer.TYPE)) { chain ->
+        hook(w.vb.getDeclaredMethod("j1", Integer.TYPE)) { chain ->
             if (bindingVB.get() == true ||
-                (extras.get(chain.thisObject) as SparseArray<*>).get(chain.getArg(0) as Int) != null) return@hook chain.proceed()
+                (w.extras.get(chain.thisObject) as SparseArray<*>).get(chain.getArg(0) as Int) != null) return@hook chain.proceed()
             val context = context(chain.thisObject)
             context?.first?.let(::unbind)
             chain.proceed().also { context?.let { (row, run) -> capture(chain.thisObject, row, run) } }
         }
-        hook(vb.getDeclaredMethod("H1", msgItemClass)) { chain ->
+        hook(w.vb.getDeclaredMethod("H1", w.msgItemClass)) { chain ->
             chain.proceed().also {
                 if (bindingVB.get() == true) return@also
                 context(chain.thisObject)?.let { (_, run) -> run.layout?.apply(run.continued, on("连发合并")) }
@@ -1371,8 +1207,8 @@ fun groupRuns() {
             else chain.proceed(arrayOf<Any?>(state.receive(chain.getArg(0) as Int)))
         }
         // 原生头像保持已测量以供浮绘，但续条行高不再被头像槽撑大。
-        // 直接采用 ConstraintLayout.onLayout 使用的 widget Y/height，不猜子视图坐标。
-        hook(constraints.getDeclaredMethod("onMeasure", Integer.TYPE, Integer.TYPE)) { chain ->
+        // 直接采用 ConstraintLayout.onLayout 使用的 w.widget Y/height，不猜子视图坐标。
+        hook(w.constraints.getDeclaredMethod("onMeasure", Integer.TYPE, Integer.TYPE)) { chain ->
             chain.proceed().also {
                 val row = chain.thisObject as ViewGroup
                 val run = runMeasurements[row]?.get() ?: return@also
@@ -1385,24 +1221,24 @@ fun groupRuns() {
                     val child = row.getChildAt(i)
                     val lp = child.layoutParams
                     if (child in excluded || child.visibility == View.GONE ||
-                        lp.height == ViewGroup.LayoutParams.MATCH_PARENT || !params.isInstance(lp)) continue
-                    val native = widget.invoke(lp) ?: continue
-                    bottom = maxOf(bottom, (widgetY.invoke(native) as Int) + (widgetHeight.invoke(native) as Int))
+                        lp.height == ViewGroup.LayoutParams.MATCH_PARENT || !w.params.isInstance(lp)) continue
+                    val native = w.widget.invoke(lp) ?: continue
+                    bottom = maxOf(bottom, (w.widgetY.invoke(native) as Int) + (w.widgetHeight.invoke(native) as Int))
                 }
                 val target = compactRunHeight(row.measuredHeight, bottom, row.paddingBottom, row.minimumHeight)
-                if (target < row.measuredHeight) measured.invoke(row, row.measuredWidthAndState,
+                if (target < row.measuredHeight) w.measured.invoke(row, row.measuredWidthAndState,
                     View.resolveSizeAndState(target, chain.getArg(1) as Int,
                         row.measuredHeightAndState and View.MEASURED_STATE_MASK))
             }
         }
         fun restyleComponent(comp: Any?) {
             if (bindingVB.get() == true) return
-            val rootView = runCatching { comp?.let { componentRoot.invoke(it) as? View } }.getOrNull() ?: return
+            val rootView = runCatching { comp?.let { w.componentRoot.invoke(it) as? View } }.getOrNull() ?: return
             val row = generateSequence(rootView) { it.parent as? View }.firstOrNull { pendingRun.containsKey(it) } ?: return
             pendingRun[row]?.let { run -> run.layout?.applyBubblesOnly() }
         }
-        for (skinOwner in listOf(mixType, aioMixType, replyType)) {
-            hook(skinOwner.getDeclaredMethod("C2", skinInfoType)) { chain ->
+        for (skinOwner in listOf(w.mixType, w.aioMixType, w.replyType)) {
+            hook(skinOwner.getDeclaredMethod("C2", w.skinInfoType)) { chain ->
                 chain.proceed().also { restyleComponent(chain.thisObject) }
             }
             hook(skinOwner.getDeclaredMethod("s2", Drawable::class.java, Integer.TYPE, Integer.TYPE)) { chain ->
@@ -1410,26 +1246,26 @@ fun groupRuns() {
             }
         }
         for (replyPadMethod in listOf("K3", "L3")) {
-            hook(replyType.getDeclaredMethod(replyPadMethod, richPaddingType)) { chain ->
+            hook(w.replyType.getDeclaredMethod(replyPadMethod, w.richPaddingType)) { chain ->
                 chain.proceed().also { restyleComponent(chain.thisObject) }
             }
         }
         for (textPostMethod in listOf("Z1", "n2")) {
-            hook(textType.getDeclaredMethod(textPostMethod, List::class.java)) { chain ->
+            hook(w.textType.getDeclaredMethod(textPostMethod, List::class.java)) { chain ->
                 chain.proceed().also { restyleComponent(chain.thisObject) }
             }
         }
         fun restyleTextMsgContent(tmc: Any?) {
             if (tmc == null || bindingVB.get() == true) return
-            val anchor = runCatching { textLinearField.get(tmc) as? View }.getOrNull()
-                ?: runCatching { textSelectableField.get(tmc) as? View }.getOrNull()
-                ?: runCatching { textViewGetter.invoke(tmc) as? View }.getOrNull()
-                ?: runCatching { textFgField.get(tmc) as? View }.getOrNull()
+            val anchor = runCatching { w.textLinearField.get(tmc) as? View }.getOrNull()
+                ?: runCatching { w.textSelectableField.get(tmc) as? View }.getOrNull()
+                ?: runCatching { w.textViewGetter.invoke(tmc) as? View }.getOrNull()
+                ?: runCatching { w.textFgField.get(tmc) as? View }.getOrNull()
                 ?: return
             val row = generateSequence(anchor) { it.parent as? View }.firstOrNull { pendingRun.containsKey(it) } ?: return
             pendingRun[row]?.let { run -> run.layout?.applyBubblesOnly() }
         }
-        for (m in listOf(textUpdateBubble, textBindEntry, textApplyPadR, textApplyPadS, textAddExtA, textUpdateRichF)) {
+        for (m in listOf(w.textUpdateBubble, w.textBindEntry, w.textApplyPadR, w.textApplyPadS, w.textAddExtA, w.textUpdateRichF)) {
             hook(m) { chain ->
                 chain.proceed().also { restyleTextMsgContent(chain.thisObject) }
             }
@@ -1441,51 +1277,51 @@ fun groupRuns() {
             }
         }
         for (getterName in listOf("a", "b", "c", "d")) {
-            hook(holderMarginClass.getDeclaredMethod(getterName)) { chain ->
+            hook(w.holderMarginClass.getDeclaredMethod(getterName)) { chain ->
                 if (on("连发合并") || on("气泡统一")) 0 else chain.proceed()
             }
         }
         for (getterName in listOf("b", "c", "d", "e")) {
-            hook(paddingType.getDeclaredMethod(getterName)) { chain ->
+            hook(w.paddingType.getDeclaredMethod(getterName)) { chain ->
                 if (on("气泡统一")) 0 else chain.proceed()
             }
         }
         for (getterName in listOf("j", "k", "l", "n", "o")) {
-            hook(richPaddingType.getDeclaredMethod(getterName)) { chain ->
+            hook(w.richPaddingType.getDeclaredMethod(getterName)) { chain ->
                 if (on("气泡统一")) 0 else chain.proceed()
             }
         }
-        hook(richPaddingType.getDeclaredMethod("m")) { chain ->
+        hook(w.richPaddingType.getDeclaredMethod("m")) { chain ->
             if (on("气泡统一")) (4 * android.content.res.Resources.getSystem().displayMetrics.density).roundToInt() else chain.proceed()
         }
         fun compactBubblePadding(target: Any) {
             if (!on("气泡统一")) return
             // 外层 BubbleSurface 已设置统一的四周 5dp 内边距，内层 skin.padding 必须置 0 防止双重叠加。
-            padLeft.setInt(target, 0)
-            padRight.setInt(target, 0)
-            padTop.setInt(target, 0)
-            padBottom.setInt(target, 0)
+            w.padLeft.setInt(target, 0)
+            w.padRight.setInt(target, 0)
+            w.padTop.setInt(target, 0)
+            w.padBottom.setInt(target, 0)
         }
-        hook(paddingCalc) { chain ->
+        hook(w.paddingCalc) { chain ->
             chain.proceed().also { compactBubblePadding(chain.thisObject) }
         }
-        hook(richPaddingCalc) { chain ->
+        hook(w.richPaddingCalc) { chain ->
             chain.proceed().also {
                 compactBubblePadding(chain.thisObject)
                 if (!on("气泡统一")) return@also
                 val density = android.content.res.Resources.getSystem().displayMetrics.density
-                richPadLeft.setInt(chain.thisObject, 0)
-                richPadRight.setInt(chain.thisObject, 0)
-                richPadTop.setInt(chain.thisObject, 0)
-                richPadBottom.setInt(chain.thisObject, (4 * density).roundToInt())
-                richReplyTextTop.setInt(chain.thisObject, 0)
-                richQuoteInnerPad.setInt(chain.thisObject, 0)
+                w.richPadLeft.setInt(chain.thisObject, 0)
+                w.richPadRight.setInt(chain.thisObject, 0)
+                w.richPadTop.setInt(chain.thisObject, 0)
+                w.richPadBottom.setInt(chain.thisObject, (4 * density).roundToInt())
+                w.richReplyTextTop.setInt(chain.thisObject, 0)
+                w.richQuoteInnerPad.setInt(chain.thisObject, 0)
             }
         }
-        for (tplType in listOf(tplReceiver, tplSender)) {
+        for (tplType in listOf(w.tplReceiver, w.tplSender)) {
             hook(tplType.getDeclaredMethod("q", java.lang.Boolean.TYPE)) { chain ->
                 chain.proceed().also {
-                    val av = runCatching { tplAvatar.invoke(chain.thisObject) as? View }.getOrNull() ?: return@also
+                    val av = runCatching { w.tplAvatar.invoke(chain.thisObject) as? View }.getOrNull() ?: return@also
                     val row = generateSequence(av) { it.parent as? View }.firstOrNull { pendingRun.containsKey(it) } ?: return@also
                     pendingRun[row]?.let { run -> run.layout?.apply(run.continued, on("连发合并")) }
                 }
@@ -1520,19 +1356,19 @@ fun groupRuns() {
                 }
             }
         }
-        hook(committed) { chain -> chain.proceed().also {
-            val owner = differAdapters[chain.thisObject]?.get() ?: return@also
-            val list = current.invoke(chain.thisObject) as? List<*> ?: return@also
+        hook(w.committed) { chain -> chain.proceed().also {
+            val owner = w.differAdapters[chain.thisObject]?.get() ?: return@also
+            val list = w.current.invoke(chain.thisObject) as? List<*> ?: return@also
             runIndexes.remove(owner)
             if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) regroup(owner, list, RunStarts(list.size))
         } }
-        hook(adapter.method("n0")) { chain ->
+        hook(w.adapter.method("n0")) { chain ->
             val row = runCatching { chain.getArg(0)?.get("itemView") as? View }.getOrNull()
             row?.let { pendingRun.remove(it); unbind(it) }
-            val source = data.invoke(chain.thisObject)
-            if (source != null) differAdapters[source] = WeakReference(chain.thisObject)
-            val list = source?.let { current.invoke(it) as? List<*> }
-            val index = chain.getArg(1) as Int - (head.invoke(chain.thisObject) as Int)
+            val source = w.data.invoke(chain.thisObject)
+            if (source != null) w.differAdapters[source] = WeakReference(chain.thisObject)
+            val list = source?.let { w.current.invoke(it) as? List<*> }
+            val index = chain.getArg(1) as Int - (w.head.invoke(chain.thisObject) as Int)
             val run = if (list != null && index in list.indices) {
                 val cache = runIndexes[chain.thisObject]?.takeIf { it.first.get() === list && it.second.size == list.size }
                     ?: (WeakReference(list) to RunStarts(list.size)).also { runIndexes[chain.thisObject] = it }
