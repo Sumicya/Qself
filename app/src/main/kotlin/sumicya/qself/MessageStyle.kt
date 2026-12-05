@@ -83,9 +83,21 @@ private fun isSelfItem(item: Any?): Boolean = item?.let {
         m.invoke(it) as? Boolean
     }.getOrNull() == true
 } ?: false
-private fun textViews(view: View): Sequence<TextView> = sequence {
-    if (view is TextView && view.javaClass.name == "com.tencent.qqnt.aio.widget.AIOMsgTextView") yield(view)
-    if (view is android.view.ViewGroup) for (i in 0 until view.childCount) yieldAll(textViews(view.getChildAt(i)))
+/**
+ * 收集子树里所有的消息正文 TextView（类名精确匹配 AIOMsgTextView）。
+ *
+ * 原来写的是 `sequence { ... yieldAll(textViews(...)) }`：每条文本消息渲染时都会走这条路，
+ * 而递归每下一层就分配一个 Sequence 协程对象。改成显式栈把结果填进调用方给的列表，
+ * 复用同一个 ArrayList，不再每层分配。
+ */
+private fun collectTextViews(root: View, into: MutableList<TextView>) {
+    val stack = ArrayDeque<View>()
+    stack.addLast(root)
+    while (stack.isNotEmpty()) {
+        val v = stack.removeLast()
+        if (v is TextView && v.javaClass.name == "com.tencent.qqnt.aio.widget.AIOMsgTextView") into.add(v)
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) stack.addLast(v.getChildAt(i))
+    }
 }
 private const val TEXT_COMPONENT = "com.tencent.mobileqq.aio.msglist.holder.component.text.AIOTextContentComponent"
 private val CONTENT_COMPONENTS = arrayOf(
@@ -107,10 +119,6 @@ private val externalStamps = WeakHashMap<android.view.ViewGroup, ExternalStamp>(
 private val timestampSlots = WeakHashMap<View, Int>()
 private const val MATCH_PARENT_RESTORE_TAG = 0x51534D50
 
-/**
- * 卡片 (Ark) 内容根：Ark 按自己的宽度排版、整块绘制，宽度必须由原生 MATCH_PARENT 决定。
- * 一旦被改成 WRAP_CONTENT，QQ 用 AT_MOST 量它，卡片视图比它实际画的内容窄，右侧一列按钮与链接图标会被卡片自身边界裁掉。
- */
 /**
  * Ark 卡片的类名特征：`…msglist.holder.component.ark.*`、`ArkApp*`、`ArkView*`。
  * 单独拎成纯函数，`ProtoTest` 直接用真机出现过的类名跑断言。
@@ -636,7 +644,9 @@ fun clickableMentions() {
                 if ((t.get("atType") as? Int ?: 0) == 0) null else Triple(t.get("content") as? String ?: "",
                     t.get("atUid") as? Long ?: 0L, t.get("atNtUid") as? String ?: "")
             } else emptyList()
-            textViews(body).forEach { v -> mentions[v] = elements; applyMentions(v) }
+            val found = ArrayList<TextView>(4)
+            collectTextViews(body, found)
+            for (v in found) { mentions[v] = elements; applyMentions(v) }
         }
     }
     hook(cls("com.tencent.qqnt.aio.widget.SelectableTextView").getDeclaredMethod("onTouchEvent", MotionEvent::class.java), gated = false) { chain ->
