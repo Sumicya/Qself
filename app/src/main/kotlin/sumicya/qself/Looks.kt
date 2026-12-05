@@ -1126,6 +1126,14 @@ fun exactCount() {
         return generateSequence(view) { it.parent as? View }.firstOrNull { it.parent === strip }
     }
     val glyphBounds = Rect()
+    // onLayout 每次布局都跑，这三样不能每次 new。
+    val badgeMatrix = Matrix()
+    val badgeAnchor = FloatArray(2)
+    val badgeCenter = FloatArray(2)
+    // 底栏数字的画笔与颜色：onDraw 每次绘制都要用，按夜/昼缓存。
+    val badgePaint = Paint()
+    var badgeDark: Boolean? = null
+    var badgeColor = 0
     hook(badge.getDeclaredMethod("onLayout", Boolean::class.javaPrimitiveType,
         Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE), gated = false) { chain ->
         // 真包 onLayout 会更新 mDelegateRect；先校正位置，再让原生更新触摸区域。
@@ -1149,13 +1157,15 @@ fun exactCount() {
                     }
                 }
                 val parent = view.parent as? View ?: return@run
-                val transform = Matrix()
-                tab.transformMatrixToGlobal(transform); parent.transformMatrixToLocal(transform)
-                val anchor = floatArrayOf(tab.width/2f,tab.height/2f).also(transform::mapPoints)
-                transform.reset()
-                view.transformMatrixToGlobal(transform); parent.transformMatrixToLocal(transform)
-                val center = floatArrayOf(view.width/2f,view.height/2f).also(transform::mapPoints)
-                view.translationX = centeredBadgeTranslation(view.translationX,anchor[0],center[0])
+                // Matrix 与两个 float[2] 复用：onLayout 每次布局都会走到这里。
+                tab.transformMatrixToGlobal(badgeMatrix); parent.transformMatrixToLocal(badgeMatrix)
+                badgeAnchor[0] = tab.width / 2f; badgeAnchor[1] = tab.height / 2f
+                badgeMatrix.mapPoints(badgeAnchor)
+                badgeMatrix.reset()
+                view.transformMatrixToGlobal(badgeMatrix); parent.transformMatrixToLocal(badgeMatrix)
+                badgeCenter[0] = view.width / 2f; badgeCenter[1] = view.height / 2f
+                badgeMatrix.mapPoints(badgeCenter)
+                view.translationX = centeredBadgeTranslation(view.translationX, badgeAnchor[0], badgeCenter[0])
                 val needed = maxOf((56 * view.dp).toInt(), numericBadgeWidth((paint.get(view) as Paint).measureText(label), 0, (6 * view.dp).toInt()))
                 if (countTabWidths.put(tab, needed) != needed) refitBarForTab(tab)
             } else if (countTabWidths.remove(tab) != null) refitBarForTab(tab)
@@ -1168,10 +1178,17 @@ fun exactCount() {
         val label = text.get(view) as? String ?: return@hook chain.proceed()
         if (bottomTab(view) == null || !bottomNumericBadge(label, viewType.getInt(view))) chain.proceed()
         else {
-            val p = Paint(paint.get(view) as Paint).apply {
-                textAlign = Paint.Align.CENTER
-                color = monet(night(), 0xFF) ?: if (night()) 0xFFFFB4AB.toInt() else 0xFFB3261E.toInt()
+            // 这是一次绘制会走到的路：night() 要反射查 QQ 主题，monet() 还要读开关与系统资源。
+            // 两者都只取决于「夜/昼」，按这个缓存，昼夜里各算一次。
+            val dark = night()
+            if (badgeDark != dark) {
+                badgeDark = dark
+                badgeColor = monet(dark, 0xFF) ?: if (dark) 0xFFFFB4AB.toInt() else 0xFFB3261E.toInt()
             }
+            val p = badgePaint
+            p.set(paint.get(view) as Paint)
+            p.textAlign = Paint.Align.CENTER
+            p.color = badgeColor
             val metrics = p.fontMetrics
             (chain.getArg(0) as android.graphics.Canvas).drawText(label, view.width / 2f,
                 view.height / 2f - (metrics.ascent + metrics.descent) / 2f, p)
@@ -1292,7 +1309,13 @@ internal data class PillBox(val left: Int, val top: Int, val right: Int, val bot
     fun centerX(): Int = (left + right) / 2
     fun centerY(): Int = (top + bottom) / 2
     fun isEmpty(): Boolean = left >= right || top >= bottom
-    fun toRect(): Rect = Rect(left, top, right, bottom)
+
+    /** 写进已有的 Rect。热路径（顶栏每次布局都调）上不要每次 new 一个。 */
+    fun intoRect(out: Rect): Rect {
+        out.set(left, top, right, bottom)
+        return out
+    }
+
 }
 
 internal data class NagramHeaderLayout(
@@ -1398,12 +1421,18 @@ private class HeaderPillsDrawable(private val host: View) : android.graphics.dra
     var leftRect = Rect()
     var centerRect = Rect()
     var rightRect = Rect()
+    /** 三个临时 Rect 复用：原来每次 update 都 new 三个，而 onLayout 每帧都会走到这里。 */
+    private val nextLeft = Rect()
+    private val nextCenter = Rect()
+    private val nextRight = Rect()
+
     fun update(layout: NagramHeaderLayout) {
-        val nextLeft = layout.leftPill.toRect()
-        val nextCenter = layout.centerPill.toRect()
-        val nextRight = layout.rightPill.toRect()
+        layout.leftPill.intoRect(nextLeft)
+        layout.centerPill.intoRect(nextCenter)
+        layout.rightPill.intoRect(nextRight)
         if (leftRect == nextLeft && centerRect == nextCenter && rightRect == nextRight) return
-        leftRect = nextLeft; centerRect = nextCenter; rightRect = nextRight
+        // 拷贝而不是换引用：leftRect 这些本身对外暴露（draw 里读），不能被 next* 复用改掉。
+        leftRect.set(nextLeft); centerRect.set(nextCenter); rightRect.set(nextRight)
         backGlass.bounds = leftRect; centerGlass.bounds = centerRect; rightGlass.bounds = rightRect
         invalidateSelf()
     }
