@@ -138,16 +138,43 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         }
         posted = true; frameClock.postFrameCallback(frame)
     }
+    /**
+     * 页签列表的缓存。
+     *
+     * 原来每次调用都扫一遍 strip 的子视图并 map+filter，一帧里最多调 4 次
+     * （doFrame 两次、draw 与 captureTabs 各一次）——122Hz 下就是每帧 8 个 ArrayList 的垃圾。
+     * 现在只在 sync()（每帧 pre-draw 一次，本来就要扫一遍算选中项）里重建，其余调用点读缓存。
+     *
+     * 缓存只在 synced=true 时可信：sync() 之前调用会退化成现算，保证行为不变。
+     */
+    /**
+     * 页签列表缓存。原来每次调用都扫一遍 strip 并 map+filter，一帧里最多调 4 次
+     * （doFrame 两次、draw 与 captureTabs 各一次）——122Hz 下每帧 8 个临时 List。
+     * 现在 sync()（每帧 pre-draw，本来就要扫一遍算选中项）里重建，其余调用点读缓存。
+     * 按 strip 身份失效：QQ 重建底栏会换掉整条，指着旧的会画到已脱离窗口的 View 上。
+     */
+    private var cachedTabs: List<View> = emptyList()
+    private var cachedStrip: ViewGroup? = null
+
     private fun tabs(): List<View> {
-        if (standalone) return emptyList()
-        val strip = (host as? ViewGroup)?.getChildAt(0) as? ViewGroup ?: return emptyList()
-        if (strip.visibility != View.VISIBLE) return emptyList()
-        return (0 until strip.childCount).map { strip.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+        val strip = if (standalone) null else (host as? ViewGroup)?.getChildAt(0) as? ViewGroup
+        val live = strip?.takeIf { it.visibility == View.VISIBLE }
+        if (live != null && live === cachedStrip) return cachedTabs
+        val out = ArrayList<View>(live?.childCount ?: 0)
+        if (live != null) for (i in 0 until live.childCount) {
+            val child = live.getChildAt(i)
+            if (child.visibility == View.VISIBLE) out.add(child)
+        }
+        cachedStrip = live
+        cachedTabs = out
+        return out
     }
     private fun panel(): Float = 4 * dp * sign(offset.value) *
         ease.getInterpolation((abs(offset.value) / host.width.coerceAtLeast(1)).coerceIn(0f, 1f))
     // View 坐标/命中区域不变；材质、普通内容、强调色副本分别在 Canvas 上变换。
     fun sync() {
+        // 每帧 pre-draw 走一次。cachedStrip 置空强制重建：这一帧的子视图集合以此刻为准。
+        cachedStrip = null
         val tabs = tabs()
         val selected = tabs.indexOfFirst { it.isSelected }.coerceAtLeast(0)
         val actual = tabs.getOrNull(selected)
