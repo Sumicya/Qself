@@ -2066,6 +2066,10 @@ fun noForwardLimit() {
     val typeOf = rec.getMethod("getUinType")
     val refresh = act.getDeclaredMethod("refreshRightBtn").apply { isAccessible = true }
     val syncSearch = act.getDeclaredMethod("setSearchSelectedAndJoinedUins").apply { isAccessible = true }
+    // 顶部「已选 N 人」的刷新方法按签名找：void(List, boolean)，找不到就算了，不影响转发本身。
+    // 不知道那个 bar 的真实类型（不同版本换过），所以按「类 → 找到的方法或 null」缓存：
+    // 同一个类只扫一次 declaredMethods，而不是每选一个人扫一次。
+    val barRefreshes = HashMap<Class<*>, java.lang.reflect.Method?>()
     hook(act.getDeclaredMethod("add2ForwardTargetList", rec)) { chain ->
         val r = chain.getArg(0) ?: return@hook false
         val self = chain.thisObject
@@ -2074,11 +2078,15 @@ fun noForwardLimit() {
         map[key] = copyOf.invoke(r, r)
         refresh.invoke(self)
         syncSearch.invoke(self)
-        // 顶部那条「已选 N 人」按签名找（void(List, boolean)），找不到就算了，不影响转发本身
         self.get("mSelectedAndSearchBar")?.let { bar ->
-            bar.javaClass.declaredMethods
-                .firstOrNull { it.returnType == Void.TYPE && it.parameterTypes.contentEquals(arrayOf(List::class.java, Boolean::class.java)) }
-                ?.apply { isAccessible = true }?.invoke(bar, ArrayList(map.values), true)
+            val refreshBar = barRefreshes.getOrPut(bar.javaClass) {
+                runCatching {
+                    bar.javaClass.declaredMethods
+                        .firstOrNull { it.returnType == Void.TYPE && it.parameterTypes.contentEquals(arrayOf(List::class.java, Boolean::class.java)) }
+                        ?.apply { isAccessible = true }
+                }.getOrNull()
+            }
+            refreshBar?.invoke(bar, ArrayList(map.values), true)
         }
         true
     }
