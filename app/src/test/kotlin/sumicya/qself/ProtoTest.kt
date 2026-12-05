@@ -946,6 +946,20 @@ class ProtoTest {
         assertEquals(400, MODERN_BODY_MAX)
     }
 
+    /** 子类实例读父类字段：缓存哨兵不能把「这层没有」当成「整条链没有」。 */
+    private open class FieldBase { @Suppress("unused") private val inherited = "base" }
+    private class FieldChild : FieldBase()
+
+    @Test fun fieldLookupWalksUpToSuperclassAfterAMiss() {
+        val child = FieldChild()
+        // 先查一个子类上肯定没有的字段，把哨兵写进缓存，再查父类的。
+        assertEquals(null, child.get("definitelyAbsent"))
+        assertEquals("base", child.get("inherited"))
+        // 第二次走缓存，结果必须一样。
+        assertEquals("base", child.get("inherited"))
+        assertEquals(null, child.get("definitelyAbsent"))
+    }
+
     @Test fun mergeDiagnosticReportsTrimsOverLongStreamingRecords() {
         val pad = "z".repeat(20000)
         val rep = "Qself Full QQ Diagnostic Report\n" +

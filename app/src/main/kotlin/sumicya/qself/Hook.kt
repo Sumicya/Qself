@@ -39,9 +39,7 @@ fun installFeature(name: String?, body: () -> Any?) {
     try {
         body()
     } catch (failure: Throwable) {
-        handles.asReversed().forEach { handle ->
-            runCatching { handle.unhook() }.exceptionOrNull()?.let(failure::addSuppressed)
-        }
+        handles.asReversed().forEach { runCatching { it.unhook() }.exceptionOrNull()?.let(failure::addSuppressed) }
         throw failure
     } finally {
         installing = null
@@ -53,10 +51,9 @@ fun installFeature(name: String?, body: () -> Any?) {
 private class SafeChain(private val delegate: Chain) : Chain by delegate {
     var proceeded = false
     var outcome: Any? = null
-
     var targetFailure: Throwable? = null
 
-    private inline fun <T> record(block: () -> T): T {
+    fun <T> record(block: () -> T): T {
         proceeded = true
         return try {
             block().also { outcome = it }
@@ -68,8 +65,7 @@ private class SafeChain(private val delegate: Chain) : Chain by delegate {
 
     override fun proceed(): Any? = record { delegate.proceed() }
     override fun proceed(args: Array<out Any?>): Any? = record { delegate.proceed(args) }
-    override fun proceedWith(thisObject: Any, args: Array<out Any?>): Any? =
-        record { delegate.proceedWith(thisObject, args) }
+    override fun proceedWith(thisObject: Any, args: Array<out Any?>): Any? = record { delegate.proceedWith(thisObject, args) }
 }
 
 /** 装钩子。目标自己抛的异常原样透传；钩子自己抛的记日志并退回（前置走 proceed、后置给原返回值）。 */
@@ -130,43 +126,32 @@ fun Class<*>.constant(value: Any?, pick: (Method) -> Boolean) {
     targets.forEach { m -> hook(m) { value } }
 }
 
-/** 按名字取方法，本类没有就往父类找。 */
-fun Class<*>.method(name: String): Method {
-    var c: Class<*>? = this
-    while (c != null) {
-        c.declaredMethods.firstOrNull { it.name == name }?.let { return it }
-        c = c.superclass
-    }
-    throw NoSuchMethodException("${this.name}#$name")
-}
+/** 按名字取方法，本类没有就往父类找；同名多个取第一个（调用点都只要一个落点）。 */
+fun Class<*>.method(name: String): Method = generateSequence<Class<*>>(this) { it.superclass }
+    .firstNotNullOfOrNull { c -> c.declaredMethods.firstOrNull { it.name == name } }
+    ?: throw NoSuchMethodException("${this.name}#$name")
 
 /** 每个构造器跑完以后对新对象做 [body]。 */
 fun Class<*>.afterNew(body: (Any) -> Unit) = declaredConstructors.forEach { c ->
     hook(c) { chain -> chain.proceed().also { body(chain.thisObject) } }
 }
 
-/** 缓存未命中的哨兵（ConcurrentHashMap 不收 null）。 */
+/** 缓存未命中的哨兵：ConcurrentHashMap 不收 null，用一个共享对象占位，读的时候换回 null。 */
 private val NO_FIELD = Any()
-
-/** key 是 (声明所在类, 字段名) 而不是 (实例类, 字段名)：子类实例读父类字段时共用同一条缓存。 */
 private val fieldCache = ConcurrentHashMap<Pair<Class<*>, String>, Any>()
 
+/**
+ * 按 (声明所在类, 字段名) 缓存，而不是 (实例类, 字段名)：子类实例读父类字段时共用同一条。
+ * 从实例类往上走，每一层要么命中真字段、要么被哨兵挡住，下一层就不会再查同一张表。
+ */
 private fun Any.field(name: String): Field? {
-    // 先按实例类猜一次命中的情形最多（字段就声明在自己类上），命中就不用走父类链。
-    val own = javaClass
-    fieldCache[own to name]?.let { return it as? Field }
-
-    var c: Class<*>? = own
-    while (c != null) {
-        val cached = fieldCache[c to name]
-        if (cached != null) return cached as? Field
-        val found = c.declaredFields.firstOrNull { it.name == name }?.apply { isAccessible = true }
-        if (found != null) {
-            fieldCache[c to name] = found
-            return found
+    // 哨兵只表示「这一层没有」，必须继续往上走；所以不能用 firstNotNullOfOrNull（遇哨兵就停）。
+    for (c in generateSequence<Class<*>>(javaClass) { it.superclass }) {
+        when (val hit = fieldCache[c to name] ?: c.declaredFields.firstOrNull { it.name == name }?.apply { isAccessible = true }) {
+            null -> fieldCache[c to name] = NO_FIELD
+            NO_FIELD -> Unit
+            else -> return (hit as Field).also { fieldCache[c to name] = it }
         }
-        fieldCache[c to name] = NO_FIELD
-        c = c.superclass
     }
     return null
 }
