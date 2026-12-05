@@ -27,18 +27,14 @@ import kotlin.math.exp
 import kotlin.math.min
 
 /**
- * 液态玻璃（iOS 26 的「透明」款）：把宿主身后的内容（各级祖先的背景 + 排在宿主前面的兄弟）录进一个
- * RenderNode，不模糊，过一遍 AGSL：整块把底下的画面往外顶（凸透镜，中心轻边缘满）、整体提一点饱和、
- * 罩一层淡色。没有高光也没有描边；按下去透镜凹一点、整面浮一层柔光。全在 GPU 上，
- * 每帧只多录一遍身后的 display list。
+ * 液态玻璃（iOS 26 的「透明」款）：把宿主身后的东西（祖先背景 + 排在宿主前面的兄弟）录进一个 RenderNode，
+ * 不模糊，过一遍 AGSL —— 整块把底下画面往外顶（凸透镜，中心轻边缘满）、提饱和、罩一层淡色。没有高光也没有描边；
+ * 按下去透镜凹一点、整面浮一层柔光。全在 GPU 上，每帧只多录一遍身后的 display list。
  *
  * 底栏、设置入口、菜单与输入区共享 KernelBar 的模糊/折射/罩色；面板保留自身圆角，不复制胶囊几何。
- * [radius] 圆角上限（默认全圆 = 胶囊 / 圆钮），[selected] 给底栏用：返回当前选中的页签，
- * 玻璃里就多一块会弹着滑过去的亮胶囊。
- */
-/**
- * 底图重录节奏：每两帧录一次。按帧数而不是按时间 —— 真机掉到 25ms 一帧时，
- * 按时间节流等于每帧都重录，一点也没省。
+ * [radius] 圆角上限（默认全圆 = 胶囊 / 圆钮）；[selected] 给底栏用：返回当前选中页签，玻璃里就多一块滑过去的亮胶囊。
+ *
+ * 底图每 REFRESH_EVERY_FRAMES 帧才录一次。按帧数而不是按时间 —— 真机掉到 25ms 一帧时，按时间节流等于每帧都重录。
  */
 private const val REFRESH_EVERY_FRAMES = 2
 
@@ -244,7 +240,7 @@ class Glass(
             for (i in 0 until p.childCount) {
                 if (i == hostIndex) continue
                 val s = p.getChildAt(i)
-                if (!isBehind(c, s, i, hostZ, hostIndex)) continue
+                if (!isBehind(s, i, hostZ, hostIndex)) continue
                 if (s.visibility != View.VISIBLE || s.javaClass.simpleName.contains("Blur") || !overlaps(s, useTightBounds)) continue
                 paint(rc, s) { s.draw(it) }
             }
@@ -265,17 +261,17 @@ class Glass(
             if (siblingClip.intersect(0f, 0f, v.width.toFloat(), v.height.toFloat())) rc.clipRect(siblingClip)
         }
         if (!background) rc.translate(-v.scrollX.toFloat(), -v.scrollY.toFloat())
-        if (v.alpha < 1f) {
-            val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = (v.alpha * 255f).toInt() }
-            val layer = rc.saveLayer(0f, 0f, v.width.toFloat(), v.height.toFloat(), layerPaint)
-            try { body(rc) } finally { rc.restoreToCount(layer) }
-        } else {
-            body(rc)
-        }
+        // 半透明的兄弟视图要先进离屏层，否则它的 alpha 会叠进玻璃自己的底图。
+        val layer = if (v.alpha >= 1f) -1 else rc.saveLayer(
+            0f, 0f, v.width.toFloat(), v.height.toFloat(),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = (v.alpha * 255f).toInt() },
+        )
+        try { body(rc) } finally { if (layer >= 0) rc.restoreToCount(layer) }
         rc.restoreToCount(save)
     }
 
-    private fun isBehind(hostChild: View, sibling: View, index: Int, hostZ: Float, hostIndex: Int = (hostChild.parent as? ViewGroup)?.indexOfChild(hostChild) ?: -1): Boolean {
+    /** 画家顺序在宿主之后：z 更低，或同一层里排在宿主前面。 */
+    private fun isBehind(sibling: View, index: Int, hostZ: Float, hostIndex: Int): Boolean {
         if (hostIndex < 0) return false
         val z = sibling.z
         return z < hostZ || (z == hostZ && index < hostIndex)
