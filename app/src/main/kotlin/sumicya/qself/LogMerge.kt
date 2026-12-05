@@ -54,24 +54,25 @@ internal fun splitReport(text: String): List<ReportSection> {
     return out
 }
 
-/** 按「时间戳起始行 + 续行（堆栈）」切成记录，便于整条去重与排序。 */
-internal fun splitRecords(body: String): List<String> {
+/**
+ * 边扫边攒：每一行先问「要不要在这儿断开」，断就收掉当前块、开新块。
+ * splitRecords 与 mergeSnapshotBlocks 原来是两份手写的 flush，块尾规则还不一样，这里收成一处。
+ */
+internal fun splitInto(text: String, breakHere: (String) -> Boolean): List<String> {
     val out = ArrayList<String>()
     val current = StringBuilder()
-    fun flush() {
-        // 统一成恰好一个换行结尾，否则同一条记录会有两种写法，去重失效。
-        current.toString().trimEnd().takeIf { it.isNotEmpty() }?.let { out.add(it + "\n") }
-        current.setLength(0)
-    }
-
-    for (line in body.lineSequence()) {
-        if (line.isBlank()) { if (current.isNotEmpty()) current.append('\n'); continue }
-        if (RECORD_START.containsMatchIn(line) && current.isNotEmpty()) flush()
-        current.append(line).append('\n')
+    // 统一成恰好一个换行结尾，否则同一块会有两种写法，去重失效。
+    fun flush() { current.toString().trimEnd().takeIf { it.isNotEmpty() }?.let { out.add(it + "\n") }; current.setLength(0) }
+    for (line in text.lineSequence()) {
+        if (line.isNotBlank() && breakHere(line) && current.isNotEmpty()) flush()
+        current.append(if (line.isBlank() && current.isEmpty()) "" else line).append('\n')
     }
     flush()
     return out
 }
+
+/** 按「时间戳起始行 + 续行（堆栈）」切成记录，便于整条去重与排序。 */
+internal fun splitRecords(body: String): List<String> = splitInto(body) { RECORD_START.containsMatchIn(it) }
 
 internal fun timestampOf(record: String): String = record.take(12)
 
@@ -110,18 +111,11 @@ internal fun headerWithCount(header: String, count: Int): String {
 internal fun mergeSnapshotBlocks(chunks: List<String>): LinkedHashMap<String, String> {
     val blocks = LinkedHashMap<String, String>()
     for (chunk in chunks) {
-        var title = ""
-        val body = StringBuilder()
-
-        fun flush() {
-            if (title.isNotEmpty()) blocks[title] = body.toString()
-            body.setLength(0)
-        }
-        for (line in chunk.lineSequence()) {
-            if (line.startsWith("=== ")) { flush(); title = line; body.append(line).append('\n') }
-            else if (title.isNotEmpty()) body.append(line).append('\n')
-        }
-        flush()
+        // 块头是 `=== 标题 ===` 那一行；第一个标题之前的前导内容不属于任何块，splitInto 会把它留在第 0 块，
+        // 所以只取「以标题开头」的那些块。
+        splitInto(chunk) { it.startsWith("=== ") }
+            .filter { it.startsWith("=== ") }
+            .forEach { blocks[it.lineSequence().first()] = it }
     }
     return blocks
 }

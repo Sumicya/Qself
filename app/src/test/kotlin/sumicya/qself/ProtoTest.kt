@@ -678,6 +678,17 @@ class ProtoTest {
         assertFalse(m.contains("=== Scene Snapshot: S0 ==="))
     }
 
+    /** 空行把记录内部留成空行，但不能在记录开头凭空造一个空块；续行跟着时间戳行走。 */
+    @Test fun splitRecordsKeepsStackLinesWithTheirTimestamp() {
+        val body = "12:00:00.000 first\n stack a\n stack b\n\n12:00:01.000 second\n stack c\n"
+        val recs = splitRecords(body)
+        assertEquals(2, recs.size)
+        assertEquals("12:00:00.000 first\n stack a\n stack b\n", recs[0])
+        assertEquals("12:00:01.000 second\n stack c\n", recs[1])
+        // 时间戳行之前的前导内容自成一"块"，不会被并进第一条记录。
+        assertEquals(2, splitRecords("lead\n12:00:00.000 r\n").size)
+    }
+
     @Test fun trimRecordCutsTheMiddleAndIsIdempotent() {
         val short = "03:00:01.000 短\n"
         assertEquals(short, trimRecord(short))
