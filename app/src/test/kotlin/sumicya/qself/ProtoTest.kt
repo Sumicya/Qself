@@ -906,6 +906,18 @@ class ProtoTest {
         assertTrue("没写出最慢耗时：\n$line", line.contains("最慢 41ms 在 com.tencent.mobileqq.aio.msglist.b#what=113"))
     }
 
+    /**
+     * 钩子采样：每个签名前 10 次返回序号，之后一律 0（= 不要记）。
+     * 0 是「不记」而不是「第 0 次」，调用方据此决定要不要去读 chain.args。
+     */
+    @Test fun hookSamplingStopsAfterTheTenthCallForEachSignature() {
+        val sig = "test.Sampling#probe"
+        assertEquals((1L..10L).toList(), (1..10).map { hookSampleNo(sig) })
+        repeat(5) { assertEquals(0L, hookSampleNo(sig)) }
+        // 不同签名各算各的：不能因为别的钩子调用多了就漏掉新的
+        assertEquals(1L, hookSampleNo("test.Sampling#another"))
+    }
+
     @Test fun culpritSkipsFrameworkFramesAndKeepsBusinessOnes() {
         val stack = arrayOf(
             StackTraceElement("android.view.Choreographer", "doFrame", null, 0),

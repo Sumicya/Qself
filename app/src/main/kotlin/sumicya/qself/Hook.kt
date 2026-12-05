@@ -84,8 +84,13 @@ fun hook(
         if (gate != null && !on(gate)) return@intercept chain.proceed()
 
         val safe = SafeChain(chain)
+        // 先问序号再取 args：args 是属性访问，每次都可能新建一个 List，
+        // 而每个签名只采样前 10 次，之后的调用不该为它付钱。
+        val sample = if (counted && !isQLog) hookSampleNo(signature) else 0L
         try {
-            body(safe).also { if (counted && !isQLog) runCatching { recordHookInvocation(signature, safe.thisObject, safe.args, it) } }
+            body(safe).also {
+                if (sample != 0L) runCatching { recordHookInvocation(sample, signature, safe.thisObject, safe.args, it) }
+            }
         } catch (t: Throwable) {
             if (t === safe.targetFailure) throw t
             log("钩子${if (safe.proceeded) "后置" else "前置"}异常: ${target.declaringClass.simpleName}#${target.name}", t)

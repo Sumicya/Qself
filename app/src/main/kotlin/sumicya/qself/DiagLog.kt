@@ -48,7 +48,13 @@ private val allQLogCount = AtomicInteger(0)
 
 private val hookCallCounts = ConcurrentHashMap<String, AtomicLong>()
 private val activitySnapshots = ConcurrentHashMap<String, String>()
-private val mainHandler = Handler(Looper.getMainLooper())
+/**
+ * 主线程 Handler。必须 lazy：这个文件里的钩子采样、事件记录在非主线程也会被调，
+ * 顶层就 Looper.getMainLooper() 会让整个文件类的初始化依赖 Android 主线程，
+ * JVM 单测连 recordQselfEvent 都碰不了（Stub! 直接 ExceptionInInitializerError）。
+ * 真正要 post 的那几处才第一次取。
+ */
+private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 private val ioExecutor = Executors.newSingleThreadExecutor { r ->
     Thread(r).apply { isDaemon = true }
 }
@@ -95,14 +101,24 @@ fun recordQselfEvent(msg: String, t: Throwable? = null) {
     pushBounded(qselfEvents, qselfEventCount, MAX_QSELF_EVENTS, line)
 }
 
-fun recordHookInvocation(sig: String, thisObj: Any?, args: List<Any?>, result: Any?) {
-    val count = hookCallCounts.computeIfAbsent(sig) { AtomicLong(0L) }.incrementAndGet()
-    if (count <= MAX_HOOK_SAMPLE_PER_METHOD) {
-        val thisDesc = thisObj?.let { "${it.javaClass.name}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "static"
-        val argDesc = args.take(4).joinToString(", ") { summarizeObj(it) }
-        val resDesc = summarizeObj(result)
-        recordQselfEvent("HOOK#$count $sig this=$thisDesc args=[$argDesc] -> $resDesc")
-    }
+/**
+ * 这条钩子调用还要不要采样？返回 0 表示不用记，否则是它的序号。
+ *
+ * 单独成函数是因为调用方必须先问这个问题才能决定要不要去读 chain.args：
+ * args 在 libxposed 里是属性访问，每次都可能构造一个新 List，
+ * 而 [MAX_HOOK_SAMPLE_PER_METHOD] 之后根本用不上它。
+ */
+fun hookSampleNo(sig: String): Long {
+    val n = hookCallCounts.computeIfAbsent(sig) { AtomicLong(0L) }.incrementAndGet()
+    return if (n <= MAX_HOOK_SAMPLE_PER_METHOD) n else 0L
+}
+
+/** [no] 由 [hookSampleNo] 给出；args 只在真的采样时才被求值。 */
+fun recordHookInvocation(no: Long, sig: String, thisObj: Any?, args: List<Any?>, result: Any?) {
+    val thisDesc = thisObj?.let { "${it.javaClass.name}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "static"
+    val argDesc = args.take(4).joinToString(", ") { summarizeObj(it) }
+    val resDesc = summarizeObj(result)
+    recordQselfEvent("HOOK#$no $sig this=$thisDesc args=[$argDesc] -> $resDesc")
 }
 
 private fun summarizeObj(obj: Any?): String = when (obj) {
