@@ -51,14 +51,20 @@ fun motionDuration(milliseconds: Long): Long = if (ValueAnimator.areAnimatorsEna
 private fun safeTopText(shiftDp: Int) =
     "顶栏再下移：${shiftDp}dp（顶栏固定停在状态栏／摄像头下沿，这里只往下让，不会顶到 y=0）"
 
+/** 缩放动画。按下与抬起只差目标值和时长。 */
+private fun View.pressScale(to: Float, ms: Long) {
+    animate().scaleX(to).scaleY(to).setDuration(motionDuration(ms)).setInterpolator(easing()).start()
+}
+
 /** 只用于模块自己创建的按钮，不替换 QQ 原控件的触摸监听器。 */
 private fun View.pressMotion(kernel: Glass? = null) {
     setOnTouchListener { view, event ->
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> if (kernel != null) kernel.kernelTouchDown(event.x, event.y) else if (event.actionMasked == MotionEvent.ACTION_DOWN) view.animate().scaleX(0.96f).scaleY(0.96f)
-                .setDuration(motionDuration(80)).setInterpolator(easing()).start()
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (kernel != null) kernel.kernelTouchEnd() else view.animate().scaleX(1f).scaleY(1f)
-                .setDuration(motionDuration(150)).setInterpolator(easing()).start()
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                if (kernel != null) kernel.kernelTouchDown(event.x, event.y)
+                else if (event.actionMasked == MotionEvent.ACTION_DOWN) view.pressScale(0.96f, 80)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                if (kernel != null) kernel.kernelTouchEnd() else view.pressScale(1f, 150)
         }
         false
     }
@@ -74,21 +80,29 @@ private fun View.pressMotion(kernel: Glass? = null) {
 
 /** 间距以静止可见玻璃边缘计，不把最大的动画包络当作静态空白。 */
 internal data class KnobPlacement(val width: Int, val height: Int, val bottom: Int, val end: Int, val beside: Boolean)
+
+/** 短胶囊几何（dp）：可见 76x64，四周 8dp 绘制空间，离底栏 12dp。 */
+private const val KNOB_VISIBLE_W = 76f
+private const val KNOB_VISIBLE_H = 64f
+private const val KNOB_INSET = 8f
+private const val KNOB_GAP = 12f
+
+/** 优先放底栏一侧的空地，放不下就贴屏幕边；两种情况算法完全不同，所以 beside 要带出去。 */
 internal fun knobPlacement(decorWidth: Int, decorHeight: Int, left: Float, top: Float,
     right: Float, bottom: Float, density: Float, rtl: Boolean): KnobPlacement {
-    val inset = (8*density).toInt()
-    val visibleWidth = (76*density).toInt()
-    val visibleHeight = (64*density).toInt()
-    val width = visibleWidth+2*inset
-    val height = visibleHeight+2*inset
-    val gap = (12*density).toInt()
-    val edge = (8*density).toInt()
-    val room = if (rtl) left else decorWidth-right
-    val beside = room >= gap+visibleWidth+inset+edge
-    val end = if (beside) (room-gap-visibleWidth-inset).roundToInt() else edge
-    val marginBottom = if (beside) (decorHeight-(top+bottom)/2-height/2f).roundToInt()
-        else (decorHeight-top+gap-inset).roundToInt()
-    return KnobPlacement(width,height,marginBottom,end,beside)
+    val inset = (KNOB_INSET * density).toInt()
+    val visibleWidth = (KNOB_VISIBLE_W * density).toInt()
+    val visibleHeight = (KNOB_VISIBLE_H * density).toInt()
+    val gap = (KNOB_GAP * density).toInt()
+    // 原来 inset 与 edge 是两个变量、算同一个值：改一个忘一个就会让贴边距离和包络错开。
+    val width = visibleWidth + 2 * inset
+    val height = visibleHeight + 2 * inset
+    val room = if (rtl) left else decorWidth - right
+    val beside = room >= gap + visibleWidth + 2 * inset
+    val end = if (beside) (room - gap - visibleWidth - inset).roundToInt() else inset
+    val marginBottom = if (beside) (decorHeight - (top + bottom) / 2 - height / 2f).roundToInt()
+    else (decorHeight - top + gap - inset).roundToInt()
+    return KnobPlacement(width, height, marginBottom, end, beside)
 }
 
 fun knob(bar: View) {
@@ -165,6 +179,12 @@ internal fun menuSize(width: Int, height: Int, density: Float): Pair<Int, Int> {
 
 /** 坐标均为去除系统栏/键盘后的安全区；狭矮窗口允许覆盖入口，但不越界。 */
 internal data class MenuPlacement(val left: Int, val top: Int, val width: Int, val height: Int)
+/** 把长 [len] 的块从 [start] 摆起，夹在 [0, size] 内、两边各留 [margin]。屏幕过窄时区间为空，下界先跟上界取大。 */
+private fun fitStart(start: Int, len: Int, size: Int, margin: Int): Int {
+    val low = min(margin, size.coerceAtLeast(0))
+    return start.coerceIn(low, (size - len - margin).coerceAtLeast(low))
+}
+
 internal fun menuPlacement(width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int,
     density: Float): MenuPlacement {
     val (w, limit) = menuSize(width, height, density)
@@ -174,9 +194,8 @@ internal fun menuPlacement(width: Int, height: Int, left: Int, top: Int, right: 
     val below = (height - bottom - gap - margin).coerceAtLeast(0)
     val room = maxOf(above, below)
     val h = if (room >= (240 * density).toInt()) min(limit, room) else limit
-    val x = ((left + right - w) / 2).coerceIn(min(margin, width.coerceAtLeast(0)), (width - w - margin).coerceAtLeast(min(margin, width.coerceAtLeast(0))))
-    val y = (if (above >= below) top - gap - h else bottom + gap)
-        .coerceIn(min(margin, height.coerceAtLeast(0)), (height - h - margin).coerceAtLeast(min(margin, height.coerceAtLeast(0))))
+    val x = fitStart((left + right - w) / 2, w, width, margin)
+    val y = fitStart(if (above >= below) top - gap - h else bottom + gap, h, height, margin)
     return MenuPlacement(x, y, w, h)
 }
 
