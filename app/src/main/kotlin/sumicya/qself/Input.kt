@@ -38,13 +38,25 @@ internal fun listBottomInsetPx(listBottomY: Int, overlayTopY: Int, gapPx: Int, m
     return (overlap + gapPx.coerceAtLeast(0)).coerceIn(0, maxPx)
 }
 
-/** 浮层最上沿的窗口 y：从锚点（输入框）往上找真正那一层容器，取最小 y。 */
+/**
+ * 浮层最上沿的窗口 y：从锚点（输入框）往上找真正那一层容器，取最小 y。
+ *
+ * 这个函数在 onGlobalLayout 里每帧都可能跑，所以两个 IntArray 提到外面复用：
+ * 原来每层各 new 两个，最多 6 层就是 14 次分配。root 的窗口位置只取一次，循环里不会变。
+ *
+ * 共用是安全的：只从主线程的 onGlobalLayout 调用，且 topOf() 是叶子调用（内部不再调 topOf），
+ * 拿到的值当场就减掉，不跨调用保存。要在这里加嵌套调用，就得先把数组改回局部。
+ */
+private val overlayHere = IntArray(2)
+private val overlayRoot = IntArray(2)
+
 private fun overlayTopInWindowPx(root: View, anchor: View): Int {
     if (root.height <= 0) return 0
+    root.getLocationInWindow(overlayRoot)
+    val rootY = overlayRoot[1]
     fun topOf(v: View): Int {
-        val a = IntArray(2); val b = IntArray(2)
-        v.getLocationInWindow(a); root.getLocationInWindow(b)
-        return a[1] - b[1]
+        v.getLocationInWindow(overlayHere)
+        return overlayHere[1] - rootY
     }
     val limit = root.height * 2 / 5
     var top = topOf(anchor)
@@ -56,6 +68,18 @@ private fun overlayTopInWindowPx(root: View, anchor: View): Int {
         cur = cur.parent as? View
     }
     return top.coerceAtLeast(0)
+}
+
+/**
+ * 摘掉一个容器妨碍「内容从底下穿过」的三件东西：clipToPadding / clipChildren / 背景。
+ *
+ * 这些 setter 即使赋的是同一个值，View 也可能走一遍 requestLayout / invalidate；
+ * 而本函数挂在 OnPreDrawListener 上每帧都跑，所以每一项都先判断再写。
+ */
+private fun ViewGroup.stripChrome() {
+    if (clipToPadding) clipToPadding = false
+    if (clipChildren) clipChildren = false
+    if (background != null) background = null
 }
 
 private val panelGlasses = WeakHashMap<View, PanelGlassState>()
@@ -146,17 +170,12 @@ private class MsgListUnderScroll(
         if (gb > 0) savedGroupBottom = gb
         else if (recycler.paddingBottom > 0 && recycler.paddingBottom != lastAppliedBottom) savedGroupBottom = recycler.paddingBottom
         active = true
-        if (group.clipToPadding) group.clipToPadding = false
-        if (group.clipChildren) group.clipChildren = false
-        if (group.background != null) group.background = null
+        group.stripChrome()
         if (gt != 0 || gb != 0) {
             group.setPadding(group.paddingLeft, 0, group.paddingRight, 0)
         }
         edge?.let { ev ->
-            if (ev.clipToPadding) ev.clipToPadding = false
-            if (ev.clipChildren) ev.clipChildren = false
-            if (ev.background != null) ev.background = null
-            if (ev.paddingTop != 0 || ev.paddingBottom != 0) ev.setPadding(ev.paddingLeft, 0, ev.paddingRight, 0)
+            ev.stripChrome()
             // 清零 EdgeTransparentView 的 i / m / D，阻止 drawChild 分配全屏 saveLayer 并用 PorterDuff.Mode.CLEAR 擦除顶部 y=0..238 消息。
             runCatching {
                 if ((ev.get("i") as? Int ?: 0) != 0) ev.set("i", 0)
@@ -164,15 +183,8 @@ private class MsgListUnderScroll(
                 if ((ev.get("D") as? Int ?: 0) != 0) ev.set("D", 0)
             }
         }
-        refresh?.let { rf ->
-            if (rf.clipToPadding) rf.clipToPadding = false
-            if (rf.clipChildren) rf.clipChildren = false
-            if (rf.background != null) rf.background = null
-            if (rf.paddingTop != 0 || rf.paddingBottom != 0) rf.setPadding(rf.paddingLeft, 0, rf.paddingRight, 0)
-        }
-        if (recycler.clipToPadding) recycler.clipToPadding = false
-        if (recycler.clipChildren) recycler.clipChildren = false
-        if (recycler.background != null) recycler.background = null
+        refresh?.stripChrome()
+        recycler.stripChrome()
         watch(true)
         syncGeometry()
     }
