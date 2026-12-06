@@ -111,7 +111,7 @@ python3 tools/dexq.py qq.apk com.tencent.mobileqq.aio.input.reply.i   # 某个�
 
 ### 源码结构
 
-纯 Kotlin，十四个源码文件，没有第三方依赖、没有 `.so`、不联网。开关状态存 QQ 的 SharedPreferences「qself」，键就是功能名。
+纯 Kotlin，二十八个源码文件，没有第三方依赖、没有 `.so`、不联网。开关状态存 QQ 的 SharedPreferences「qself」，键就是功能名。
 
 ```
 app/src/main/kotlin/sumicya/qself/
@@ -120,7 +120,16 @@ app/src/main/kotlin/sumicya/qself/
   Knob.kt    主页那颗圆钮与开关面板（紧凑玻璃面板）
   Quiet.kt   自由化
   Chat.kt    聊天，含防撤回用的几十行 protobuf 读取、撤回灰字、连发合并、回复不@
-  Looks.kt   外观：盯住每个 Activity 的视图树套规则
+  Looks.kt   外观总入口：盯住每个 Activity 的视图树、开关翻转时刷新/还原
+  SideTrim.kt   视图识别与隐藏（标题栏那排入口、侧栏、在线状态）与侧栏菜单数据源
+  HeaderGeometry.kt  标题栏三胶囊几何与顶部安全区换算（纯整数，单测直接调）
+  HeaderStyle.kt    AIO 标题栏状态与玻璃胶囊绘制、状态栏渐隐、AIO 几何日志
+  ChatHeaderHooks.kt  AIO 标题栏的钩子安装与三张表（顶栏、模糊层、遮罩）
+  SecNavStyle.kt    二级页顶栏 QUISecNavBar 与搜索框 QUISearchBar
+  HomeTabBar.kt     首页底栏浮起、页签等宽、QUIBadge 两条角标入口
+  HomeTopBar.kt     主页顶栏安全区、状态栏色块、分割线、列表裁剪
+  PageEnter.kt      页面进入展开与 predictive back
+  MessageRun.kt     消息连发成组、气泡几何（从 Chat.kt 拆出）
   Input.kt   TG 式输入栏
   Glass.kt   液态玻璃 Drawable；底栏、设置入口、菜单与输入区委托 KernelBar
   KernelBar.kt   KernelSU 算法的无依赖 View 移植（着色器 / 弹簧 / 手势 / 生命周期）

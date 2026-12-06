@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 26.10.24（Looks.kt 按问题边界拆分）
+
+- `Looks.kt` 3465 → 342 行（命令：`git show 6c6a92e2^:app/src/main/kotlin/sumicya/qself/Looks.kt | wc -l` 与 `wc -l`）。拆成 9 个文件，每个文件头写清「判据、边数、失败语义」。判据统一是两件事：**注册与注销一一对应**（谁 addListener 谁 removeListener）、**同一份「改前原值」记账表只有一个所有者**（背景、裁剪、内边距、tint、可见性）。这两条都是能数的，不是感觉。
+- 新文件与职责：`HeaderStyle.kt`（AIO 标题栏状态与三胶囊绘制、状态栏渐隐 Drawable 与曲线、AIO 几何日志）、`SecNavStyle.kt`（QUISecNavBar/QUISearchBar）、`HomeTabBar.kt`（QQTabLayout 浮起、页签等宽、QUIBadge 两条角标入口）、`HomeTopBar.kt`（主页顶栏安全区、状态栏色块、分割线、列表裁剪）、`PageEnter.kt`（进页展开、predictive back 三态注册）、`ChatHeaderHooks.kt`（AIO 钩子安装与三张表）、`HeaderGeometry.kt`（胶囊几何与 `reducedSafeTop`，纯整数无 Android 对象，单测直接调）、`SideTrim.kt`（视图识别与隐藏、`drawerMenu`）、`HeaderWiring.kt`（48 个反射句柄，上一轮已拆）。
+- 代价与收益如实记：可见性 52 个符号 `private` → `internal`（命令：拿 `6c6a92e2^` 的 `Looks.kt` 与工作树逐名比对可见性，`private` 变 `internal` 的共 52 个）——Kotlin 的文件级 `private` 跨文件不可见，拆文件必然放宽。这换来的是每个文件能独立读懂、单测能直接调纯逻辑（`HeaderGeometry.kt`）。没有引入新依赖、没有新增开关、没有改任何数值或 QQ 名字（`tools/rewrite_invariant.py` 逐条核过，输出「搬移 N 条」清单）。
+- 工具修正：`tools/rewrite_invariant.py` 原判据是「按文件名比名字集合」，把一块代码整族搬到新文件就报 11～39 处「静默失效」。改为：原文件少的名字若在别的文件里出现同样的「接收者#名字」记为搬移、逐条打印；接收者也比（搬家时把 `nav` 写成 `bar` 一样红）。自检 7 组 → 9 组，末行 `自检：9 组，9 组符合，0 组不符`。
+- 历史条目里的 `Looks.kt:NNNN` 行号指拆分前的 3465 行版本，保留不动（黑历史不删）；按内容找对应实现请看上面「新文件与职责」。
+
 ## 26.10.24（重写 14 个受控 .kt）
 
 - 判据换 `b2abc13`（selfs，10179 B／57 行）：§6「性能不降才过；行涨而事不涨＝没过。『事』含性能与可读性，须报出换到了哪条路径、什么量级」。本条按新判据逐项报量级，行数照报。
