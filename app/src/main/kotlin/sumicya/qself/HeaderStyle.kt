@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.view.Gravity
+import android.view.WindowInsets
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -477,7 +478,59 @@ internal var aioHeaderBottomPx = 0
 
 internal fun aioHeaderBottom(): Int = aioHeaderBottomPx
 
-/** AIO 顶栏完成布局后 3 秒内只抓一次带真实尺寸的视图树，避免每帧都 dump。 */
+
+/**
+ * AIO 顶栏被去掉的安全区像素数。真包 `AIOMsgListGroup.paddingTop = 238 = 141(状态栏) + 97(标题栏)`，
+ * 顶栏整体上移后消息列表顶部内边距必须同步减掉同样的量，否则标题栏与第一条消息之间会空出一大段。
+ */
+@Volatile
+private var aioSnapshotAt = 0L
+
+internal fun aioLayoutSnapshot(bar: View) {
+    if (!on("全量日志")) return
+    val now = android.os.SystemClock.uptimeMillis()
+    if (now - aioSnapshotAt < 3000L) return
+    aioSnapshotAt = now
+    aioGeometry(bar)
+    captureViewRootSnapshot(bar, "AIO-Header-LaidOut:${bar.context.javaClass.simpleName}")
+}
+
+/**
+ * AIO 顶栏的一行几何账：状态栏到底多高、顶栏被压到多少、标题栏与消息区实际落在屏幕哪个 y、
+ * 以及还有没有祖先开着 `fitsSystemWindows`（开了就会把状态栏高度重新贴回 AIO 内容区，
+ * 「顶栏安全区还是没去」的残余往往就藏在这里）。只写日志，不改任何布局。
+ */
+/**
+ * 顶栏安全区被去掉 `removed` px 后，把同样一段补成标题栏自己的内容内边距：
+ * 玻璃板从 y=0 一直铺到底，按钮（返回键、群名、右侧按钮）仍停在状态栏以下，不与状态栏相撞。
+ * `removed = 0`（滑条在 100%，或开关关闭）时把内边距还原成 0。
+ */
+private fun aioGeometry(bar: View) {
+    val root = bar.rootView
+    val statusTop = runCatching {
+        root.rootWindowInsets?.getInsets(WindowInsets.Type.statusBars())?.top ?: 0
+    }.getOrDefault(0)
+    val loc = IntArray(2)
+    fun screenTop(v: View?): Int =
+        if (v == null) -1 else runCatching { v.getLocationOnScreen(loc); loc[1] }.getOrDefault(-1)
+    val title = runCatching { root.findViewById<View>(0x7f0a6c15) }.getOrNull()       // AIOTitleRelativeLayout
+    val titleOuter = runCatching { root.findViewById<View>(0x7f0a6bc6) }.getOrNull()  // 顶栏外层容器
+    val msgArea = runCatching { root.findViewById<View>(0x7f0a02b5) }.getOrNull()     // AIOAnimationContainer（消息区）
+    val back = runCatching { root.findViewById<View>(0x7f0a2ec2) }.getOrNull()        // ivTitleBtnLeft
+    var fit: View? = null
+    var p = bar.parent as? View
+    while (p != null) {
+        if (p.fitsSystemWindows) { fit = p; break }
+        p = p.parent as? View
+    }
+    recordQselfEvent(
+        "AIO 几何 : 状态栏=${statusTop}px 顶栏容器padTop=${titleOuter?.paddingTop ?: -1}px " +
+            "标题栏y=${screenTop(title)} 高=${title?.height ?: -1} 消息区y=${screenTop(msgArea)} " +
+            "返回键y=${screenTop(back)} 已去掉安全区=${aioSafeTopRemovedPx}px " +
+            "fitsSystemWindows祖先=${fit?.javaClass?.simpleName ?: "无"}(padTop=${fit?.paddingTop ?: -1}) " +
+            "(下移=${safeTopShiftDp()}dp)",
+    )
+}
 
 internal fun compensateTitleSafeTop(bar: View, removed: Int) {
     if (bar.paddingTop == removed) return
@@ -549,6 +602,35 @@ internal class StatusFadeDrawable(val color: Int) : android.graphics.drawable.Dr
     // 抽象方法必须覆写；API 35 起它已弃用，两条 suppress 与 EdgeFadeDrawable 当年同一处理。
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+}
+
+// ---- 状态栏安全区：顶栏底下那一段自己变成渐变。
+//
+// 不是「在列表上再叠一层」：载体是顶栏容器自己的背景（原本透明、在列表之后绘制），所以从消息区滚上来的
+// 内容在顶栏底下淡出，标题按钮仍在它之上。曲线取 1 - smoothstep，两端斜率为 0：顶端不硬，底端也不在
+// 容器下沿留折线。整块只有一层 LinearGradient，没有第二层，也没有描边。
+
+private const val STATUS_FADE_STOPS = 13
+
+/** 0..1 上的不透明度：顶端 1、底端 0，两端斜率为 0。 */
+internal fun statusFadeAlpha(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    val y = 1f - x
+    return y * y * (1f + 2f * x)
+}
+
+/** 停靠点颜色：同一个颜色只改 alpha，首尾精确为 255 与 0。 */
+internal fun statusFadeColors(argb: Int, stops: Int = STATUS_FADE_STOPS): IntArray {
+    val n = stops.coerceAtLeast(2)
+    return IntArray(n) { i ->
+        val a = if (i == 0) 255 else if (i == n - 1) 0 else (255 * statusFadeAlpha(i / (n - 1f))).roundToInt()
+        (argb and 0x00FFFFFF) or (a shl 24)
+    }
+}
+
+internal fun resetStatusFades() {
+    statusFades.keys.toList().forEach(::dropStatusFade)
+    statusFades.clear(); statusFadeOrig.clear(); fadedRoots.clear()
 }
 
 internal val statusFades = WeakHashMap<View, StatusFadeDrawable>()
