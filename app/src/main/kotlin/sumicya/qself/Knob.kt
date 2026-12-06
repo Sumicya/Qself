@@ -127,7 +127,7 @@ fun knob(bar: View) {
         old.outlineSpotShadowColor = shadow
         (old as? ImageView)?.let { iv ->
             iv.imageTintList = ColorStateList.valueOf(
-                monet(night(), 0xFF) ?: if (night()) 0xFFFFFFFF.toInt() else 0xFF1C1C1E.toInt()
+                Palette.roles().onSurface
             )
             iv.drawable?.invalidateSelf()
         }
@@ -143,8 +143,7 @@ fun knob(bar: View) {
         contentDescription = "设置"
         isFocusable = true
         setImageDrawable(MenuGlyph(dp))
-        imageTintList = ColorStateList.valueOf(monet(night(), 0xFF)
-            ?: if (night()) 0xFFFFFFFF.toInt() else 0xFF1C1C1E.toInt())
+        imageTintList = ColorStateList.valueOf(Palette.roles().onSurface)
         scaleType = ImageView.ScaleType.CENTER_INSIDE
         val glyphSize = (24*dp).toInt()
         val horizontal = (width-glyphSize)/2; val vertical = (height-glyphSize)/2
@@ -213,9 +212,7 @@ private class MenuGlyph(dp: Float) : Drawable() {
         invalidateSelf()
     }
     override fun draw(canvas: Canvas) {
-        val baseColor = tint?.defaultColor
-            ?: monet(night(), 0xFF)
-            ?: if (night()) 0xFFFFFFFF.toInt() else 0xFF1C1C1E.toInt()
+        val baseColor = tint?.defaultColor ?: Palette.roles().onSurface
         val prevAlpha = paint.alpha
         paint.color = baseColor
         paint.alpha = prevAlpha
@@ -243,20 +240,34 @@ private class Mark(private val dp: Float) : Drawable() {
     private var broken = false
     private var initialized = false
     private var progress = 1f
-    private var color = 0xFF8E8E93.toInt()
+    /** 底色与勾色随主题变，不写死 iOS 那套绿/红/灰。 */
+    private var color = Palette.roles().outline
+    private var fill = Palette.roles().primary
     private var animator: ValueAnimator? = null
     fun state(on: Boolean, broken: Boolean) {
         if (initialized && this.on == on && this.broken == broken) return
         animator?.cancel()
         this.on = on; this.broken = broken
-        val target = when { broken -> 0xFFFF453A.toInt(); on -> 0xFF30D158.toInt(); else -> 0xFF8E8E93.toInt() }
-        val from = color
+        val roles = Palette.roles()
+        // MD3：选中用 primary 实心 + onPrimary 勾；未选用 outline 描边；
+        // 装不上用 error。原来用 iOS 的绿/红/灰，和整套主题对不上。
+        fill = when { broken -> roles.error; on -> roles.primary; else -> 0 }
+        val target = when {
+            broken -> roles.onError
+            on -> roles.onPrimary
+            else -> roles.outline
+        }
+        val fromColor = color
+        val fromFill = fill
+        val toFill = fill
         if (initialized && ValueAnimator.areAnimatorsEnabled()) {
             animator = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 160; interpolator = easing()
                 addUpdateListener {
                     progress = it.animatedValue as Float
-                    color = ArgbEvaluator().evaluate(progress, from, target) as Int
+                    color = ArgbEvaluator().evaluate(progress, fromColor, target) as Int
+                    // 底色和勾色一起过渡，否则中途会看到旧底色配新勾色。
+                    fill = ArgbEvaluator().evaluate(progress, fromFill, toFill) as Int
                     invalidateSelf()
                 }
                 start()
@@ -266,8 +277,24 @@ private class Mark(private val dp: Float) : Drawable() {
     }
     override fun draw(canvas: Canvas) {
         val cx = bounds.exactCenterX(); val cy = bounds.exactCenterY()
-        val unit = min(bounds.width(), bounds.height()) * 0.30f
+        val radius = min(bounds.width(), bounds.height()) * 0.42f
+        val unit = radius * 0.52f
         path.reset(); segment.reset()
+        // MD3 的选择指示：开 = primary 实心圆 + onPrimary 勾；关 = outline 描边圆；
+        // 装不上 = error 实心 + 叉。原来是三种笔形裸画，没有容器，看着像上个版本的图标。
+        paint.style = Paint.Style.FILL
+        if (on || broken) {
+            paint.color = if (progress >= 1f) fill
+                else ArgbEvaluator().evaluate(progress, 0, fill) as Int
+            canvas.drawCircle(cx, cy, radius, paint)
+        } else {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = radius * 0.16f
+            paint.color = color
+            canvas.drawCircle(cx, cy, radius - paint.strokeWidth / 2, paint)
+            paint.style = Paint.Style.FILL
+        }
+        paint.strokeWidth = radius * 0.18f
         when {
             broken -> {
                 path.moveTo(cx - unit, cy - unit); path.lineTo(cx + unit, cy + unit)
@@ -278,10 +305,9 @@ private class Mark(private val dp: Float) : Drawable() {
                 path.lineTo(cx - unit * 0.2f, cy + unit * 0.75f)
                 path.lineTo(cx + unit, cy - unit * 0.65f)
             }
-            else -> { path.moveTo(cx - unit, cy); path.lineTo(cx + unit, cy) }
+            else -> return
         }
         paint.color = color
-        // 叉有两条 contour，直接画；钩与横杠按进度描出。
         if (broken || progress >= 1f) canvas.drawPath(path, paint)
         else {
             measure.setPath(path, false)
@@ -502,8 +528,7 @@ fun nativeMessageMenu() {
         val tag = runCatching { itemType.invoke(item) as? String }.getOrNull()
         val title = runCatching { itemTitle.invoke(item) as? String }.getOrNull()
         val danger = dangerousMenuItem(tag, title)
-        val ink = if (danger) (if (night()) 0xFFFF5A4F.toInt() else 0xFFD70015.toInt())
-            else (if (night()) 0xFFF5F7FA.toInt() else 0xFF1C1C1E.toInt())
+        val ink = if (danger) Palette.roles().error else Palette.roles().onSurface
         if (cell is LinearLayout) {
             cell.setTag(0x51534D4E, true)
             cell.setTag(0x51534447, danger)
@@ -573,7 +598,7 @@ private fun aboutQself(ctx: android.content.Context) {
             append("完整条款以 GPL-3.0 全文为准；点「许可全文」查看。")
         }
         textSize = 13f
-        setTextColor(if (night()) 0xFFE8EEF7.toInt() else 0xFF1C1C1E.toInt())
+        setTextColor(Palette.roles().onSurface)
         setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (8 * dp).toInt())
         setTextIsSelectable(true)
     }
@@ -616,8 +641,11 @@ private fun sheet(anchor: View) {
     val prefs = store() ?: return
     val ctx = anchor.context
     val dp = anchor.dp
-    val ink = if (night()) 0xFFF5F7FA.toInt() else 0xFF1C1C1E.toInt()
-    val sub = if (night()) 0xFFB8BEC8.toInt() else 0xFF6E6E73.toInt()
+    // 每次打开面板都重新取一次角色色：用户可能刚换过壁纸或切了深浅主题。
+    Palette.invalidate()
+    val roles = Palette.roles()
+    val ink = roles.onSurface
+    val sub = roles.onSurfaceVariant
     val dim = FrameLayout(ctx).apply { tag = SHEET; alpha = 0f }
     // 面板只提供玻璃材质；按压反馈由各项自己的状态背景负责，不能驱动整卡高亮。
     val sheetRadius = 22 * dp
@@ -686,6 +714,30 @@ private fun sheet(anchor: View) {
         }
         return cell
     }
+    /**
+     * 面板里 5 个滑杆，每个都写一遍「max/进度夹取/标签文字/两个空回调/拖动时改标签」
+     * 是同一件事写了五遍，改一处样式要改五处。这里收成一处。
+     *
+     * 标签文字也由调用方给，避免「标签建在滑杆之前、却要引用滑杆进度」的顺序问题。
+     */
+    fun slider(label: TextView, max: Int, initial: Int, text: (Int) -> String,
+        onDone: (Int) -> Unit): android.widget.SeekBar {
+        label.text = text(initial)
+        return android.widget.SeekBar(ctx).apply {
+            this.max = max; progress = initial.coerceIn(0, max)
+            // MD3：滑块与已选轨道用 primary。系统 SeekBar 默认跟 accent，主题换了会跳出这套色。
+            progressTintList = ColorStateList.valueOf(roles.primary)
+            progressBackgroundTintList = ColorStateList.valueOf(roles.surfaceContainerHigh)
+            thumbTintList = ColorStateList.valueOf(roles.primary)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, user: Boolean) {
+                    label.text = text(value)
+                }
+                override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: android.widget.SeekBar) = onDone(bar.progress)
+            })
+        }
+    }
     val grid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     val sheetTracker = MenuTouchTracker(grid) { true }
     // 开关按分组摆：30 个开关平铺一列等于没有顺序，找不着也记不住。
@@ -693,6 +745,20 @@ private fun sheet(anchor: View) {
         this.text = text; textSize = 15f; setTextColor(ink); gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((8 * dp).toInt(), (16 * dp).toInt(), 0, (8 * dp).toInt())
+    }
+
+    /**
+     * 小节标题。原来「消息外观」「消息（头像 / 气泡）」「玻璃」「顶栏」「时间格式」
+     * 五处各写一段一模一样的 TextView 设置，字号还分 15/13.5 两种。
+     * MD3 里一级分组用 titleSmall、二级用 labelLarge，这里按层级给，不按调用处手写。
+     */
+    fun section(text: String, top: Boolean = false) = TextView(ctx).apply {
+        this.text = text
+        textSize = if (top) 15f else 13.5f
+        setTextColor(if (top) ink else sub)
+        gravity = Gravity.START
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        setPadding((8 * dp).toInt(), ((if (top) 20 else 16) * dp).toInt(), 0, ((if (top) 8 else 4) * dp).toInt())
     }
     for ((group, list) in featuresByGroup()) {
         grid.addView(groupHeading(group))
@@ -714,49 +780,33 @@ private fun sheet(anchor: View) {
     })
     card.addView(ScrollView(ctx).apply { isFillViewport = false; addView(grid) },
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    /**
+     * MD3 的按钮形态：危险动作走 error 文字、其余走 primary 文字，
+     * 而不是给每颗按钮套一块不透明的按压底色——原来叫「按钮」，看着像一排灰块。
+     */
     fun button(label: String, body: () -> Unit) = TextView(ctx).apply {
         val danger = dangerousMenuItem(null, label)
-        val dangerInk = if (night()) 0xFFFF453A.toInt() else 0xFFD70015.toInt()
-        text = label; textSize = 13f; gravity = Gravity.CENTER; setTextColor(if (danger) dangerInk else ink)
+        text = label; textSize = 14f; gravity = Gravity.CENTER
+        setTextColor(if (danger) roles.error else roles.primary)
         minimumHeight = (48 * dp).toInt()
-        setPadding((12 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
-        background = if (danger) menuPress(dp, danger = true) else menuPress(dp)
+        setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+        background = menuPress(dp, danger = danger)
         setOnClickListener { body() }
         sheetTracker.track(this)
     }
-    grid.addView(TextView(ctx).apply {
-        text = "消息外观"; textSize = 15f; setTextColor(ink)
-        gravity = Gravity.START
-        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (16 * dp).toInt(), 0, (8 * dp).toInt())
-    })
+    grid.addView(section("消息外观", top = true))
     val cornerLabel = TextView(ctx).apply {
         textSize = 13f; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
     }
-    grid.addView(TextView(ctx).apply {
-        text = "消息（头像 / 气泡）"; textSize = 13.5f; setTextColor(sub)
-        gravity = Gravity.START
-        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (16 * dp).toInt(), 0, (2 * dp).toInt())
-    })
+    grid.addView(section("消息（头像 / 气泡）"))
     grid.addView(cornerLabel)
-    val radiusSeek = android.widget.SeekBar(ctx).apply {
-        max = 50; progress = (prefs.getInt(AVATAR_RADIUS, 20)).coerceIn(0, 50)
-        cornerLabel.text = "头像圆角：$progress%（0% 为直角，50% 为圆形）"
-        contentDescription = "头像圆角百分比"
-        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, user: Boolean) {
-                cornerLabel.text = "头像圆角：$value%（0% 为直角，50% 为圆形）"
-            }
-            override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
-                prefs.edit().putInt(AVATAR_RADIUS, bar.progress).apply(); refreshMessageStyle()
-            }
-        })
-    }
+    val radiusSeek = slider(cornerLabel, 50, prefs.getInt(AVATAR_RADIUS, 20),
+        { "头像圆角：$it%（0% 为直角，50% 为圆形）" }) {
+        prefs.edit().putInt(AVATAR_RADIUS, it).apply(); refreshMessageStyle()
+    }.apply { contentDescription = "头像圆角百分比" }
     grid.addView(radiusSeek)
     val blurLabel = TextView(ctx).apply {
         textSize = 13f; setTextColor(ink)
@@ -764,28 +814,13 @@ private fun sheet(anchor: View) {
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
     }
-    grid.addView(TextView(ctx).apply {
-        text = "玻璃"; textSize = 13.5f; setTextColor(sub)
-        gravity = Gravity.START
-        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (16 * dp).toInt(), 0, (2 * dp).toInt())
-    })
+    grid.addView(section("玻璃"))
     grid.addView(blurLabel)
-    val blurSeek = android.widget.SeekBar(ctx).apply {
-        max = 15; progress = (prefs.getInt(GLASS_BLUR, 1)).coerceIn(0, 15)
-        blurLabel.text = "玻璃模糊：${progress}dp（默认 1dp）"
-        contentDescription = "玻璃模糊半径"
-        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, user: Boolean) {
-                blurLabel.text = "玻璃模糊：${value}dp（默认 1dp）"
-            }
-            override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
-                prefs.edit().putInt(GLASS_BLUR, bar.progress).apply()
-                refreshLooks(); card.invalidate()
-            }
-        })
-    }
+    val blurSeek = slider(blurLabel, 15, prefs.getInt(GLASS_BLUR, 1),
+        { "玻璃模糊：${it}dp（默认 1dp）" }) {
+        prefs.edit().putInt(GLASS_BLUR, it).apply()
+        refreshLooks(); card.invalidate()
+    }.apply { contentDescription = "玻璃模糊半径" }
     grid.addView(blurSeek)
     val bubbleCornerLabel = TextView(ctx).apply {
         textSize = 13f; setTextColor(ink)
@@ -794,21 +829,11 @@ private fun sheet(anchor: View) {
         setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
     }
     grid.addView(bubbleCornerLabel)
-    val bubbleCornerSeek = android.widget.SeekBar(ctx).apply {
-        max = 32; progress = (prefs.getInt(BUBBLE_CORNER, 17)).coerceIn(0, 32)
-        bubbleCornerLabel.text = "气泡圆角：${progress}dp（默认 17dp）"
-        contentDescription = "气泡圆角半径"
-        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, user: Boolean) {
-                bubbleCornerLabel.text = "气泡圆角：${value}dp（默认 17dp）"
-            }
-            override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
-                prefs.edit().putInt(BUBBLE_CORNER, bar.progress).apply()
-                refreshChatLayout()
-            }
-        })
-    }
+    val bubbleCornerSeek = slider(bubbleCornerLabel, 32, prefs.getInt(BUBBLE_CORNER, 17),
+        { "气泡圆角：${it}dp（默认 17dp）" }) {
+        prefs.edit().putInt(BUBBLE_CORNER, it).apply()
+        refreshChatLayout()
+    }.apply { contentDescription = "气泡圆角半径" }
     grid.addView(bubbleCornerSeek)
     val bubblePadLabel = TextView(ctx).apply {
         textSize = 13f; setTextColor(ink)
@@ -817,28 +842,13 @@ private fun sheet(anchor: View) {
         setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
     }
     grid.addView(bubblePadLabel)
-    val bubblePadSeek = android.widget.SeekBar(ctx).apply {
-        max = 16; progress = (prefs.getInt(BUBBLE_PADDING, 5)).coerceIn(0, 16)
-        bubblePadLabel.text = "气泡边距：${progress}dp（默认 5dp）"
-        contentDescription = "气泡四周内边距"
-        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, user: Boolean) {
-                bubblePadLabel.text = "气泡边距：${value}dp（默认 5dp）"
-            }
-            override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
-                prefs.edit().putInt(BUBBLE_PADDING, bar.progress).apply()
-                refreshChatLayout()
-            }
-        })
-    }
+    val bubblePadSeek = slider(bubblePadLabel, 16, prefs.getInt(BUBBLE_PADDING, 5),
+        { "气泡边距：${it}dp（默认 5dp）" }) {
+        prefs.edit().putInt(BUBBLE_PADDING, it).apply()
+        refreshChatLayout()
+    }.apply { contentDescription = "气泡四周内边距" }
     grid.addView(bubblePadSeek)
-    grid.addView(TextView(ctx).apply {
-        text = "顶栏"; textSize = 13.5f; setTextColor(sub)
-        gravity = Gravity.START
-        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (16 * dp).toInt(), 0, (2 * dp).toInt())
-    })
+    grid.addView(section("顶栏"))
     val safeShiftLabel = TextView(ctx).apply {
         textSize = 13f; setTextColor(ink)
         gravity = Gravity.START
@@ -846,28 +856,12 @@ private fun sheet(anchor: View) {
         setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
     }
     grid.addView(safeShiftLabel)
-    val safeShiftSeek = android.widget.SeekBar(ctx).apply {
-        max = 48; progress = prefs.getInt(SAFE_TOP_SHIFT, 0).coerceIn(0, 48)
-        safeShiftLabel.text = safeTopText(progress)
-        contentDescription = "顶栏再下移"
-        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, user: Boolean) {
-                safeShiftLabel.text = safeTopText(value)
-            }
-            override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
-                prefs.edit().putInt(SAFE_TOP_SHIFT, bar.progress).apply()
-                refreshLooks(); card.invalidate()
-            }
-        })
-    }
+    val safeShiftSeek = slider(safeShiftLabel, 48, prefs.getInt(SAFE_TOP_SHIFT, 0), ::safeTopText) {
+        prefs.edit().putInt(SAFE_TOP_SHIFT, it).apply()
+        refreshLooks(); card.invalidate()
+    }.apply { contentDescription = "顶栏再下移" }
     grid.addView(safeShiftSeek)
-    grid.addView(TextView(ctx).apply {
-        text = "时间格式"; textSize = 13.5f; setTextColor(sub)
-        gravity = Gravity.START
-        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (16 * dp).toInt(), 0, (2 * dp).toInt())
-    })
+    grid.addView(section("时间格式"))
     val format = android.widget.EditText(ctx).apply {
         setText(prefs.getString(TIME_PATTERN, "HH:mm")); textSize = 14f; setTextColor(ink)
         hint = "时间格式，例如 MM-dd HH:mm:ss"; setHintTextColor(sub); isSingleLine = true

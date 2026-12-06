@@ -457,12 +457,12 @@ internal fun wash(c: Int, accent: Int?): Int {
     return (c and 0xFF000000.toInt()) or rgb(c, accent)
 }
 
-/** NagramX 那套 Monet：系统动态色跟壁纸走。开关关了返回 null，调用方用写死的中性色。 */
+/**
+ * 玻璃用的强调色。开关关着返回 null，调用方退回自己的中性色；
+ * 开着就取 MD3 的 primary 角色——与设置面板同一套角色色，不再是「玻璃一个色、面板一个色」。
+ */
 fun monet(night: Boolean, alpha: Int): Int? =
-    if (!on("壁纸取色")) null else runCatching {
-        val id = if (night) android.R.color.system_accent1_200 else android.R.color.system_accent1_600
-        Resources.getSystem().getColor(id, null) and 0x00FFFFFF or (alpha shl 24)
-    }.getOrNull()
+    if (!on("壁纸取色")) null else Palette.roles().primary and 0x00FFFFFF or (alpha shl 24)
 
 /** QQ 自己的夜间模式；拿不到就看系统。 */
 fun night(): Boolean = runCatching { isNight?.invoke(null) as? Boolean }.getOrNull() ?: (Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
