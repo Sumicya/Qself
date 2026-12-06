@@ -1896,120 +1896,42 @@ private fun aioHeader() {
             }
         }
     }
-    val titleVB = cls("com.tencent.mobileqq.aio.title.AIOTitleVB")
-    val bindingField = titleVB.getDeclaredField("d").apply { isAccessible = true }
-    val multiSelectField = titleVB.getDeclaredField("e").apply { isAccessible = true }
-    val right3Field = titleVB.getDeclaredField("h").apply { isAccessible = true }
-    val centerField = titleVB.getDeclaredField("i").apply { isAccessible = true }
-    val bindingClass = cls("sm1.u")
-    val uRoot = bindingClass.getDeclaredField("a").apply { isAccessible = true }
-    val uDivider = bindingClass.getDeclaredField("d").apply { isAccessible = true }
-    val uLeft = bindingClass.getDeclaredField("f").apply { isAccessible = true }
-    val uRight1 = bindingClass.getDeclaredField("h").apply { isAccessible = true }
-    val uRight2 = bindingClass.getDeclaredField("i").apply { isAccessible = true }
-    val uSubIcon = bindingClass.getDeclaredField("j").apply { isAccessible = true }
-    val uOuter = bindingClass.getDeclaredField("k").apply { isAccessible = true }
-    val uBar = bindingClass.getDeclaredField("l").apply { isAccessible = true }
-    val uTail = bindingClass.getDeclaredField("n").apply { isAccessible = true }
-    val uTitle = bindingClass.getDeclaredField("o").apply { isAccessible = true }
-    val uUnread = bindingClass.getDeclaredField("p").apply { isAccessible = true }
-    val uUpMask = bindingClass.getDeclaredField("q").apply { isAccessible = true }
-    val vClass = cls("sm1.v")
-    val vRoot = vClass.getDeclaredMethod("f").apply { isAccessible = true }
-    val wClass = cls("sm1.w")
-    val wRight3 = wClass.getDeclaredField("b").apply { isAccessible = true }
-    val centerVB = cls("com.tencent.mobileqq.aio.title.center.CenterVB")
-    val centerFlipper = centerVB.getDeclaredMethod("B1").apply { isAccessible = true }
-    val centerSub1 = centerVB.getDeclaredMethod("C1").apply { isAccessible = true }
-    val centerSub2 = centerVB.getDeclaredMethod("D1").apply { isAccessible = true }
-    val frameworkVB = cls("com.tencent.mvi.mvvm.framework.FrameworkVB")
-    val mviCtxField = frameworkVB.getDeclaredField("mMviContext").apply { isAccessible = true }
-    val aioCtxClass = cls("com.tencent.aio.api.runtime.a")
-    val getParam = aioCtxClass.getDeclaredMethod("g")
-    val paramSession = cls("com.tencent.aio.data.AIOParam").getDeclaredField("d").apply { isAccessible = true }
-    val sessionContact = cls("com.tencent.aio.data.AIOSession").getDeclaredField("d").apply { isAccessible = true }
-    val contactClass = cls("com.tencent.aio.data.AIOContact")
-    val contactType = contactClass.getDeclaredField("d").apply { isAccessible = true }
-    val contactUid = contactClass.getDeclaredField("e").apply { isAccessible = true }
-    val contactNick = contactClass.getDeclaredField("h").apply { isAccessible = true }
-    val avatarApi = cls("com.tencent.qqnt.avatar.a")
-    val avatarCompanion = avatarApi.getDeclaredField("a").get(null)
-    val avatarWithCtx = cls("com.tencent.qqnt.avatar.a\$a").getDeclaredMethod("b", android.content.Context::class.java)
-    val avatarWithView = cls("com.tencent.qqnt.avatar.f").getDeclaredMethod("b", View::class.java)
-    val avatarOptBuilder = cls("com.tencent.qqnt.avatar.b\$a").getDeclaredConstructor()
-    val avatarOptBuild = cls("com.tencent.qqnt.avatar.b\$a").getDeclaredMethod("a")
-    val avatarLoaderClass = cls("com.tencent.qqnt.avatar.e")
-    val avatarApplyOpt = avatarLoaderClass.getDeclaredMethod("e", cls("com.tencent.qqnt.avatar.b"))
-    val avatarDefaults = cls("com.tencent.qqnt.avatar.e\$a")
-    val scopeClass = cls("kotlinx.coroutines.CoroutineScope")
-    val avatarLoadGroup = avatarDefaults.getDeclaredMethod("a", avatarLoaderClass, java.lang.Long.TYPE, scopeClass, Integer.TYPE, Any::class.java)
-    val avatarLoadC2C = avatarDefaults.getDeclaredMethod("b", avatarLoaderClass, String::class.java, java.lang.Long.TYPE, scopeClass, Integer.TYPE, Any::class.java)
-
-    fun loadHeaderAvatar(vb: Any, avatarView: android.widget.ImageView) {
-        runCatching {
-            val ctx = mviCtxField.get(vb) ?: return
-            if (!aioCtxClass.isInstance(ctx)) return
-            val param = getParam.invoke(ctx) ?: return
-            val session = paramSession.get(param) ?: return
-            val contact = sessionContact.get(session) ?: return
-            val chatType = contactType.getInt(contact)
-            val peerUid = contactUid.get(contact) as? String ?: ""
-            val nick = contactNick.get(contact) as? String ?: ""
-            if (avatarView.drawable == null && nick.isNotEmpty()) {
-                val size = (42 * avatarView.dp).roundToInt().coerceAtLeast(1)
-                val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-                val c = Canvas(bmp)
-                val palette = intArrayOf(0xFFE56555.toInt(), 0xFFF28C48.toInt(), 0xFF8E85EE.toInt(), 0xFF76C84D.toInt(), 0xFF5Fbed5.toInt(), 0xFF549CDD.toInt(), 0xFFF2749A.toInt())
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette[(peerUid.hashCode() and 0x7FFFFFFF) % palette.size] }
-                c.drawCircle(size / 2f, size / 2f, size / 2f, p)
-                p.color = -1; p.textAlign = Paint.Align.CENTER; p.textSize = size * 0.44f; p.isFakeBoldText = true
-                val fm = p.fontMetrics
-                c.drawText(nick.take(1), size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, p)
-                avatarView.setImageBitmap(bmp)
-            }
-            val opt = avatarOptBuild.invoke(avatarOptBuilder.newInstance())
-            val req = avatarWithView.invoke(avatarWithCtx.invoke(avatarCompanion, avatarView.context), avatarView)
-            val loader = avatarApplyOpt.invoke(req, opt)
-            val groupCode = peerUid.toLongOrNull()
-            if (chatType == 2 && groupCode != null) avatarLoadGroup.invoke(null, loader, groupCode, null, 2, null)
-            else if (peerUid.isNotEmpty()) avatarLoadC2C.invoke(null, loader, peerUid, 0L, null, 4, null)
-        }
-    }
+    val w = HeaderWiring()
 
     fun bindHeader(vb: Any) {
-        val u = runCatching { bindingField.get(vb) }.getOrNull() ?: return
-        val bar = runCatching { uBar.get(u) as? ViewGroup }.getOrNull() ?: return
+        val u = runCatching { w.bindingField.get(vb) }.getOrNull() ?: return
+        val bar = runCatching { w.uBar.get(u) as? ViewGroup }.getOrNull() ?: return
         val state = aioHeaders.getOrPut(bar) {
             HeaderState(
                 bar = bar,
-                root = runCatching { uRoot.get(u) as? View }.getOrNull(),
-                outer = runCatching { uOuter.get(u) as? View }.getOrNull(),
-                dividerLine = runCatching { uDivider.get(u) as? View }.getOrNull(),
-                upMask = runCatching { uUpMask.get(u) as? View }.getOrNull(),
-                leftBtn = runCatching { uLeft.get(u) as? View }.getOrNull(),
-                unreadBadge = runCatching { uUnread.get(u) as? TextView }.getOrNull(),
-                titleTv = runCatching { uTitle.get(u) as? TextView }.getOrNull(),
-                titleTailTv = runCatching { uTail.get(u) as? TextView }.getOrNull(),
-                subIcon = runCatching { uSubIcon.get(u) as? View }.getOrNull(),
-                right1 = runCatching { uRight1.get(u) as? View }.getOrNull(),
-                right2 = runCatching { uRight2.get(u) as? View }.getOrNull(),
-                right3 = { runCatching { right3Field.get(vb)?.let { wRight3.get(it) as? View } }.getOrNull() },
-                centerFlipper = { runCatching { centerField.get(vb)?.let { centerFlipper.invoke(it) as? View } }.getOrNull() },
-                centerSub1 = { runCatching { centerField.get(vb)?.let { centerSub1.invoke(it) as? TextView } }.getOrNull() },
-                centerSub2 = { runCatching { centerField.get(vb)?.let { centerSub2.invoke(it) as? TextView } }.getOrNull() },
-                multiSelectRoot = { runCatching { multiSelectField.get(vb)?.let { vRoot.invoke(it) as? View } }.getOrNull() },
+                root = runCatching { w.uRoot.get(u) as? View }.getOrNull(),
+                outer = runCatching { w.uOuter.get(u) as? View }.getOrNull(),
+                dividerLine = runCatching { w.uDivider.get(u) as? View }.getOrNull(),
+                upMask = runCatching { w.uUpMask.get(u) as? View }.getOrNull(),
+                leftBtn = runCatching { w.uLeft.get(u) as? View }.getOrNull(),
+                unreadBadge = runCatching { w.uUnread.get(u) as? TextView }.getOrNull(),
+                titleTv = runCatching { w.uTitle.get(u) as? TextView }.getOrNull(),
+                titleTailTv = runCatching { w.uTail.get(u) as? TextView }.getOrNull(),
+                subIcon = runCatching { w.uSubIcon.get(u) as? View }.getOrNull(),
+                right1 = runCatching { w.uRight1.get(u) as? View }.getOrNull(),
+                right2 = runCatching { w.uRight2.get(u) as? View }.getOrNull(),
+                right3 = { runCatching { w.right3Field.get(vb)?.let { w.wRight3.get(it) as? View } }.getOrNull() },
+                centerFlipper = { runCatching { w.centerField.get(vb)?.let { w.centerFlipper.invoke(it) as? View } }.getOrNull() },
+                centerSub1 = { runCatching { w.centerField.get(vb)?.let { w.centerSub1.invoke(it) as? TextView } }.getOrNull() },
+                centerSub2 = { runCatching { w.centerField.get(vb)?.let { w.centerSub2.invoke(it) as? TextView } }.getOrNull() },
+                multiSelectRoot = { runCatching { w.multiSelectField.get(vb)?.let { w.vRoot.invoke(it) as? View } }.getOrNull() },
             )
         }
         state.applyStyle()
-        if (on("玻璃底栏")) loadHeaderAvatar(vb, state.avatar)
+        if (on("玻璃底栏")) w.loadHeaderAvatar(vb, state.avatar)
         captureViewRootSnapshot(bar, "AIO-Header:${bar.context.javaClass.simpleName}")
     }
 
     for (name in listOf("onCreateView", "bindViewAndData", "handleUIState", "H1", "I1", "w1", "P1", "X1", "Z1", "Y1", "z1", "A1", "D1", "C1", "R1", "S1", "W1", "h1", "l1")) {
-        val m = titleVB.declaredMethods.firstOrNull { it.name == name } ?: continue
+        val m = w.titleVB.declaredMethods.firstOrNull { it.name == name } ?: continue
         hook(m.apply { isAccessible = true }, gated = false) { chain ->
             chain.proceed().also {
-                val target = chain.thisObject?.takeIf(titleVB::isInstance) ?: chain.args.firstOrNull(titleVB::isInstance)
+                val target = chain.thisObject?.takeIf(w.titleVB::isInstance) ?: chain.args.firstOrNull(w.titleVB::isInstance)
                 if (target != null) bindHeader(target)
             }
         }
@@ -2046,7 +1968,7 @@ private fun aioHeader() {
             }
         }
     }
-    hook(centerVB.getDeclaredMethod("handleUIState", cls("com.tencent.mvi.base.mvi.MviUIState")), gated = false) { chain ->
+    hook(w.centerVB.getDeclaredMethod("handleUIState", cls("com.tencent.mvi.base.mvi.MviUIState")), gated = false) { chain ->
         chain.proceed().also {
             aioHeaders.values.forEach { state ->
                 if (on("玻璃底栏")) { state.applyStyle(); state.bar.requestLayout() }
