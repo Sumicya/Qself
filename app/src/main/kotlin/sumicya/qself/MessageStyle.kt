@@ -1,91 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
-import android.app.AlertDialog
-import android.content.Intent
 import android.graphics.Canvas
-import android.os.Parcelable
-import android.text.Spannable
-import android.text.SpannableString
 import android.text.TextUtils
-import android.text.style.ClickableSpan
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.widget.TextView
 import java.lang.ref.WeakReference
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.WeakHashMap
 
-internal const val TIME_PATTERN = "message_time_pattern"
+/**
+ * 消息外时间标签（`ExternalStamp`）、头像圆角（`AvatarCorners`）与它们的刷新/还原入口。
+ *
+ * 这个文件原来还装着三样不相干的东西，都已搬走：
+ * - 时间格式的解析与求值（纯字符串 + `java.time`）→ `MessageStamp.kt`，单测直接调；
+ * - @ 可点（表、点击段、资料卡跳转）→ `MentionTap.kt`；
+ * - 气泡圆角/内边距的读数（受设置页驱动、给气泡几何用）→ `MessageRun.kt`，离用它的地方近。
+ *
+ * 判据：两张「视图 → 状态」的弱表（`externalStamps`、`corners`）与一张「视图 → 原可见性」
+ * 的弱表（`timestampSlots`）都只由本文件写；每张表的 apply 与 dispose 必须成对出现，
+ * `resetMessageStyle()` 里逐个 clear。命令：数本文件里 `getOrPut` 与 `clear()` 的出现位置。
+ *
+ * 失败语义：钩子装不上（类名/方法名变了）时 `cls`/`getMethod` 直接抛，由 `Qself` 的装配层
+ * 捕获并按「这一族不生效」处理；单条消息取不到时间、取不到头像组件时静默跳过该条，不影响其它消息。
+ */
+
 internal const val AVATAR_RADIUS = "avatar_radius_percent"
-internal const val BUBBLE_CORNER = "bubble_corner_dp"
-internal const val BUBBLE_PADDING = "bubble_padding_dp"
-internal fun bubbleCornerDp(): Float = (store()?.getInt(BUBBLE_CORNER, 17) ?: 17).coerceIn(0, 32).toFloat()
-internal fun bubblePaddingDp(): Float = (store()?.getInt(BUBBLE_PADDING, 5) ?: 5).coerceIn(0, 16).toFloat()
-internal const val TIME_FORMAT_GUIDE =
-    "格式码：yyyy/yy 年 · MM/M 月 · dd/d 日 · E 星期 · HH/H 0-23时 · kk/k 1-24时 · hh/h 1-12时 · KK/K 0-11时 · a 上下午 · mm/m 分 · ss/s 秒 · SSS/S 毫秒；文字用单引号包裹。时间部分写完后可接 {uin}（发送者 QQ 号）与 {seq}（本条在会话里的序号），例：HH:mm {uin} #{seq}"
 
-private val INVALID_FORMATTER = Any()
-private val timeFormatterCache = java.util.concurrent.ConcurrentHashMap<Pair<String, Locale>, Any>()
-
-private fun cachedTimeFormatter(pattern: String, locale: Locale = Locale.getDefault()): DateTimeFormatter? {
-    if (pattern.isEmpty() || pattern.any { it.isISOControl() }) return null
-    val key = pattern to locale
-    val cached = timeFormatterCache[key]
-    if (cached != null) return cached as? DateTimeFormatter
-    val fmt = runCatching {
-        DateTimeFormatter.ofPattern(pattern, locale).also {
-            it.format(Instant.EPOCH.atZone(ZoneId.systemDefault()))
-        }
-    }.getOrNull()
-    if (timeFormatterCache.size > 32) timeFormatterCache.clear()
-    timeFormatterCache[key] = fmt ?: INVALID_FORMATTER
-    return fmt
-}
-
-internal fun validTimePattern(pattern: String): Boolean = cachedTimeFormatter(stampTimePattern(pattern)) != null
-
-/** 时间格式按第一个 `{` 切成两段：前面给 DateTimeFormatter，后面按 `{uin}`／`{seq}` 换成 QQ 号与序号。 */
-internal fun stampTimePattern(pattern: String): String = pattern.substringBefore('{')
-
-/** 取不到 QQ 号或序号就换成空串，不把占位符留给用户看。 */
-internal fun messageStamp(pattern: String, seconds: Long, uin: Long, seq: Long, zone: ZoneId = ZoneId.systemDefault()): String {
-    val time = messageTime(seconds, stampTimePattern(pattern), zone)
-    if (time.isEmpty()) return ""
-    return time + pattern.substring(stampTimePattern(pattern).length)
-        .replace("{uin}", if (uin > 0) uin.toString() else "")
-        .replace("{seq}", if (seq > 0) seq.toString() else "")
-}
-
-internal fun messageTime(seconds: Long, pattern: String, zone: ZoneId = ZoneId.systemDefault()): String =
-    if (seconds <= 0) "" else runCatching {
-        val formatter = cachedTimeFormatter(pattern) ?: cachedTimeFormatter("HH:mm") ?: return@runCatching ""
-        formatter.format(Instant.ofEpochSecond(seconds).atZone(zone))
-    }.getOrDefault("")
 internal fun avatarCorner(size: Int, percent: Int): Int =
     (size.coerceAtLeast(0) * percent.coerceAtLeast(0) / 100f).toInt()
 
-/**
- * 收集子树里所有的消息正文 TextView（类名精确匹配 AIOMsgTextView）。
- *
- * 原来写的是 `sequence { ... yieldAll(textViews(...)) }`：每条文本消息渲染时都会走这条路，
- * 而递归每下一层就分配一个 Sequence 协程对象。改成显式栈把结果填进调用方给的列表，
- * 复用同一个 ArrayList，不再每层分配。
- */
-private fun collectTextViews(root: View, into: MutableList<TextView>) {
-    val stack = ArrayDeque<View>()
-    stack.addLast(root)
-    while (stack.isNotEmpty()) {
-        val v = stack.removeLast()
-        if (v is TextView && v.javaClass.name == "com.tencent.qqnt.aio.widget.AIOMsgTextView") into.add(v)
-        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) stack.addLast(v.getChildAt(i))
-    }
-}
-private const val TEXT_COMPONENT = "com.tencent.mobileqq.aio.msglist.holder.component.text.AIOTextContentComponent"
+internal const val TEXT_COMPONENT = "com.tencent.mobileqq.aio.msglist.holder.component.text.AIOTextContentComponent"
 private val CONTENT_COMPONENTS = arrayOf(
     TEXT_COMPONENT,
     "com.tencent.mobileqq.aio.msglist.holder.component.file.AIOFileContentComponent",
@@ -97,9 +41,6 @@ private val CONTENT_COMPONENTS = arrayOf(
     "com.tencent.mobileqq.aio.msglist.holder.component.ark.AIOArkContentComponent",
     "com.tencent.mobileqq.aio.msglist.holder.component.video.AIOVideoContentComponent",
 )
-private fun textBind() = cls(TEXT_COMPONENT).getDeclaredMethod("d1", Integer.TYPE,
-    cls("com.tencent.aio.data.msglist.a"), List::class.java)
-private fun textRoot() = cls(TEXT_COMPONENT).getDeclaredMethod("f1")
 
 private val externalStamps = WeakHashMap<android.view.ViewGroup, ExternalStamp>()
 private val timestampSlots = WeakHashMap<View, Int>()
@@ -572,104 +513,6 @@ fun customAvatarCorners() {
     }
 }
 
-internal data class MentionRange(val start: Int, val end: Int, val uin: Long, val uid: String)
-/** 按元素顺序匹配；重复名字不总是指向首个，偏移使用 Android 的 UTF-16 单位。 */
-internal fun mentionRanges(text: String, elements: List<Triple<String, Long, String>>): List<MentionRange> {
-    var cursor = 0
-    return elements.mapNotNull { (name, uin, uid) ->
-        if (name.length < 2 || !name.startsWith("@")) return@mapNotNull null
-        val start = text.indexOf(name, cursor)
-        if (start < 0) return@mapNotNull null
-        cursor = start + name.length
-        if (uin <= 0 && !uid.startsWith("u_")) null else MentionRange(start, cursor, uin, uid)
-    }
-}
-private class AtSpan(private val open: (View) -> Unit) : ClickableSpan() {
-    override fun onClick(widget: View) = open(widget)
-}
-private val mentions = WeakHashMap<TextView, List<Triple<String, Long, String>>>()
-private val mentionDown = WeakHashMap<TextView, Triple<Float, Float, Long>>()
-private fun clearAtSpans(v: TextView): SpannableString {
-    val text = SpannableString(v.text)
-    text.getSpans(0, text.length, AtSpan::class.java).forEach(text::removeSpan)
-    return text
-}
-private var openMention: ((View, MentionRange) -> Unit)? = null
-private fun applyMentions(v: TextView) {
-    val text = clearAtSpans(v)
-    if (on("At可点")) for (range in mentionRanges(text.toString(), mentions[v].orEmpty())) {
-        // 原有链接和宿主点击段优先；只补缺失的 @ 对象链接。
-        if (text.getSpans(range.start, range.end, ClickableSpan::class.java).isNotEmpty()) continue
-        text.setSpan(AtSpan { openMention?.invoke(it, range) }, range.start, range.end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-    v.text = text
-}
-fun clickableMentions() {
-    val root = textRoot()
-    val relation = cls("com.tencent.relation.common.api.IRelationNTUinAndUidApi")
-    val lookup = relation.getMethod("getUinFromUid", String::class.java)
-    val api = cls("com.tencent.mobileqq.qroute.QRoute").getMethod("api", Class::class.java)
-    val all = cls("com.tencent.mobileqq.profilecard.data.AllInOne").getConstructor(String::class.java, Integer.TYPE)
-    val profile = cls("com.tencent.mobileqq.profilecard.activity.FriendProfileCardActivity")
-    openMention = { view, range ->
-        runCatching {
-            val uin = if (range.uin > 0) range.uin.toString() else lookup.invoke(api.invoke(null, relation), range.uid) as? String
-            require(!uin.isNullOrBlank() && uin.toLongOrNull()?.let { it > 0 } == true) { "暂未找到此 UID 对应的 QQ 号：${range.uid}" }
-            view.context.startActivity(Intent(view.context, profile).apply {
-                putExtra("AllInOne", all.newInstance(uin, 35) as Parcelable)
-                if (view.context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
-        }.onFailure { AlertDialog.Builder(view.context).setTitle("无法打开 At 对象").setMessage(it.message).setPositiveButton("好", null).show() }
-    }
-    hook(textBind(), gated = false) { chain ->
-        chain.proceed().also {
-            val body = root.invoke(chain.thisObject) as? View ?: return@also
-            val record = msgRecordOf(chain.getArg(1))
-            val elements = if (record?.get("chatType") == 2) (record.get("elements") as? List<*>).orEmpty().mapNotNull { e ->
-                val t = e?.get("textElement") ?: return@mapNotNull null
-                if ((t.get("atType") as? Int ?: 0) == 0) null else Triple(t.get("content") as? String ?: "",
-                    t.get("atUid") as? Long ?: 0L, t.get("atNtUid") as? String ?: "")
-            } else emptyList()
-            val found = ArrayList<TextView>(4)
-            collectTextViews(body, found)
-            for (v in found) { mentions[v] = elements; applyMentions(v) }
-        }
-    }
-    hook(cls("com.tencent.qqnt.aio.widget.SelectableTextView").getDeclaredMethod("onTouchEvent", MotionEvent::class.java), gated = false) { chain ->
-        val v = chain.thisObject as? TextView ?: return@hook chain.proceed()
-        val event = chain.getArg(0) as MotionEvent
-        if (!on("At可点") || v !in mentions) return@hook chain.proceed()
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> mentionDown[v] = Triple(event.x, event.y, event.eventTime)
-            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> mentionDown.remove(v)
-            MotionEvent.ACTION_UP -> {
-                val down = mentionDown.remove(v)
-                val slop = ViewConfiguration.get(v.context).scaledTouchSlop
-                if (down != null && event.eventTime - down.third < ViewConfiguration.getLongPressTimeout() &&
-                    kotlin.math.abs(event.x - down.first) < slop && kotlin.math.abs(event.y - down.second) < slop) {
-                    val layout = v.layout
-                    val x = event.x - v.totalPaddingLeft + v.scrollX
-                    val y = event.y - v.totalPaddingTop + v.scrollY
-                    if (layout != null && y >= 0 && y < layout.height) {
-                        val line = layout.getLineForVertical(y.toInt())
-                        if (x >= layout.getLineLeft(line) && x <= layout.getLineRight(line)) {
-                            val offset = layout.getOffsetForHorizontal(line, x)
-                            val text = v.text as? android.text.Spanned
-                            val spans = text?.getSpans(offset, offset, AtSpan::class.java)
-                            spans?.firstOrNull { text.getSpanStart(it) <= offset && offset < text.getSpanEnd(it) }?.let {
-                                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-                                try { chain.proceed(arrayOf<Any?>(cancel)) } finally { cancel.recycle() }
-                                it.onClick(v); return@hook true
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        chain.proceed()
-    }
-}
-
 fun refreshMessageStyle() {
     externalStamps.values.toList().forEach { it.apply() }
     timestampSlots.entries.toList().forEach { (slot, saved) ->
@@ -677,14 +520,14 @@ fun refreshMessageStyle() {
         else slot.visibility = if (on("消息时间")) View.GONE else saved
     }
     corners.values.toList().forEach { it.apply() }
-    mentions.keys.toList().forEach(::applyMentions)
+    refreshMentionSpans()
     refreshChatLayout()
 }
 fun resetMessageStyle() {
     externalStamps.values.toList().forEach { it.dispose() }; externalStamps.clear()
     timestampSlots.entries.toList().forEach { (slot, saved) -> slot.visibility = saved }; timestampSlots.clear()
     corners.values.toList().forEach { it.dispose() }; corners.clear()
-    mentions.keys.toList().forEach { it.text = clearAtSpans(it) }
-    mentions.clear(); mentionDown.clear(); openMention = null; inAioAvatarLoad.remove(); inAioAvatarDraw.remove()
+    resetMentionSpans()
+    inAioAvatarLoad.remove(); inAioAvatarDraw.remove()
     aioAvatarOptions.clear(); aioProDrawables.clear()
 }

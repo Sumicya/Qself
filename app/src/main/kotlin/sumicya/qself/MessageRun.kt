@@ -63,6 +63,13 @@ internal class RunStarts(val size: Int) {
 internal fun compactMessageTop(original: Int, continued: Boolean, density: Float): Int =
     if (original > 0) minOf(original, ((if (continued) 1 else 2) * density).roundToInt()) else original
 
+// 气泡圆角与内边距的读数放在这里而不是设置页那边：这两个值只有气泡几何用，
+// 谁读谁负责默认值与夹取范围，设置页只管把数写进 store。
+internal const val BUBBLE_CORNER = "bubble_corner_dp"
+internal const val BUBBLE_PADDING = "bubble_padding_dp"
+internal fun bubbleCornerDp(): Float = (store()?.getInt(BUBBLE_CORNER, 17) ?: 17).coerceIn(0, 32).toFloat()
+internal fun bubblePaddingDp(): Float = (store()?.getInt(BUBBLE_PADDING, 5) ?: 5).coerceIn(0, 16).toFloat()
+
 internal data class BubbleCornerRadii(val topLeft: Int, val topRight: Int, val bottomRight: Int, val bottomLeft: Int)
 
 /** 全部消息保持四角全圆角（默认 17dp，可通过滑条自定义），不切直角、不强限圆角半径，与头像圆角解耦。 */
