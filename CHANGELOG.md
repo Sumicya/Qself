@@ -12,7 +12,7 @@
 
 ## 26.10.24（消息反射三份合一：MsgReflect.kt）
 
-- 同一件事原来有三份实现：`Chat.kt` 的 `msgId`、`MessageRun.kt` 的 `record`/`isSelfMsg`、`MessageStyle.kt` 的 `messageRecord`/`isSelfItem`，各自维护 `ConcurrentHashMap` 缓存，六张表缓存的是同样的 `getMsgRecord`/`isSelf`。合并为 `MsgReflect.kt`（44 行）：`msgId` / `msgRecordOf` / `isSelfMsgOf` 三个入口、三张表。
+- 同一件事原来有三份实现：`Chat.kt` 的 `msgId`、`MessageRun.kt` 的 `record`/`isSelfMsg`、`MessageStyle.kt` 的 `messageRecord`/`isSelfItem`，各自维护 `ConcurrentHashMap` 缓存，共五张表缓存的是同样的 `getMsgRecord`/`isSelf`（`Chat.kt` 三张、`MessageStyle.kt` 两张，`MessageRun.kt` 借用 `Chat` 的）。合并为 `MsgReflect.kt`（44 行）：`msgId` / `msgRecordOf` / `isSelfMsgOf` 三个入口、三张表。
 - 判据（可复算）：`grep -rn 'getMethod("getMsgRecord")\|getMethod("isSelf")' app/src/main/kotlin` 各只出现 1 次（除文件头判据说明那两行）。
 - 行数（`wc -l` 实测）：`Chat.kt` 387 → 375、`MessageRun.kt` 1644 → 1631、`MessageStyle.kt` 704 → 690，新增 `MsgReflect.kt` 44。
   - 更正：本条初写为「`MessageStyle.kt` 705 → 690」，705 是凭记忆写的，实测 `git show 669fc7fc:app/src/main/kotlin/sumicya/qself/MessageStyle.kt | wc -l` 为 704。原文保留，更正另记，不覆盖。
