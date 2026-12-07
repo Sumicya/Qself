@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
-/* 全量日志合并去重，与 Android 解耦。报告头用新的；快照按标题并；流式节去重排序后双重封顶。 */
+/**
+ * 全量日志合并去重，与 Android 解耦。报告头用新的；快照按标题并；流式节去重排序后双重封顶。
+ *
+ * 判据：本文件不出现 android 包名，全部输入是字符串——所以合并规则能被单测直接喂假数据。
+ * 边数：对外十个纯函数（splitReport、splitInto、splitRecords、trimRecord、capByBytes、headerWithCount、
+ * mergeSnapshotBlocks、mergeDiagnosticReports 等）与五个上限常量。
+ * 失败语义：任何一段格式不对就整段跳过，不因日志本身抛异常；截断只留头尾，不丢堆栈两端。
+ */
 
 internal const val LOG_FILE_NAME = "qq-diag.txt"
 internal const val LOG_FILE_PREFIX = "qq-diag"
