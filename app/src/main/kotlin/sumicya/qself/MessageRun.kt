@@ -35,6 +35,8 @@ import kotlin.math.roundToInt
  * 同一套布局账（组内缩进、气泡圆角按续条切、约束改写），拆开会出现两份行几何。
  * 实测：搬出符号被 Chat.kt 引用 2 处（runSenderPair/continuesMessageRun），
  * 向内依赖 Chat.kt 的 msgId/isSelfMsg/follows/record 四条小工具（无回路）。
+ * 边数：对外三个纯几何函数（compactMessageTop / nagramBubbleRadii / nagramRowMargins）加一个运行组安装入口；气泡圆角与内边距的读数也在这里，只有设置页写它们。
+ * 失败语义：取不到行或边界为 0 时不动布局，保持 QQ 原生几何。
  */
 
 // ---- TG 连发：昵称固定组首，头像按内容中心浮动；保留原层级，仅收紧续条正上间距。

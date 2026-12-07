@@ -15,6 +15,9 @@ import kotlin.math.roundToInt
  *
  * 解析顺序即依赖链（titleVB → bindingField → bindingClass → sm1.u 的各个字段），
  * 类体属性按书写顺序初始化，所以顺序原样保留，不要重排。
+ * 判据：这里只放句柄解析，不放任何布局或绘制逻辑；解析顺序即依赖链。
+ * 边数：对外一个句柄数据类，被 ChatHeaderHooks 与 HeaderStyle 各读一次。
+ * 失败语义：任一行解析抛异常即整段放弃，调用方按「钩子没装」处理。
  */
 internal class HeaderWiring {
     val titleVB = cls("com.tencent.mobileqq.aio.title.AIOTitleVB")

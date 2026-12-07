@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
  * 跟着 StatusFadeDrawable 归在 HeaderStyle.kt，这里只调用 statusFade/dropStatusFade。
  * AIO 顶栏的几何日志（aioLayoutSnapshot / aioGeometry）留在 Looks.kt：它记的是
  * AIO 标题栏的账，不是主页顶栏的账。
+ * 失败语义：安全区换算失败时保持 QQ 原值，不把列表顶到状态栏下。
  */
 
 // ---- 顶栏状态栏遮罩与主页顶栏安全区清理：隐藏 SystemBarTintManager 状态栏色块，移除主页顶栏不透明安全区垫底。

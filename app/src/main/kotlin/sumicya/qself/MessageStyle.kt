@@ -22,6 +22,7 @@ import java.util.WeakHashMap
  *
  * 失败语义：钩子装不上（类名/方法名变了）时 `cls`/`getMethod` 直接抛，由 `Qself` 的装配层
  * 捕获并按「这一族不生效」处理；单条消息取不到时间、取不到头像组件时静默跳过该条，不影响其它消息。
+ * 边数：两张视图状态弱表加一张原可见性表，安装入口一个、刷新一个、还原一个。
  */
 
 internal const val AVATAR_RADIUS = "avatar_radius_percent"

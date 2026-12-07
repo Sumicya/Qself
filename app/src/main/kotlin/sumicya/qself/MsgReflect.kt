@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * 失败语义：任一步反射失败都返回 null / false，调用方按「取不到就不美化」处理，
  * 与三份旧实现逐字一致。
+ * 边数：三个入口（msgId / msgRecordOf / isSelfMsgOf）三张表，被 Chat、MessageRun、MessageStyle 三处调用。
  */
 
 private val msgIdGetters = ConcurrentHashMap<Class<*>, java.lang.reflect.Method>()

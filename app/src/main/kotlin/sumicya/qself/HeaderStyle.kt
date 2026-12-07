@@ -28,6 +28,9 @@ import kotlin.math.roundToInt
  *
  * 依赖方向是单向的：这里读 Looks.kt 的若干全局判断（开关、状态栏高度、渐隐表），
  * Looks.kt 那边通过 [HeaderState] 的公开方法驱动这里。没有反向依赖。
+ * 判据：注册与注销一一对应——预绘制监听、布局变化监听、弱表注册三处挂，注销时必须三处全撤。
+ * 边数：对外只有 aioHeaderStyle 一个入口，向内依赖 ChatHeaderHooks 的同一份状态。
+ * 失败语义：反射取不到就整族不装，标题栏保持 QQ 原样，不半装。
  */
 
 internal class HeaderPillsDrawable(private val host: View) : android.graphics.drawable.Drawable() {

@@ -20,6 +20,7 @@ import java.util.WeakHashMap
  *
  * 失败语义：认不出就什么都不做（不猜、不按尺寸相近去匹配）；藏之前把原 visibility
  * 记进 hidden，开关关掉只写回记下的原值。
+ * 边数：三张文案表加一张可见性记账表，对外只有 sideTrim 一个入口。
  */
 
 private var sideTrimOn = true

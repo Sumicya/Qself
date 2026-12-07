@@ -26,6 +26,8 @@ import kotlin.math.roundToInt
  * 依赖方向单向：这里读 Looks.kt 的开关（on）、夜间判断（night）、胶囊 provider（capsule）
  * 与标题栏几何（nagramHeaderLayout），Looks.kt 只通过顶层函数 secNavBar/searchBar 及
  * refresh/reset 驱动这里，没有反向依赖。
+ * 失败语义：装不上时二级页顶栏保持原样；已装的监听在还原时三处全撤。
+ * 边数：两个类（顶栏、搜索栏）各一个安装入口，还原口各一个，无共享可变表。
  */
 
 // ---- 二级页顶栏（QUISecNavBar：聊天设置、聊天记录、转发、通用设置）与搜索栏（QUISearchBar）：延续玻璃胶囊与夜间提亮。

@@ -22,6 +22,7 @@ import kotlin.math.roundToInt
  *
  * 失败语义：每一段安装都整块包在 runCatching 里，QQ 换版本导致某个类/方法没了，
  * 只是这一段美化不生效，不会连带其它钩子一起失败。
+ * 边数：三张表（安装句柄、原值记账、已装钩子）与四个安装入口，还原口一个。
  */
 
 internal val aioHeaders = WeakHashMap<ViewGroup, HeaderState>()

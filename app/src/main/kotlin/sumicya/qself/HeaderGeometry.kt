@@ -16,6 +16,9 @@ import kotlin.math.roundToInt
  * ChatAvatarContainer.getVisualWidth(+64dp/+30dp)。
  *
  * 顶部安全区换算（reducedSafeTop）也放这里：它决定胶囊整体下移多少，和几何同源。
+ * 判据：本文件不出现 View、不出现反射，只吃整数与密度——所以单测能直接调。
+ * 边数：输入四项（宽、高、密度、按钮数），输出三颗胶囊矩形，无隐藏入参。
+ * 失败语义：全部是纯函数，入参非正时返回空矩形，由调用方跳过绘制。
  */
 
 // ---- 聊天顶栏：照 NagramXF ActionBar.setupGlass + ChatAvatarContainer 三胶囊布局（左返回、中 42dp 头像+左对齐标题副标题、右操作）。

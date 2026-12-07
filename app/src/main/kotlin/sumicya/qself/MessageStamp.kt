@@ -15,6 +15,7 @@ import java.util.Locale
  *
  * 失败语义：格式非法、秒数 <= 0、时间越界一律返回空串，调用方按「没有时间可显示」处理；
  * 取不到 QQ 号或序号时把占位符换成空串，绝不把 `{uin}` 这种原样留给用户看。
+ * 边数：五个纯函数（validTimePattern / stampTimePattern / messageStamp / messageTime / cachedTimeFormatter），无副作用。
  */
 
 internal const val TIME_PATTERN = "message_time_pattern"
