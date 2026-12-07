@@ -1107,7 +1107,7 @@ fun groupRuns() {
             for ((_, run) in pendingRun) if (run.adapter.get() === owner) {
                 val index = runItemIndex(list, run.item, run.index)
                 val currentItem = if (index in list.indices) list[index] else null
-                val msgType = record(currentItem)?.get("msgType") as? Int
+                val msgType = msgRecordOf(currentItem)?.get("msgType") as? Int
                 val isGrayTip = msgType != null && (msgType == 5 || msgType == 29)
                 run.valid = index >= 0 && currentItem != null && !isGrayTip
                 if (!run.valid) { run.layout?.restore(); continue }
@@ -1121,7 +1121,7 @@ fun groupRuns() {
                 run.group = RunKey(list[start]!!)
                 run.continued = start < index
                 run.continues = index < list.lastIndex && follows(list[index], list[index + 1])
-                run.self = isSelfMsg(run.item)
+                run.self = isSelfMsgOf(run.item)
                 val changed = prevGroup != run.group || prevContinued != run.continued ||
                     prevContinues != run.continues || prevSelf != run.self
                 run.layout?.let {
@@ -1149,7 +1149,7 @@ fun groupRuns() {
                     ?: (WeakReference(list) to RunStarts(list.size)).also { runIndexes[chain.thisObject] = it }
                 val start = cache.second.start(index) { i -> follows(list[i - 1], list[i]) }
                 list[index]?.let { RunBinding(it, chain.thisObject, index, RunKey(list[start]!!), start < index,
-                    index < list.lastIndex && follows(list[index], list[index + 1]), isSelfMsg(it)) }
+                    index < list.lastIndex && follows(list[index], list[index + 1]), isSelfMsgOf(it)) }
             } else null
             if (row != null && run != null) pendingRun[row] = run
             val previous = bindingRun.get()
@@ -1614,31 +1614,18 @@ internal fun continuesMessageRun(sender: String?, previousSender: String?, time:
     (time + 8 * 3600) / 86400 == (previousTime + 8 * 3600) / 86400
 
 
-private fun isSelfMsg(item: Any?): Boolean = item?.let {
-    runCatching {
-        val m = chatIsSelfGetters.getOrPut(it.javaClass) { it.javaClass.getMethod("isSelf") }
-        m.invoke(it) as? Boolean
-    }.getOrNull() == true
-} ?: false
-
 private fun follows(prev: Any?, cur: Any?): Boolean {
     if (prev === cur) return false
     val previousId = msgId(prev)
     if (previousId != null && previousId != 0L && previousId == msgId(cur)) return false
-    val a = record(prev) ?: return false
-    val b = record(cur) ?: return false
+    val a = msgRecordOf(prev) ?: return false
+    val b = msgRecordOf(cur) ?: return false
     val rawT0 = a.get("msgTime") as? Long ?: return false
     val rawT1 = b.get("msgTime") as? Long ?: return false
     val t0 = if (rawT0 > 0L) rawT0 else rawT1
     val t1 = if (rawT1 > 0L) rawT1 else rawT0
-    val sender = runSenderPair(b.get("senderUid") as? String, b.get("senderUin") as? Long, isSelfMsg(cur),
-        a.get("senderUid") as? String, a.get("senderUin") as? Long, isSelfMsg(prev))
+    val sender = runSenderPair(b.get("senderUid") as? String, b.get("senderUin") as? Long, isSelfMsgOf(cur),
+        a.get("senderUid") as? String, a.get("senderUin") as? Long, isSelfMsgOf(prev))
     return continuesMessageRun(sender.first, sender.second, maxOf(t0, t1), minOf(t0, t1), b.get("msgType") as? Int, a.get("msgType") as? Int, maxGapSeconds = Long.MAX_VALUE)
 }
 
-private fun record(item: Any?): Any? = item?.let {
-    runCatching {
-        val m = chatMsgRecordGetters.getOrPut(it.javaClass) { it.javaClass.getMethod("getMsgRecord") }
-        m.invoke(it)
-    }.getOrNull()
-}

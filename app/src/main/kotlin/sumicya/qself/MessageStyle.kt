@@ -69,20 +69,6 @@ internal fun messageTime(seconds: Long, pattern: String, zone: ZoneId = ZoneId.s
 internal fun avatarCorner(size: Int, percent: Int): Int =
     (size.coerceAtLeast(0) * percent.coerceAtLeast(0) / 100f).toInt()
 
-private val msgRecordGetters = java.util.concurrent.ConcurrentHashMap<Class<*>, java.lang.reflect.Method>()
-private val isSelfGetters = java.util.concurrent.ConcurrentHashMap<Class<*>, java.lang.reflect.Method>()
-private fun messageRecord(item: Any?): Any? = item?.let {
-    runCatching {
-        val m = msgRecordGetters.getOrPut(it.javaClass) { it.javaClass.getMethod("getMsgRecord") }
-        m.invoke(it)
-    }.getOrNull()
-}
-private fun isSelfItem(item: Any?): Boolean = item?.let {
-    runCatching {
-        val m = isSelfGetters.getOrPut(it.javaClass) { it.javaClass.getMethod("isSelf") }
-        m.invoke(it) as? Boolean
-    }.getOrNull() == true
-} ?: false
 /**
  * 收集子树里所有的消息正文 TextView（类名精确匹配 AIOMsgTextView）。
  *
@@ -256,9 +242,9 @@ fun messageTimestamps() {
     val tplReceiver = cls("com.tencent.mobileqq.aio.msglist.holder.template.g")
     val tplSender = cls("com.tencent.mobileqq.aio.msglist.holder.template.l")
     fun bindSlot(slotView: android.view.ViewGroup, item: Any?, arkCard: Boolean = false) {
-        val rec = messageRecord(item)
+        val rec = msgRecordOf(item)
         val time = rec?.get("msgTime") as? Long ?: 0L
-        val self = isSelfItem(item)
+        val self = isSelfMsgOf(item)
         externalStamps.getOrPut(slotView) { ExternalStamp(slotView) }.also {
             it.seconds = time
             it.self = self
@@ -638,7 +624,7 @@ fun clickableMentions() {
     hook(textBind(), gated = false) { chain ->
         chain.proceed().also {
             val body = root.invoke(chain.thisObject) as? View ?: return@also
-            val record = messageRecord(chain.getArg(1))
+            val record = msgRecordOf(chain.getArg(1))
             val elements = if (record?.get("chatType") == 2) (record.get("elements") as? List<*>).orEmpty().mapNotNull { e ->
                 val t = e?.get("textElement") ?: return@mapNotNull null
                 if ((t.get("atType") as? Int ?: 0) == 0) null else Triple(t.get("content") as? String ?: "",

@@ -143,17 +143,6 @@ private fun proxy(iface: String, body: (Array<*>?) -> Any?): Any {
     }
 }
 
-private val msgIdGetters = java.util.concurrent.ConcurrentHashMap<Class<*>, java.lang.reflect.Method>()
-internal val chatMsgRecordGetters = java.util.concurrent.ConcurrentHashMap<Class<*>, java.lang.reflect.Method>()
-internal val chatIsSelfGetters = java.util.concurrent.ConcurrentHashMap<Class<*>, java.lang.reflect.Method>()
-
-internal fun msgId(item: Any?): Long? = item?.let {
-    runCatching {
-        val m = msgIdGetters.getOrPut(it.javaClass) { it.javaClass.getMethod("getMsgId") }
-        m.invoke(it) as? Long
-    }.getOrNull()
-}
-
 /** 一条 protobuf 字段：编号、在原 buffer 里的起止、值（varint→Long，bytes→ByteArray）。 */
 class Pb(val num: Int, val start: Int, val end: Int, val value: Any)
 
@@ -296,7 +285,6 @@ fun noEmojiRain() =
 fun doubleTapReaction() {
     val aioCtx = cls("com.tencent.aio.api.runtime.a")
     val msgItemCls = cls("com.tencent.mobileqq.aio.msg.AIOMsgItem")
-    val getRecord = msgItemCls.getMethod("getMsgRecord")
     val msgRecordCls = cls("com.tencent.qqnt.kernel.nativeinterface.MsgRecord")
     val emoCallbackCls = cls("com.tencent.qqnt.kernel.nativeinterface.ISetMsgEmojiLikesCallback")
     val emoApiCls = cls("com.tencent.qqnt.aio.adapter.api.impl.AIOEmoReplyApiImpl")
@@ -324,7 +312,7 @@ fun doubleTapReaction() {
         hook(openPreview) { chain ->
             if (!on("双击回应")) return@hook chain.proceed()
             val item = chain.args.getOrNull(2) ?: return@hook chain.proceed()
-            val rec = runCatching { getRecord.invoke(item) }.getOrNull() ?: return@hook chain.proceed()
+            val rec = msgRecordOf(item) ?: return@hook chain.proceed()
             runCatching {
                 val api = emoApiCtor.newInstance()
                 setEmojiLikes.invoke(api, rec, "76", 1, true, null)
