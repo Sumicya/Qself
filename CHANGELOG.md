@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 26.10.24（消息反射三份合一：MsgReflect.kt）
+
+- 同一件事原来有三份实现：`Chat.kt` 的 `msgId`、`MessageRun.kt` 的 `record`/`isSelfMsg`、`MessageStyle.kt` 的 `messageRecord`/`isSelfItem`，各自维护 `ConcurrentHashMap` 缓存，六张表缓存的是同样的 `getMsgRecord`/`isSelf`。合并为 `MsgReflect.kt`（44 行）：`msgId` / `msgRecordOf` / `isSelfMsgOf` 三个入口、三张表。
+- 判据（可复算）：`grep -rn 'getMethod("getMsgRecord")\|getMethod("isSelf")' app/src/main/kotlin` 各只出现 1 次（除文件头判据说明那两行）。
+- 行数（`wc -l` 实测）：`Chat.kt` 387 → 375、`MessageRun.kt` 1644 → 1631、`MessageStyle.kt` 705 → 690，新增 `MsgReflect.kt` 44。
+- 顺带修掉一处重复定义：`doubleTapReaction` 里原本自己 `cls("…AIOMsgItem").getMethod("getMsgRecord")`，改为走 `msgRecordOf`；`msgItemCls` 仍保留，因为 `openTextPreview` 的签名要用这个类。
+- 失败语义与旧实现逐字一致：取不到返回 null / false，调用方按「取不到就不美化」处理。没有新增开关、没有改任何 QQ 类名与方法名（`tools/rewrite_invariant.py` 输出「不变量完好；顺带新增 0 条」）。
+
 ## 26.10.24（Looks.kt 按问题边界拆分）
 
 - `Looks.kt` 3465 → 342 行（命令：`git show 6c6a92e2^:app/src/main/kotlin/sumicya/qself/Looks.kt | wc -l` 与 `wc -l`）。本轮新建 8 个文件、改 2 个（`HeaderStyle.kt` 收进了状态栏渐变曲线与 AIO 几何日志，`Chat.kt` 拆出消息连发），每个文件头写清「判据、边数、失败语义」。判据统一是两件事：**注册与注销一一对应**（谁 addListener 谁 removeListener）、**同一份「改前原值」记账表只有一个所有者**（背景、裁剪、内边距、tint、可见性）。这两条都是能数的，不是感觉。
