@@ -16,50 +16,27 @@ import kotlin.math.roundToInt
  * 渐隐 Drawable），这边是「装钩子与保表」——把 QQ 的 AIOUtil/AIOTitleVB/沉浸式
  * 入口逐一钩住，并在开关翻转、Activity 重建时按表刷新或还原。
  *
- * 判据（动手前定，可复算）：aioHeaders / topBlurs / topMasks 三张表同生同灭，
- * refresh 与 reset 必须一起改；三个入口被 looks()/refreshLooks()/resetLooks()
- * 各引用一次，共 4 条边向外；向内只依赖 View.dp 与 nagramHeaderLayout。无回路。
+ * 判据（动手前定，可复算）：aioHeaders 一张表，refresh 与 reset 必须一起改；
+ * 三个入口被 looks()/refreshLooks()/resetLooks() 各引用一次，共 4 条边向外；
+ * 向内只依赖 View.dp、nagramHeaderLayout 与 Hook.kt 的 hookAll。无回路。
+ * 顶部毛玻璃底衬与遮罩的表曾经在这里（topBlurs/topMasks），已随安装点一起交给 Input.kt：
+ * 同一对视图只该有一处记账，两处记就会两处还，一个写 GONE 一个写 INVISIBLE。
  *
  * 失败语义：每一段安装都整块包在 runCatching 里，QQ 换版本导致某个类/方法没了，
  * 只是这一段美化不生效，不会连带其它钩子一起失败。
- * 边数：三张表（安装句柄、原值记账、已装钩子）与四个安装入口，还原口一个。
+ * 边数：一张表（视图 → 标题状态）与四个安装入口，还原口一个。
  */
 
 internal val aioHeaders = WeakHashMap<ViewGroup, HeaderState>()
-private val topBlurs = WeakHashMap<View, Int>()
-private val topMasks = WeakHashMap<View, Pair<Int, android.graphics.drawable.Drawable?>>()
 
 internal fun refreshAioHeaders() {
     aioHeaders.values.toList().forEach { it.applyStyle() }
-    topBlurs.entries.toList().forEach { (view, vis) ->
-        view.visibility = if (on("玻璃底栏")) View.GONE else vis
-        view.alpha = if (on("玻璃底栏")) 0f else 1f
-    }
-    topMasks.entries.toList().forEach { (view, orig) ->
-        if (on("玻璃底栏")) {
-            view.visibility = View.GONE
-            view.alpha = 0f
-            view.background = null
-        } else {
-            view.visibility = orig.first
-            view.alpha = 1f
-            if (view.background == null && orig.second != null) view.background = orig.second
-        }
-    }
 }
 
 internal fun resetAioHeaders() {
     aioHeaderBottomPx = 0
     aioHeaders.values.toList().forEach { it.dispose() }
     aioHeaders.clear()
-    topBlurs.entries.toList().forEach { (view, vis) -> view.visibility = vis; view.alpha = 1f }
-    topBlurs.clear()
-    topMasks.entries.toList().forEach { (view, orig) ->
-        view.visibility = orig.first
-        view.alpha = 1f
-        if (orig.second != null) view.background = orig.second
-    }
-    topMasks.clear()
 }
 
 internal fun aioHeader() {
@@ -336,52 +313,7 @@ internal fun aioHeader() {
         }
     }
 
-    val topBlur = cls("com.tencent.mobileqq.aio.reserve1.blur.f")
-    val topBlurBindingField = topBlur.getDeclaredField("d").apply { isAccessible = true }
-    val topBlurViewField = cls("sm1.t").getDeclaredField("a").apply { isAccessible = true }
-    fun syncTopBlur(vb: Any) {
-        val binding = runCatching { topBlurBindingField.get(vb) }.getOrNull() ?: return
-        val blur = runCatching { topBlurViewField.get(binding) as? View }.getOrNull() ?: return
-        topBlurs.putIfAbsent(blur, blur.visibility)
-        if (on("玻璃底栏")) { blur.visibility = View.GONE; blur.alpha = 0f; blur.background = null }
-        else topBlurs[blur]?.let { blur.visibility = it; blur.alpha = 1f }
-    }
-    for (name in listOf("onCreateView", "bindViewAndData", "handleUIState", "d1", "f1", "g1")) {
-        val m = topBlur.declaredMethods.firstOrNull { it.name == name } ?: continue
-        hook(m.apply { isAccessible = true }, gated = false) { chain ->
-            chain.proceed().also {
-                val target = chain.thisObject?.takeIf(topBlur::isInstance) ?: chain.args.firstOrNull(topBlur::isInstance)
-                if (target != null) syncTopBlur(target)
-            }
-        }
-    }
-
-    val topMask = cls("com.tencent.mobileqq.aio.reserve1.mask.b")
-    val topMaskBindingField = topMask.getDeclaredField("d").apply { isAccessible = true }
-    val topMaskViewField = cls("sm1.y").getDeclaredField("a").apply { isAccessible = true }
-    fun syncTopMask(vb: Any) {
-        val binding = runCatching { topMaskBindingField.get(vb) }.getOrNull() ?: return
-        val mask = runCatching { topMaskViewField.get(binding) as? View }.getOrNull() ?: return
-        topMasks.putIfAbsent(mask, mask.visibility to mask.background)
-        if (on("玻璃底栏")) {
-            mask.visibility = View.GONE
-            mask.alpha = 0f
-            mask.background = null
-        } else {
-            topMasks[mask]?.let {
-                mask.visibility = it.first
-                mask.alpha = 1f
-                if (mask.background == null && it.second != null) mask.background = it.second
-            }
-        }
-    }
-    for (name in listOf("onCreateView", "bindViewAndData", "handleUIState", "e1", "f1", "g1")) {
-        val m = topMask.declaredMethods.firstOrNull { it.name == name } ?: continue
-        hook(m.apply { isAccessible = true }, gated = false) { chain ->
-            chain.proceed().also {
-                val target = chain.thisObject?.takeIf(topMask::isInstance) ?: chain.args.firstOrNull(topMask::isInstance)
-                if (target != null) syncTopMask(target)
-            }
-        }
-    }
+    // 顶部毛玻璃底衬与遮罩（reserve1.blur.f / reserve1.mask.b）原来在这里另装一套钩子，
+    // 和输入栏那套解析同一对字段名、改同一个视图，还原时互相盖掉（一个 GONE 一个 INVISIBLE）。
+    // 现在只由 Input.inputLayout() 装一次：它在玻璃底栏或输入栏药丸任一生效时把两者藏掉，关掉时还原。
 }

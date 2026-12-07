@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 26.12.7（检讨不入库；顶部毛玻璃与遮罩只装一次）
+
+- 检讨只当面出现，草稿进出都在 `/tmp`。仓库里那份（10 个文件、4,987 行、353,635 B）删于 `9affe20b`；两道闸挡在两个时刻：`.gitignore` 的 `检讨/` 拦 `git add`，`tools/check.sh` 里 `git ls-files -- 检讨` 加磁盘目录检查拦已进索引。造反例当场跑过三种：磁盘有目录→红、只在索引→红、都没有→绿。命令：`bash tools/check.sh`，红时打印「检讨不入库：仓库里出现了 检讨/（索引或磁盘）。草稿放 /tmp，贴完删。」`CHANGELOG.md` 旧条目里提到的「检讨」不改写，那些记的是当时的事实；自 `9affe20b` 起不再入库。
+- 顶部毛玻璃底衬（`com.tencent.mobileqq.aio.reserve1.blur.f` 的 `d`→`sm1.t#a`）与遮罩（`reserve1.mask.b` 的 `d`→`sm1.y#a`）原来在 `ChatHeaderHooks.kt` 与 `Input.kt` 各解析一遍：标题栏那套在玻璃底栏开着时把视图设 `GONE`、`alpha=0`、`background=null`，输入栏那套设 `INVISIBLE`；`resetAioHeaders` 与 `decorate` 的还原各写一份原值，两处互相盖。现在只由 `Input.inputLayout()` 装一次，`ChatHeaderHooks` 的 `topBlurs`/`topMasks` 两张表与四段钩子删除（文件 387 → 319 行）。判据（可复算）：`grep -rn 'reserve1.blur.f\|reserve1.mask.b' app/src/main/kotlin` 只命中 `Input.kt` 两处；`grep -rn 'topBlurs\|topMasks' app/src/main/kotlin` 只在 `ChatHeaderHooks.kt` 的说明注释里。
+- `hookAll` 从 `Input.kt` 搬到 `Hook.kt`（`Input.kt` 988 行、`Hook.kt` 182 行）：它给「按方法名把回调装到某类若干落点」这同一件事用，标题栏那四段也是这个形状；留在功能文件里等于让另一族跨文件借。
+- 三处 `val dec = decorate(...)` 改成直接调用：`decorate` 是 Unit 函数，那个 val 只把结果接住又扔掉，读起来像在用返回值。
+- 验证：`bash tools/check.sh` → 编译 166 classes、93 tests passed、Python 22 tests OK、问题 0 处、主码标识符 49,355（改前 49,741）、31 文件 11,823 行（改前 11,889，命令：`find app/src/main -name '*.kt' -exec cat {} + | wc -l`）。不变量「完好，顺带新增 0 条」。
+- 未验证：顶部毛玻璃/遮罩改由一处装之后，真机上玻璃底栏与输入栏药丸各自开关的表现没有设备可看；这一条只证明了「同一个视图只有一处记账」，没证明观感。
+- 盲区新增一条（`tools/blindspots.json` 的 `open_questions`）：`tools/check.sh` 的检讨闸查得到索引与磁盘，查不到「这轮正文有没有当面贴出来」，也挡不住写进 CHANGELOG/docs 冒充交付。
+
 ## 26.10.24（MessageStyle.kt 按三件事拆开）
 
 - `MessageStyle.kt` 690 → 533 行（`wc -l`）。它原来装三样不相干的东西，现在各有去处：

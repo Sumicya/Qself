@@ -353,12 +353,12 @@ fun inputLayout() {
     val topBlur = cls("com.tencent.mobileqq.aio.reserve1.blur.f")
     val topBlurBindingField = topBlur.getDeclaredField("d").apply { isAccessible = true }
     val topBlurViewField = cls("sm1.t").getDeclaredField("a").apply { isAccessible = true }
+    // 原来写成 `val dec = decorate(v, true)`：decorate 是 Unit 函数，那个 val 只是把结果接住又扔掉，
+    // 读起来像在用它的返回值。三处一起改成直接调用。
     fun syncTopBlur(vb: Any?) {
         val target = vb ?: return
         val binding = runCatching { topBlurBindingField.get(target) }.getOrNull() ?: return
-        (runCatching { topBlurViewField.get(binding) as? View }.getOrNull())?.let { v ->
-            val dec = decorate(v, true)
-        }
+        (runCatching { topBlurViewField.get(binding) as? View }.getOrNull())?.let { decorate(it, true) }
     }
     for (name in listOf("onCreateView", "bindViewAndData", "handleUIState", "d1", "f1", "g1")) {
         hookAll(topBlur, topBlur::isInstance, name) { syncTopBlur(it) }
@@ -369,9 +369,7 @@ fun inputLayout() {
     fun syncTopMask(vb: Any?) {
         val target = vb ?: return
         val binding = runCatching { topMaskBindingField.get(target) }.getOrNull() ?: return
-        (runCatching { topMaskViewField.get(binding) as? View }.getOrNull())?.let { v ->
-            val dec = decorate(v, true)
-        }
+        (runCatching { topMaskViewField.get(binding) as? View }.getOrNull())?.let { decorate(it, true) }
     }
     for (name in listOf("onCreateView", "bindViewAndData", "handleUIState", "e1", "f1", "g1")) {
         hookAll(topMask, topMask::isInstance, name) { syncTopMask(it) }
@@ -382,9 +380,7 @@ fun inputLayout() {
     fun syncBottomBlur(vb: Any?) {
         val target = vb ?: return
         for (getter in listOfNotNull(getBottomBlurI1, getBottomBlurK1)) {
-            (runCatching { getter.invoke(target) as? View }.getOrNull())?.let { v ->
-                val dec = decorate(v, true)
-            }
+            (runCatching { getter.invoke(target) as? View }.getOrNull())?.let { decorate(it, true) }
         }
     }
     for (name in listOf("onCreateView", "handleUIState", "h1", "j1", "l1", "n1", "e1", "f1", "m1", "o1")) {
@@ -528,7 +524,7 @@ fun inputLayout() {
         hook(m.apply { isAccessible = true }, gated = false) { chain ->
             chain.proceed().also {
                 (chain.thisObject as? ViewGroup)?.let { strip ->
-                    val dec = decorate(strip, false, pillOnly = true)
+                    decorate(strip, false, pillOnly = true)
                     tgInput(strip)
                 }
             }
@@ -555,15 +551,6 @@ fun inputLayout() {
  * 重载也不止一个，于是挂到哪个随机、漏掉的落点还彻底静默。父类只在子类没有时兜底，
  * 免得子类已经 override 又把父实现一起挂上，同一次事件 sync 两遍。
  */
-private fun hookAll(type: Class<*>, isTarget: (Any) -> Boolean, name: String, body: (Any) -> Unit) {
-    val props = generateSequence(type) { it.superclass }
-        .firstNotNullOfOrNull { c -> c.declaredMethods.filter { it.name == name }.takeIf { it.isNotEmpty() } }
-    if (props == null) { log("钩子落点缺失：${type.simpleName}#$name"); return }
-    for (m in props) hook(m.apply { isAccessible = true }, gated = false) { chain ->
-        chain.proceed().also { val t = chain.thisObject?.takeIf(isTarget) ?: chain.args.firstOrNull(isTarget); if (t != null) body(t) }
-    }
-}
-
 /** 兼容旧布局，但不再从任意祖先搜索第一个编辑器，更不强制把用户关闭的开关改回开启。 */
 fun tgInput(strip: ViewGroup) {
     fun findEdit(view: View): EditText? {

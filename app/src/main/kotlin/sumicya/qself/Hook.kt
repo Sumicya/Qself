@@ -99,6 +99,21 @@ fun hook(
     }.also { installing?.add(it) }
 }
 
+/**
+ * 按方法名把同一个回调装到某个类的若干落点上：沿父类链找到第一个声明了这些方法的类，
+ * 同名方法全装（重载顺序不保证）。thisObject 与 args 两头都认，认不出就跳过。
+ * 落在 Hook.kt 而不是某个功能文件：聊天标题栏与输入栏两族都在用，放功能文件里等于让另一族跨文件借。
+ * 落点缺失要留一行——混淆名一换，静默不生效是最难查的那类失败。
+ */
+internal fun hookAll(type: Class<*>, isTarget: (Any) -> Boolean, name: String, body: (Any) -> Unit) {
+    val props = generateSequence(type) { it.superclass }
+        .firstNotNullOfOrNull { c -> c.declaredMethods.filter { it.name == name }.takeIf { it.isNotEmpty() } }
+    if (props == null) { log("钩子落点缺失：${type.simpleName}#$name"); return }
+    for (m in props) hook(m.apply { isAccessible = true }, gated = false) { chain ->
+        chain.proceed().also { val t = chain.thisObject?.takeIf(isTarget) ?: chain.args.firstOrNull(isTarget); if (t != null) body(t) }
+    }
+}
+
 // ── 开关 ─────────────────────────────────────────────────────────────────────
 
 private const val PREFS = "app_cfg"

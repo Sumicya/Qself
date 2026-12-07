@@ -1,63 +1,68 @@
 {
-  "excluded": [
-    {
-      "path": "app/src/main/assets/GPL-3.0.txt",
-      "why": "按名字读的许可全文，内容由仓根 LICENSE 逐字节保证，不需要再扫",
-      "limit": "只核这一个文件名是否解析得到；assets 下以后新增的文件不在任何扫描范围里"
-    },
-    {
-      "path": "app/src/main/res",
-      "why": "资源 XML 由 aapt 编译进包，死代码扫描只抽 Kotlin 与 Manifest，不抽资源",
-      "limit": "资源里的中文字串与宿主可见名字无人自动查，只能人读；新增资源默认落在盲区里"
-    },
-    {
-      "path": "gradle/wrapper/gradle-wrapper.jar",
-      "why": "二进制分发包，完整性由 gradle 自己的校验和保证，不由本仓扫描器管",
-      "limit": "jar 内的类名与字符串完全不扫"
-    }
-  ],
-  "deferred": [
-    {
-      "path": "tools/ksu-shaders.json",
-      "why": "着色器清单是数据文件，尚未与 check_kernel_shaders.py 的期望逐条对照",
-      "limit": "清单条目与实际着色器不符时，只有真机编译才暴露"
-    },
-    {
-      "path": "third_party/NOTICE.md",
-      "why": "第三方声明是文本，延期到许可整备时统一审",
-      "limit": "里面写的上游版本没有自动核对，可能已经落后于实际依赖"
-    }
-  ],
-  "open_questions": [
-    {
-      "path": "app/src/main/kotlin/sumicya/qself/Qself.kt",
-      "why": "Xposed 入口类由框架按名字反射加载，扫描器只能整类豁免；installAll 开头清 failed/failures 也测不到（要真 ClassLoader + 真框架句柄），原先覆盖它的缓存测试已撤。",
-      "limit": "被豁免的是整类：这个类里若新增了真正没人调用的函数，照样不会报；清判定的行为无 JVM 判据。"
-    },
-    {
-      "path": "app/src/main/resources/META-INF/xposed/module.prop",
-      "why": "打包时由 gradle 覆写，仓里这份与产物里那份是否一致还没核过",
-      "limit": "不一致只会在装包后由 LSPosed 的模块页显示出来，扫描器看不见"
-    },
-    {
-      "path": "app/src/main/kotlin/sumicya/qself/DiagLog.kt",
-      "why": "导出日志的正文里带着每一条事件文本，其中若干条写的是本模块的行为；这些文本会落进 Download/qq-diag.txt，是给主人看的",
-      "limit": "扫描器只查字符串里有没有模块名，判断不了「这段中文描述会不会暴露改造痕迹」；这一条只能人读"
-    },
-    {
-      "path": "tools/number_source.py",
-      "why": "链接文本与粗体编号（如 [10 · Machine]、**Option 1**）与真读数同形，工具按数报出来；判不了",
-      "limit": "这条只能人读：机器要么全报（淹掉报告）要么全放过（漏真数），二者都错；目前选全报"
-    },
-    {
-      "path": "app/src/main/kotlin/sumicya/qself/Perf.kt",
-      "why": "CostMeter 的写方是主线程、读方可能在后台线程（导出日志走 ioExecutor）；已改用 AtomicLong",
-      "limit": "这一处并发正确性 JVM 上测不出来：把 AtomicLong 换回 LongArray 连跑多次都不红（64 位下 long 读写本身是原子的，计数丢更新的窗口也太窄）。真机 32 位进程才可能复现"
-    },
-    {
-      "path": "app/src/main/kotlin/sumicya/qself/Looks.kt",
-      "why": "hide() 与 trim() 的开关恢复路径依赖 android.view.View，JVM 上 View 是桩，纯单测跑不了；trim 的 early return 修复无自动化判据。",
-      "limit": "只能真机验：把「侧栏精简」「隐藏在线状态」都关掉，看先前被藏的入口是否回来。整片视图规则（walk 的全部条件分支）同样只能真机判。"
-    }
-  ]
+ "excluded": [
+  {
+   "path": "app/src/main/assets/GPL-3.0.txt",
+   "why": "按名字读的许可全文，内容由仓根 LICENSE 逐字节保证，不需要再扫",
+   "limit": "只核这一个文件名是否解析得到；assets 下以后新增的文件不在任何扫描范围里"
+  },
+  {
+   "path": "app/src/main/res",
+   "why": "资源 XML 由 aapt 编译进包，死代码扫描只抽 Kotlin 与 Manifest，不抽资源",
+   "limit": "资源里的中文字串与宿主可见名字无人自动查，只能人读；新增资源默认落在盲区里"
+  },
+  {
+   "path": "gradle/wrapper/gradle-wrapper.jar",
+   "why": "二进制分发包，完整性由 gradle 自己的校验和保证，不由本仓扫描器管",
+   "limit": "jar 内的类名与字符串完全不扫"
+  }
+ ],
+ "deferred": [
+  {
+   "path": "tools/ksu-shaders.json",
+   "why": "着色器清单是数据文件，尚未与 check_kernel_shaders.py 的期望逐条对照",
+   "limit": "清单条目与实际着色器不符时，只有真机编译才暴露"
+  },
+  {
+   "path": "third_party/NOTICE.md",
+   "why": "第三方声明是文本，延期到许可整备时统一审",
+   "limit": "里面写的上游版本没有自动核对，可能已经落后于实际依赖"
+  }
+ ],
+ "open_questions": [
+  {
+   "path": "app/src/main/kotlin/sumicya/qself/Qself.kt",
+   "why": "Xposed 入口类由框架按名字反射加载，扫描器只能整类豁免；installAll 开头清 failed/failures 也测不到（要真 ClassLoader + 真框架句柄），原先覆盖它的缓存测试已撤。",
+   "limit": "被豁免的是整类：这个类里若新增了真正没人调用的函数，照样不会报；清判定的行为无 JVM 判据。"
+  },
+  {
+   "path": "app/src/main/resources/META-INF/xposed/module.prop",
+   "why": "打包时由 gradle 覆写，仓里这份与产物里那份是否一致还没核过",
+   "limit": "不一致只会在装包后由 LSPosed 的模块页显示出来，扫描器看不见"
+  },
+  {
+   "path": "app/src/main/kotlin/sumicya/qself/DiagLog.kt",
+   "why": "导出日志的正文里带着每一条事件文本，其中若干条写的是本模块的行为；这些文本会落进 Download/qq-diag.txt，是给主人看的",
+   "limit": "扫描器只查字符串里有没有模块名，判断不了「这段中文描述会不会暴露改造痕迹」；这一条只能人读"
+  },
+  {
+   "path": "tools/number_source.py",
+   "why": "链接文本与粗体编号（如 [10 · Machine]、**Option 1**）与真读数同形，工具按数报出来；判不了",
+   "limit": "这条只能人读：机器要么全报（淹掉报告）要么全放过（漏真数），二者都错；目前选全报"
+  },
+  {
+   "path": "app/src/main/kotlin/sumicya/qself/Perf.kt",
+   "why": "CostMeter 的写方是主线程、读方可能在后台线程（导出日志走 ioExecutor）；已改用 AtomicLong",
+   "limit": "这一处并发正确性 JVM 上测不出来：把 AtomicLong 换回 LongArray 连跑多次都不红（64 位下 long 读写本身是原子的，计数丢更新的窗口也太窄）。真机 32 位进程才可能复现"
+  },
+  {
+   "path": "app/src/main/kotlin/sumicya/qself/Looks.kt",
+   "why": "hide() 与 trim() 的开关恢复路径依赖 android.view.View，JVM 上 View 是桩，纯单测跑不了；trim 的 early return 修复无自动化判据。",
+   "limit": "只能真机验：把「侧栏精简」「隐藏在线状态」都关掉，看先前被藏的入口是否回来。整片视图规则（walk 的全部条件分支）同样只能真机判。"
+  },
+  {
+   "path": "tools/check.sh",
+   "why": "新加的「检讨不入库」只在 check.sh 里跑：它查索引与磁盘，查不到「这轮检讨到底有没有当面贴出来」，那一步只有对话里有证据。",
+   "limit": "这条闸能挡住把 检讨/ 提交进仓，挡不住把正文写进 CHANGELOG、docs 或某个 .kt 注释里冒充交付；那些位置仍然要靠人读。"
+  }
+ ]
 }
