@@ -108,5 +108,11 @@ finally:
     shutil.rmtree(work, ignore_errors=True)
 sys.exit(code)
 PYEOF
+# 检讨不入库：草稿只进 /tmp，贴完删。索引里有、或磁盘上有这个目录，都红。
+# 事故：2026-12-07 把 11 篇检讨提交进仓（10 个文件 4,987 行 353,635 B），删于 9affe20b。
+if [ -n "$(git -C "$R" ls-files -- 检讨)" ] || [ -d "$R/检讨" ]; then
+    echo "检讨不入库：仓库里出现了 检讨/（索引或磁盘）。草稿放 /tmp，贴完删。" >&2
+    exit 1
+fi
 # CI 的落点核对照样跑这两条 Python 回归：本地漏掉它们，推送后才发现等于拿 CI 当编译器。
 cd "$R" && python3 -m unittest discover -s app/src/test/python -p 'test_*.py'
