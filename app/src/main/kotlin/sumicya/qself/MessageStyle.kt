@@ -141,7 +141,8 @@ private class ExternalStamp(host: android.view.ViewGroup) {
         if (labelView.text?.toString() != text) labelView.text = text
         if (labelView.currentTextColor != textColor) labelView.setTextColor(textColor)
         if (labelView.gravity != align) labelView.gravity = align
-        val targetTop = (2 * dp).toInt()
+        // 组首顶距跟气泡行共用同一个定义，不再在这里写死一个 2。
+        val targetTop = runTopGap(false, dp)
         val curLp = labelView.layoutParams as? android.widget.LinearLayout.LayoutParams
         if (curLp == null || curLp.gravity != align || curLp.topMargin != targetTop ||
             curLp.bottomMargin != 0 || curLp.leftMargin != 0 || curLp.rightMargin != 0 ||

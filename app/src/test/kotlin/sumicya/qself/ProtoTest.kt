@@ -335,6 +335,18 @@ class ProtoTest {
         assertEquals(0, inputButtonGap(320, 0, 0, 8))
     }
 
+    @Test fun runTopGapIsTheSingleDefinition() {
+        assertEquals(2, runTopGap(false, 1f))
+        assertEquals(1, runTopGap(true, 1f))
+        assertEquals(6, runTopGap(false, 3f))
+        assertEquals(3, runTopGap(true, 3f))
+        assertEquals(0, runTopGap(false, 0f))
+        // 续条永远比组首紧，density 变了也不许翻过来。
+        for (d in listOf(0.75f, 1f, 1.5f, 2f, 2.75f, 3f, 4f)) {
+            assertTrue("density $d", runTopGap(true, d) <= runTopGap(false, d))
+        }
+    }
+
     @Test fun compactSpacingIsBoundedAndRestoresOriginal() {
         assertEquals(1, compactMessageTop(20, true, 1f))
         assertEquals(1, compactMessageTop(2, true, 1f))

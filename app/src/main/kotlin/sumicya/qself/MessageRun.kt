@@ -35,7 +35,8 @@ import kotlin.math.roundToInt
  * 同一套布局账（组内缩进、气泡圆角按续条切、约束改写），拆开会出现两份行几何。
  * 实测：搬出符号被 Chat.kt 引用 2 处（runSenderPair/continuesMessageRun），
  * 向内依赖 Chat.kt 的 msgId/isSelfMsg/follows/record 四条小工具（无回路）。
- * 边数：对外三个纯几何函数（compactMessageTop / nagramBubbleRadii / nagramRowMargins）加一个运行组安装入口；气泡圆角与内边距的读数也在这里，只有设置页写它们。
+ * 边数：对外四个纯几何函数（runTopGap / compactMessageTop / nagramBubbleRadii / nagramRowMargins）加一个运行组安装入口；气泡圆角与内边距的读数也在这里，只有设置页写它们。
+ *     顶距的唯一定义是 runTopGap：气泡行边距、行间距收紧、消息外时间标签上边距三处都调它，别处不许再写一遍 1/2 这个判断。
  * 失败语义：取不到行或边界为 0 时不动布局，保持 QQ 原生几何。
  */
 
@@ -62,8 +63,16 @@ internal class RunStarts(val size: Int) {
     }
 }
 
+/**
+ * 续条与组首共用的顶距：组首 2dp、续条 1dp。全仓只有这一处写死这两个数——
+ * 气泡行边距（[nagramRowMargins]）、行间距收紧（[compactMessageTop]）、
+ * 消息外时间标签的上边距（`MessageStyle`）都从它取值，改一处即改全部。
+ */
+internal fun runTopGap(continued: Boolean, density: Float): Int =
+    ((if (continued) 1 else 2) * density).roundToInt()
+
 internal fun compactMessageTop(original: Int, continued: Boolean, density: Float): Int =
-    if (original > 0) minOf(original, ((if (continued) 1 else 2) * density).roundToInt()) else original
+    if (original > 0) minOf(original, runTopGap(continued, density)) else original
 
 // 气泡圆角与内边距的读数放在这里而不是设置页那边：这两个值只有气泡几何用，
 // 谁读谁负责默认值与夹取范围，设置页只管把数写进 store。
@@ -111,7 +120,7 @@ internal fun nagramRowMargins(self: Boolean, density: Float, continued: Boolean 
             avatarMarginEnd = (8 * density).roundToInt(),
             contentMarginStart = (12 * density).roundToInt(),
             contentMarginEnd = (6 * density).roundToInt(),
-            topGap = ((if (continued) 1 else 2) * density).roundToInt(),
+            topGap = runTopGap(continued, density),
         )
     } else {
         NagramRowMargins(
@@ -120,7 +129,7 @@ internal fun nagramRowMargins(self: Boolean, density: Float, continued: Boolean 
             avatarMarginEnd = 0,
             contentMarginStart = (6 * density).roundToInt(),
             contentMarginEnd = (12 * density).roundToInt(),
-            topGap = ((if (continued) 1 else 2) * density).roundToInt(),
+            topGap = runTopGap(continued, density),
         )
     }
 
@@ -747,7 +756,7 @@ private class RowGeometry(
             p.marginStart = m.contentMarginStart
             p.rightMargin = m.contentMarginEnd
             p.marginEnd = m.contentMarginEnd
-            p.topMargin = if (!continued && nv != null && nv.visibility == View.VISIBLE) (1 * dp).roundToInt() else m.topGap
+            p.topMargin = if (!continued && nv != null && nv.visibility == View.VISIBLE) runTopGap(true, dp) else m.topGap
             p.bottomMargin = 0
             runCatching {
                 f.startToEnd.setInt(p, avId)
