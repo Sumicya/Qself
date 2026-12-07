@@ -8,8 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * 为什么单独一个文件：这三件事原来在三个文件里各写了一遍——Chat.kt 一份（msgId）、
  * MessageRun.kt 一份（record/isSelfMsg）、MessageStyle.kt 一份（messageRecord/isSelfItem），
- * 五张反射缓存表各存各的方法（Chat.kt 三张：msgId / getMsgRecord / isSelf，MessageStyle.kt 两张：
- * getMsgRecord / isSelf），MessageRun.kt 借用 Chat 的两张。同一个类被多张表分别缓存，等于同一个反射查找做多遍；
+ * 五张反射缓存表各存各的方法（Chat.kt 三张、MessageStyle.kt 两张，MessageRun.kt 借用前者），同一个类被多张表分别缓存就等于同一个查找做多遍；
  * 更糟的是「取记录失败就返回 null」这条语义有三份实现，改一处漏两处。
  *
  * 判据（可复算）：全仓 `getMethod("getMsgRecord")` 与 `getMethod("isSelf")` 各只出现一次，
