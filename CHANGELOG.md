@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 26.10.24（MessageStyle.kt 按三件事拆开）
+
+- `MessageStyle.kt` 690 → 533 行（`wc -l`）。它原来装三样不相干的东西，现在各有去处：
+  - `MessageStamp.kt`（61 行）：`TIME_PATTERN`、`TIME_FORMAT_GUIDE`、`cachedTimeFormatter`、`validTimePattern`、`stampTimePattern`、`messageStamp`、`messageTime`。判据：本文件不出现 `android.` 与 `View`，`ProtoTest` 里 20 余条时间断言直接打在它上面。
+  - `MentionTap.kt`（150 行）：`MentionRange`、`mentionRanges`、`AtSpan`、三张表（`mentions`/`mentionDown`/`openMention`）、`clickableMentions`、`collectTextViews`。对外只留 `refreshMentionSpans()` / `resetMentionSpans()`，`MessageStyle` 不再直接摸表。
+  - `BUBBLE_CORNER` / `BUBBLE_PADDING` / `bubbleCornerDp()` / `bubblePaddingDp()` → `MessageRun.kt`。理由：这两个值只有气泡几何读，读数跟用它的地方放一起，设置页只管写。
+- 判据（可复算）：`grep -rn "applyMentions\|clearAtSpans" app/src/main/kotlin` 只出现在 `MentionTap.kt`；`grep -c WeakHashMap MessageStyle.kt` 从 8 降到 6（少掉的是 `mentions` 与 `mentionDown` 两张表，剩下四张是 `externalStamps`/`timestampSlots`/`corners` 与两组 `newSetFromMap`）。
+- 复算命令：`git show b8d1b5a8^:app/src/main/kotlin/sumicya/qself/MessageStyle.kt | wc -l` 为 690，工作树 533。
+- 未改任何数值与 QQ 类名方法名；`tools/rewrite_invariant.py` 输出「不变量完好」。
+
 ## 26.10.24（消息反射三份合一：MsgReflect.kt）
 
 - 同一件事原来有三份实现：`Chat.kt` 的 `msgId`、`MessageRun.kt` 的 `record`/`isSelfMsg`、`MessageStyle.kt` 的 `messageRecord`/`isSelfItem`，各自维护 `ConcurrentHashMap` 缓存，六张表缓存的是同样的 `getMsgRecord`/`isSelf`。合并为 `MsgReflect.kt`（44 行）：`msgId` / `msgRecordOf` / `isSelfMsgOf` 三个入口、三张表。
