@@ -1,0 +1,38 @@
+{
+  "excluded": [
+    {
+      "path": "app/src/main/res",
+      "why": "资源由 aapt2 编译，源码里没有调用点",
+      "limit": "资源名（icon、app_name 等）的引用与重复资源查不出来"
+    },
+    {
+      "path": "app/src/main/resources/META-INF/xposed",
+      "why": "清单与作用域文件由 LSPosed 运行期读，不是 Kotlin/Python 源码",
+      "limit": "java_init.list、module.prop、scope.list 里失效的条目查不出来"
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "why": "清单由构建期解析，属性名不是标识符",
+      "limit": "未使用的 permission / 组件声明查不出来"
+    }
+  ],
+  "deferred": [
+    {
+      "path": "tools/dexcheck.py",
+      "why": "落点断言只覆盖 symbols.txt 登记的名字",
+      "limit": "代码运行期反射拼出的类名／方法名查不出来"
+    },
+    {
+      "path": "tools/symbols.txt",
+      "why": "落点表是数据不是代码，判死活要拿真 dex",
+      "limit": "表里登记但 QQ 侧已没有的落点只能靠 CI 的 dex 作业报红"
+    }
+  ],
+  "open_questions": [
+    {
+      "path": "app/src/main/kotlin/sumicya/qself",
+      "why": "未答：QQ 侧 XML 的视图 id 零引用是否可判死",
+      "limit": "视图 id 由宿主 QQ 决定，本仓零引用不代表 QQ 不用"
+    }
+  ]
+}
