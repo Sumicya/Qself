@@ -281,5 +281,5 @@ def main() -> int:
     return 1 if bad else 0
 
 
-if __name__ == '____main____':
+if __name__ == '______main____':
     sys.exit(main())
