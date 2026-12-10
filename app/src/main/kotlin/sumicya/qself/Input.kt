@@ -649,7 +649,9 @@ private class SendButtonPill(view: View) {
             dirty = true
         }
         if (v is android.widget.TextView && night()) {
-            if (v.currentTextColor != 0xFFFFFFFF.toInt()) { v.setTextColor(0xFFFFFFFF.toInt()); dirty = true }
+            // 输入框里的字跟气泡一样走 onSurface：写死纯白在浅色玻璃上会看不见。
+            val onSurface = Palette.roles().onSurface
+            if (v.currentTextColor != onSurface) { v.setTextColor(onSurface); dirty = true }
         }
         if (dirty) {
             v.invalidateOutline()
@@ -804,7 +806,7 @@ private class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = nu
     }
     private fun brightenIconsIn(group: ViewGroup?, dark: Boolean) {
         if (group == null) return
-        val brightTint = android.content.res.ColorStateList.valueOf(0xFFE8EEF7.toInt())
+        val brightTint = android.content.res.ColorStateList.valueOf(Palette.roles().onSurface)
         fun walk(v: View) {
             if (v is android.widget.ImageView) {
                 if (!iconTints.containsKey(v)) iconTints[v] = v.imageTintList
@@ -870,8 +872,9 @@ private class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = nu
         }
         val dark = night()
         if (dark) {
-            val wantText = 0xFFF5F7FA.toInt()
-            val wantHint = 0xFFA6B0C0.toInt()
+            // 正文 onSurface、占位 onSurfaceVariant：MD3 里这两级就是「主文字/次文字」。
+            val wantText = Palette.roles().onSurface
+            val wantHint = Palette.roles().onSurfaceVariant
             if (edit.currentTextColor != wantText) edit.setTextColor(wantText)
             if (edit.currentHintTextColor != wantHint) edit.setHintTextColor(wantHint)
         }

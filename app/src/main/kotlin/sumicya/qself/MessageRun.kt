@@ -228,10 +228,13 @@ internal class BubbleSurface(
         active = true
         val dp = v.dp
         val night = night()
+        // MD3：自己的气泡用 primaryContainer（关掉壁纸取色时是基线紫的容器色，不是 QQ 的蓝绿），
+        // 别人的用 surfaceContainerHigh——两者都在同一套角色里，换主题不会有一半留在旧配色。
         val fill = if (self) {
-            monet(night, if (night) 0xFF else 0x38) ?: if (night) 0xFF2B5278.toInt() else 0xFFEFFDDE.toInt()
+            monet(night, if (night) 0xFF else 0x38)?.let { tint(it, if (night) 0xFF else 0x38) }
+                ?: Palette.roles().primaryContainer
         } else {
-            if (night) 0xFF222D3D.toInt() else 0xFFFFFFFF.toInt()
+            Palette.roles().surfaceContainerHigh
         }
         val pad5 = (4 * dp).roundToInt()
         val pad = if (store() != null) (bubblePaddingDp() * dp).roundToInt() else pad5

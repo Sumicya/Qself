@@ -56,7 +56,7 @@ internal fun syncStatusBarTintViews(decor: ViewGroup) {
 
 private fun tintHomeIcons(v: View?, dark: Boolean) {
     if (v == null) return
-    val bright = android.content.res.ColorStateList.valueOf(0xFFF2F5FA.toInt())
+    val bright = android.content.res.ColorStateList.valueOf(Palette.roles().onSurface)
     if (v is android.widget.ImageView) {
         if (homeTopIconRecorded[v] != true) {
             homeTopIconTints[v] = v.imageTintList
@@ -171,7 +171,7 @@ internal fun homeTopBar(bar: ViewGroup) {
         }
         val bgIv = root.findViewById<android.widget.ImageView>(0x7f0a1143)
         val fill = bgIv?.drawable?.constantState?.newDrawable(root.resources)?.mutate()
-            ?: android.graphics.drawable.ColorDrawable(if (night()) 0xFF17191D.toInt() else 0xFFF5F6FA.toInt())
+            ?: android.graphics.drawable.ColorDrawable(Palette.roles().surface)
         if (root.background !== homeTopAppliedRootBgs[root]) {
             homeTopAppliedRootBgs[root] = fill
             root.background = fill

@@ -137,7 +137,8 @@ private class ExternalStamp(host: android.view.ViewGroup) {
                 if (changed) ch.layoutParams = chLp
             }
         }
-        val textColor = if (night()) 0xCCDFE5F0.toInt() else 0x993C3C43.toInt()
+        // MD3 的次要文字只有两个来源：onSurfaceVariant 与它的低透明度；不再写灰。
+        val textColor = tint(Palette.roles().onSurfaceVariant, if (night()) 0xCC else 0xCC)
         if (labelView.text?.toString() != text) labelView.text = text
         if (labelView.currentTextColor != textColor) labelView.setTextColor(textColor)
         if (labelView.gravity != align) labelView.gravity = align
@@ -240,11 +241,33 @@ private val aioAvatarOptions: MutableSet<Any> = java.util.Collections.synchroniz
 private val aioProDrawables: MutableSet<Any> = java.util.Collections.synchronizedSet(
     java.util.Collections.newSetFromMap(WeakHashMap())
 )
+/**
+ * 头像该是什么形状。抽成不碰 View 的纯函数，因为「关掉开关之后能不能变回圆的」这件事
+ * 只有它能给出判据：JVM 上 View 全是桩，写进 apply() 里就再也测不到。
+ *
+ * 回溯表（nativeMode=0 表示 QQ 原样没有圆角，圆形是 drawable 自己裁的）：
+ *   开关开 → 按百分比给圆角，0% 直角（mode 0），>0 四角等半径（mode 1）。
+ *   开关关 + 上一次是「去圆」加载的 → drawable 已经是方图，QQ 原生半径恢复不出圆形，
+ *     必须补成 size/2 的圆；否则关掉开关头像直接变方。
+ *   开关关 + 没去掉圆 / 原生本来就有圆角 → 原样还回去。
+ */
+internal data class AvatarShape(val radius: Int, val mode: Int)
+
+internal fun avatarShape(enabled: Boolean, percent: Int, size: Int, nativeRadius: Int, nativeMode: Int,
+    loadedNoCircle: Boolean): AvatarShape {
+    if (enabled) {
+        val radius = avatarCorner(size, percent.coerceIn(0, 50))
+        return AvatarShape(radius, if (radius > 0) 1 else 0)
+    }
+    if (nativeMode == 0 && loadedNoCircle && size > 0) return AvatarShape(size / 2, 1)
+    return AvatarShape(nativeRadius, nativeMode)
+}
+
 private class AvatarCorners(
     view: View,
     component: Any,
-    val nativeRadius: Int,
-    val nativeMode: Int,
+    private var nativeRadius: Int,
+    private var nativeMode: Int,
     private val setter: java.lang.reflect.Method,
     private val lastRadiusField: java.lang.reflect.Field?,
     private val loadAvatar: java.lang.reflect.Method,
@@ -252,7 +275,7 @@ private class AvatarCorners(
     private val cacheField: java.lang.reflect.Field,
 ) : View.OnLayoutChangeListener {
     private val view = WeakReference(view)
-    private val component = WeakReference(component)
+    private var component = WeakReference(component)
     private val origOutline = view.outlineProvider
     private val origClip = view.clipToOutline
     var loadedNoCircle = false
@@ -263,85 +286,105 @@ private class AvatarCorners(
     private var outlineRadius = 0f
     private val reusableOutline = object : android.view.ViewOutlineProvider() {
         override fun getOutline(v: View, outline: android.graphics.Outline) {
+            // 与外接的 radius 同一条算式：用 min 夹住短边的一半，宽高不等的头像不会画出越界的圆角。
             val r = minOf(outlineRadius, v.width / 2f, v.height / 2f)
             outline.setRoundRect(0, 0, v.width, v.height, r)
         }
     }
+
+    private fun currentPercent(): Int = (store()?.getInt(AVATAR_RADIUS, 20) ?: 20).coerceIn(0, 50)
+
+    /**
+     * 记下「刚完成的那次加载用的是哪套参数」。只在该加载真的发生了（[inAioAvatarLoad] 为真）时写：
+     * 原来写这两行的是 syncView 里两支复制粘贴，且不看加载是否发生——绑定/复用时也会把
+     * 「没重载过」标成「重载过」，于是关掉开关后头像留在方图+方框。
+     */
+    /**
+     * 同一个 View 被回收给另一条消息时，组件与原生的半径都会换人。
+     * 原来这两样是构造时一次读死的：列表一滚，头像仍按**上一条消息**的组件重新加载，
+     * 于是出现「头像变成别人的/一直不刷新」。换绑同时把已应用记账清零，逼下一帧重算。
+     */
+    fun rebind(comp: Any, radius: Int, mode: Int) {
+        if (component.get() === comp && nativeRadius == radius && nativeMode == mode) return
+        component = WeakReference(comp)
+        nativeRadius = radius
+        nativeMode = mode
+        appliedEnabled = null
+        loadedNoCircle = false
+        loadedSkipVas = false
+    }
+
+    fun markLoaded() {
+        if (inAioAvatarLoad.get() != true) return
+        loadedNoCircle = on("头像圆角")
+        loadedSkipVas = loadedNoCircle && currentPercent() < 50
+    }
+
+    /**
+     * 让 QQ 用「不去圆」的图重新加载一次。原来两个 loaded 标志在 invoke 之前就写，
+     * invoke 抛异常被 runCatching 吞掉时，标志已经是新值 → 之后的 apply 都以为加载过了，
+     * 再也不会重试；头像停在「圆图 + 外接方框圆角」，四角露出底色。现在成功才记账。
+     */
+    private fun reload(wantNoCircle: Boolean, wantSkipVas: Boolean) {
+        val v = view.get() ?: return
+        val comp = component.get() ?: return
+        runCatching {
+            val item = msgField.get(comp) ?: return
+            cacheField.set(comp, null)
+            loadAvatar.invoke(comp, v.context, item)
+            cacheField.get(comp)?.let { aioAvatarOptions.add(it) }
+            loadedNoCircle = wantNoCircle
+            loadedSkipVas = wantSkipVas
+        }.onFailure { log("头像重新加载失败，保持原图并下轮重试", it) }
+    }
+
     fun apply(enabled: Boolean = on("头像圆角"), allowReload: Boolean = true, fromDraw: Boolean = false) {
         val v = view.get() ?: return
-        val percent = (store()?.getInt(AVATAR_RADIUS, 20) ?: 20).coerceIn(0, 50)
+        val percent = currentPercent()
         val wantNoCircle = enabled
         val wantSkipVas = enabled && percent < 50
-        if (allowReload && !fromDraw && inAioAvatarLoad.get() != true && (wantNoCircle != loadedNoCircle || wantSkipVas != loadedSkipVas)) {
-            component.get()?.let { comp ->
-                runCatching {
-                    val item = msgField.get(comp)
-                    if (item != null) {
-                        cacheField.set(comp, null)
-                        loadedNoCircle = wantNoCircle
-                        loadedSkipVas = wantSkipVas
-                        loadAvatar.invoke(comp, v.context, item)
-                        cacheField.get(comp)?.let { aioAvatarOptions.add(it) }
-                    }
-                }
-            }
+        if (allowReload && !fromDraw && inAioAvatarLoad.get() != true &&
+            (wantNoCircle != loadedNoCircle || wantSkipVas != loadedSkipVas)) {
+            reload(wantNoCircle, wantSkipVas)
         }
-        val size = minOf(v.width, v.height).takeIf { it > 0 }
-            ?: minOf(v.measuredWidth, v.measuredHeight).takeIf { it > 0 }
-            ?: v.layoutParams?.let { minOf(it.width, it.height) }?.takeIf { it > 0 }
-            ?: (37f * v.dp).toInt()
-        val radius = avatarCorner(size, percent)
-        val targetRadius: Int
-        val targetMode: Int
-        when {
-            enabled -> {
-                targetRadius = radius
-                targetMode = if (radius > 0) 1 else 0
-            }
-            nativeMode == 0 && loadedNoCircle && size > 0 -> {
-                targetRadius = size / 2
-                targetMode = 1
-            }
-            else -> {
-                targetRadius = nativeRadius
-                targetMode = nativeMode
-            }
-        }
+        val size = avatarSize(v)
+        val target = avatarShape(enabled, percent, size, nativeRadius, nativeMode, loadedNoCircle)
         val curRadius = v.get("mRadius") as? Int
         val curMode = v.get("mRoundMode") as? Int
-        if (appliedEnabled == enabled && appliedRadius == targetRadius && appliedMode == targetMode &&
-            curRadius == targetRadius && curMode == targetMode) {
+        if (appliedEnabled == enabled && appliedRadius == target.radius && appliedMode == target.mode &&
+            curRadius == target.radius && curMode == target.mode) {
             return
         }
         appliedEnabled = enabled
-        appliedRadius = targetRadius
-        appliedMode = targetMode
+        appliedRadius = target.radius
+        appliedMode = target.mode
         runCatching { lastRadiusField?.setInt(v, -1) }
-        if (enabled) {
-            // 真包 checkPathChanged 的 mode=1 分支调用四角等半径 addRoundRect；0%（90°直角）时置 0。
-            setter.invoke(v, radius, if (radius > 0) 1 else 0)
-            if (radius > 0) {
-                outlineRadius = radius.toFloat()
-                if (v.outlineProvider !== reusableOutline) v.outlineProvider = reusableOutline else v.invalidateOutline()
-                if (!v.clipToOutline) v.clipToOutline = true
-            } else {
-                if (v.outlineProvider !== origOutline) v.outlineProvider = origOutline
-                if (v.clipToOutline) v.clipToOutline = false
-            }
+        setter.invoke(v, target.radius, target.mode)
+        if (enabled && target.radius > 0) {
+            outlineRadius = target.radius.toFloat()
+            if (v.outlineProvider !== reusableOutline) v.outlineProvider = reusableOutline else v.invalidateOutline()
+            if (!v.clipToOutline) v.clipToOutline = true
         } else {
-            if (nativeMode == 0 && loadedNoCircle && size > 0) setter.invoke(v, size / 2, 1)
-            else setter.invoke(v, nativeRadius, nativeMode)
             if (v.outlineProvider !== origOutline) v.outlineProvider = origOutline
             if (v.clipToOutline != origClip) v.clipToOutline = origClip
         }
         if (!fromDraw) v.invalidate()
     }
+
     override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
         if (r - l == or - ol && b - t == ob - ot && appliedEnabled != null) return
         apply(allowReload = false)
     }
+
     fun dispose() { apply(false, allowReload = false); view.get()?.removeOnLayoutChangeListener(this) }
 }
+
+/** 头像边长：先看实际布局，退到测量值，再退到 LayoutParams，最后按 QQ 默认 37dp。 */
+private fun avatarSize(v: View): Int = minOf(v.width, v.height).takeIf { it > 0 }
+    ?: minOf(v.measuredWidth, v.measuredHeight).takeIf { it > 0 }
+    ?: v.layoutParams?.let { minOf(it.width, it.height) }?.takeIf { it > 0 }
+    ?: (37f * v.dp).toInt()
+
 private val corners = WeakHashMap<View, AvatarCorners>()
 fun customAvatarCorners() {
     val type = cls("com.tencent.mobileqq.aio.msglist.holder.component.avatar.AIOAvatarContentComponent")
@@ -390,24 +433,22 @@ fun customAvatarCorners() {
         val v = image.invoke(comp) as? View ?: return
         (v as? android.widget.ImageView)?.drawable?.let { aioProDrawables.add(it) }
         val existing = corners[v]
-        val isFirst = existing == null
-        val state = if (existing != null) existing.also {
-            if (inAioAvatarLoad.get() == true) {
-                it.loadedNoCircle = on("头像圆角")
-                it.loadedSkipVas = it.loadedNoCircle && (store()?.getInt(AVATAR_RADIUS, 20) ?: 20) < 50
-            }
-        } else AvatarCorners(
-            v, comp, v.get("mRadius") as Int, v.get("mRoundMode") as Int,
-            setter, lastRadiusField, loadAvatar, msgField, cacheField,
-        ).also {
-            if (inAioAvatarLoad.get() == true) {
-                it.loadedNoCircle = on("头像圆角")
-                it.loadedSkipVas = it.loadedNoCircle && (store()?.getInt(AVATAR_RADIUS, 20) ?: 20) < 50
-            }
-            corners[v] = it
-            v.addOnLayoutChangeListener(it)
+        if (existing == null) {
+            val state = AvatarCorners(
+                v, comp, v.get("mRadius") as Int, v.get("mRoundMode") as Int,
+                setter, lastRadiusField, loadAvatar, msgField, cacheField,
+            )
+            // 这一帧就是 QQ 自己装头像的那一帧：记下「这次加载用的是哪套参数」。
+            // 原来这里和下面 existing 那支各抄一遍同样的两行；现在一支写，判据留在类里。
+            state.markLoaded()
+            corners[v] = state
+            v.addOnLayoutChangeListener(state)
+            state.apply(allowReload = inAioAvatarLoad.get() != true)
+        } else {
+            existing.rebind(comp, v.get("mRadius") as Int, v.get("mRoundMode") as Int)
+            existing.markLoaded()
+            existing.apply(allowReload = false)
         }
-        state.apply(allowReload = isFirst && inAioAvatarLoad.get() != true)
     }
     hook(optionBuild, gated = false) { chain ->
         chain.proceed().also { opt ->

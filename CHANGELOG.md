@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 26.12.10（第二版：头像状态机重做 + MD3 Expressive / miuix 取色）
+
+- 修头像五处 bug，每处都能指出改前会怎样坏：
+  - **回收后仍按旧组件重载**：`AvatarCorners` 的 `component`／`nativeRadius`／`nativeMode` 是构造时一次读死，列表滚到复用就把头像加载成上一条消息的人。改为 `rebind()`，绑到新组件时同时清掉已应用记账，逼下一帧重算。
+  - **没重载却记成重载过**：`loadedNoCircle`／`loadedSkipVas` 原来在 `syncView` 里两支复制粘贴地写，且不看这次加载到底发没发生；于是「没去圆」被标成「去圆过」，关掉开关后头像变回方图。改为 `markLoaded()` 一处写，只在 `inAioAvatarLoad` 为真时写。
+  - **加载失败被记成功**：原来两个标志在 `loadAvatar.invoke` **之前**赋值，异常被 `runCatching` 吞掉后标志已是新值，之后再也不重试。改为成功后才记账，失败打日志下轮重试。
+  - **关掉开关变方图**：恢复路径只在 `nativeMode==0 && loadedNoCircle` 时补圆，其余一律回原生值。抽成 `avatarShape()` 纯函数并逐条测：`0%` 直角必须回 mode 0、`loadedNoCircle=false` 时不许凭空画圆、尺寸为 0 时不许算出半径 0、百分比 60 与 50 同解。
+  - **绘制与轮廓两套半径**：`setCornerRadiusAndMode(radius)` 用 `min(w,h)`，outline 又 `min(outlineRadius, w/2, h/2)`，宽高不等的头像会画出越界圆角。现在两处同一条夹取。
+- 重做取色：`Palette.Roles` 从 14 个角色扩到 23 个，补 `surfaceContainerLowest/Low/High/Highest`、`surfaceVariant`、`secondary*`、`tertiary*`。每个资源名都对着 `android.jar` 的 `android.R$color` 核过（`strings` 抽出来 181 个 `system_*` 逐个比对），没有凭记忆写；MD3 的 `inverseSurface` 系统资源里不存在，故不设该角色。
+- 全仓写死色清零：`grep -rn '0xFF[0-9A-Fa-f]\{6\}' app/src/main/kotlin/sumicya/qself/*.kt | grep -v Palette.kt` 由 27 行降到 1 行（剩下那行是 `Glass.kt` 的 alpha 位掩码 `0xFF000000`，不是颜色选择）。逐处换法：顶栏深色文字→`onSurface`/`onSurfaceVariant`、设置面板按压态→`tint(onSurface, 0x14)` 状态层、滑杆轨道→`surfaceContainerHighest`、气泡→`primaryContainer`/`surfaceContainerHigh`、输入框文字→`onSurface`、角标→`error`、占位头像的七色糖果色→四种容器色。
+- miuix 三处：面板圆角 22→24dp、内边距 12→16dp、`elevation` 8dp→0（深度靠 scrim 分层而不是投影）；菜单项改成每项一张 16dp 圆角卡、间距 2dp；按压回位换成 `cubic-bezier(0.34, 1.56, 0.64, 1)` 弹簧，按下仍是缓出。
+- 面板补了 scrim：`dim` 原来根本没有底色，面板外点哪都还看得见聊天；现在 32% 的 `onSurface` 遮罩。
+- 验证：`bash tools/check.sh` → 编译 168 classes、**97 tests passed**（改前 95）、Python 22、问题 0 处、不变量完好（新增 0 条）、主码 12,028 行（改前 11,885，`find app/src/main -name '*.kt' -exec cat {} + | wc -l`）。
+- 未验证：没有真机。头像在 QQ 实机上的观感、玻璃面板取消投影后的层次、弹簧曲线的实际手感，都只证明了代码路径与算式，没证明好看。
+
 ## 26.12.10（侧栏不再藏账号出口；主进程判据按包名+冒号）
 
 - 修一处把账号出口藏掉的 bug（现象：侧栏「切换账号」以下整列空白，用户找不到退出登录）。根因是 `SideTrim.kt` 用子串包含匹配：`texts(v).any { t -> DRAWER.any { it in t } }`，`DRAWER` 里全是「会员」「钱包」「等级」这类短词，改造后菜单项会拼副标题，任何带这两个字的句子都被判成该藏的行，整列一起 `GONE`。数据源侧 `drawerMenu()` 用同一个子串判据删 bean，视图侧和数据源侧一起空。

@@ -4,7 +4,7 @@ package sumicya.qself
 import android.content.res.Resources
 
 /**
- * Material Design 3 的取色与角色色。
+ * Material Design 3 的取色与角色色（含 Expressive 的 5 级容器阶梯）。
  *
  * 原来取色只管一个强调色：[monet] 返回 system_accent1 的一个色，[wash] 按 22% 混进
  * 玻璃；面板里的标题、副标题、卡片、分隔线、按压反馈仍是写死的 0xFF1C1C1E /
@@ -13,6 +13,12 @@ import android.content.res.Resources
  * 这里按 MD3 的**角色**取色，不是拿一个强调色往灰里混。API 34 起系统直接提供每个
  * 角色的明暗两套资源（system_primary_light / system_surface_container_dark …），
  * 本模块 minSdk 36，直接读这些资源即可，不必自己从 13 级色阶推。
+ *
+ * 角色名的白名单是照 android.jar 的 `android.R$color` 核过的（不是凭记忆写的）：
+ * 该表里存在 system_surface / system_surface_container_lowest…highest /
+ * system_secondary* / system_tertiary* / system_surface_variant / system_outline*。
+ * MD3 的 inverseSurface 在系统资源里**没有**对应项（只有 text_primary_inverse 等文字色），
+ * 所以这里不设该角色，需要反色的地方用 [tint] 叠在 onSurface 上。
  *
  * 资源缺失（定制 ROM 或主题没提供）时退回 MD3 baseline 中性色——
  * 一定给得出颜色，面板不会因为取不到动态色而留白或崩。
@@ -25,17 +31,30 @@ internal object Palette {
     /**
      * MD3 角色色。字段名照 MD3 的 role 写，不改成语义名——
      * 改成语义名之后，没人能对着 MD3 文档核对哪个场景该用哪个角色。
+     *
+     * 深度顺序（Expressive 用色阶代阴影）：
+     * surfaceContainerLowest < Low < Container < High < Highest。
      */
     internal class Roles(
         val surface: Int,
+        val surfaceContainerLowest: Int,
+        val surfaceContainerLow: Int,
         val surfaceContainer: Int,
         val surfaceContainerHigh: Int,
+        val surfaceContainerHighest: Int,
+        val surfaceVariant: Int,
         val onSurface: Int,
         val onSurfaceVariant: Int,
         val primary: Int,
         val onPrimary: Int,
         val primaryContainer: Int,
         val onPrimaryContainer: Int,
+        val secondary: Int,
+        val onSecondary: Int,
+        val secondaryContainer: Int,
+        val tertiary: Int,
+        val onTertiary: Int,
+        val tertiaryContainer: Int,
         val outline: Int,
         val outlineVariant: Int,
         val error: Int,
@@ -73,15 +92,25 @@ internal object Palette {
             return Resources.getSystem().getColor(id, null)
         }
         Roles(
-            surface = c("surface_container_lowest"),
+            surface = c("surface"),
+            surfaceContainerLowest = c("surface_container_lowest"),
+            surfaceContainerLow = c("surface_container_low"),
             surfaceContainer = c("surface_container"),
             surfaceContainerHigh = c("surface_container_high"),
+            surfaceContainerHighest = c("surface_container_highest"),
+            surfaceVariant = c("surface_variant"),
             onSurface = c("on_surface"),
             onSurfaceVariant = c("on_surface_variant"),
             primary = c("primary"),
             onPrimary = c("on_primary"),
             primaryContainer = c("primary_container"),
             onPrimaryContainer = c("on_primary_container"),
+            secondary = c("secondary"),
+            onSecondary = c("on_secondary"),
+            secondaryContainer = c("secondary_container"),
+            tertiary = c("tertiary"),
+            onTertiary = c("on_tertiary"),
+            tertiaryContainer = c("tertiary_container"),
             outline = c("outline"),
             outlineVariant = c("outline_variant"),
             error = c("error"),
@@ -89,22 +118,60 @@ internal object Palette {
         )
     }.getOrNull()
 
-    /** 没有动态色时的 MD3 baseline 中性色。不用纯黑纯白。 */
+    /** 没有动态色时的 MD3 baseline。不用纯黑纯白（surfaceContainerLowest 在夜间也留一档）。 */
     private fun neutral(dark: Boolean): Roles = if (dark) Roles(
-        surface = 0xFF141218.toInt(), surfaceContainer = 0xFF211F26.toInt(),
-        surfaceContainerHigh = 0xFF2B2930.toInt(), onSurface = 0xFFE6E0E9.toInt(),
-        onSurfaceVariant = 0xFFCAC4D0.toInt(), primary = 0xFFD0BCFF.toInt(),
-        onPrimary = 0xFF381E72.toInt(), primaryContainer = 0xFF4F378B.toInt(),
-        onPrimaryContainer = 0xFFEADDFF.toInt(), outline = 0xFF938F99.toInt(),
-        outlineVariant = 0xFF49454F.toInt(), error = 0xFFF2B8B5.toInt(),
+        surface = 0xFF141218.toInt(),
+        surfaceContainerLowest = 0xFF0F0D13.toInt(),
+        surfaceContainerLow = 0xFF1D1B20.toInt(),
+        surfaceContainer = 0xFF211F26.toInt(),
+        surfaceContainerHigh = 0xFF2B2930.toInt(),
+        surfaceContainerHighest = 0xFF36343B.toInt(),
+        surfaceVariant = 0xFF49454F.toInt(),
+        onSurface = 0xFFE6E0E9.toInt(),
+        onSurfaceVariant = 0xFFCAC4D0.toInt(),
+        primary = 0xFFD0BCFF.toInt(),
+        onPrimary = 0xFF381E72.toInt(),
+        primaryContainer = 0xFF4F378B.toInt(),
+        onPrimaryContainer = 0xFFEADDFF.toInt(),
+        secondary = 0xFFCCC2DC.toInt(),
+        onSecondary = 0xFF332D41.toInt(),
+        secondaryContainer = 0xFF4A4458.toInt(),
+        tertiary = 0xFFEFB8C8.toInt(),
+        onTertiary = 0xFF492532.toInt(),
+        tertiaryContainer = 0xFF633B48.toInt(),
+        outline = 0xFF938F99.toInt(),
+        outlineVariant = 0xFF49454F.toInt(),
+        error = 0xFFF2B8B5.toInt(),
         onError = 0xFF601410.toInt(),
     ) else Roles(
-        surface = 0xFFFEF7FF.toInt(), surfaceContainer = 0xFFF3EDF7.toInt(),
-        surfaceContainerHigh = 0xFFECE6F0.toInt(), onSurface = 0xFF1D1B20.toInt(),
-        onSurfaceVariant = 0xFF49454F.toInt(), primary = 0xFF6750A4.toInt(),
-        onPrimary = 0xFFFFFFFF.toInt(), primaryContainer = 0xFFEADDFF.toInt(),
-        onPrimaryContainer = 0xFF21005D.toInt(), outline = 0xFF79747E.toInt(),
-        outlineVariant = 0xFFCAC4D0.toInt(), error = 0xFFB3261E.toInt(),
+        surface = 0xFFFEF7FF.toInt(),
+        surfaceContainerLowest = 0xFFFFFFFF.toInt(),
+        surfaceContainerLow = 0xFFF7F2FA.toInt(),
+        surfaceContainer = 0xFFF3EDF7.toInt(),
+        surfaceContainerHigh = 0xFFECE6F0.toInt(),
+        surfaceContainerHighest = 0xFFE6E0E9.toInt(),
+        surfaceVariant = 0xFFE7E0EC.toInt(),
+        onSurface = 0xFF1D1B20.toInt(),
+        onSurfaceVariant = 0xFF49454F.toInt(),
+        primary = 0xFF6750A4.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFFEADDFF.toInt(),
+        onPrimaryContainer = 0xFF21005D.toInt(),
+        secondary = 0xFF625B71.toInt(),
+        onSecondary = 0xFFFFFFFF.toInt(),
+        secondaryContainer = 0xFFE8DEF8.toInt(),
+        tertiary = 0xFF7D5260.toInt(),
+        onTertiary = 0xFFFFFFFF.toInt(),
+        tertiaryContainer = 0xFFFFD8E4.toInt(),
+        outline = 0xFF79747E.toInt(),
+        outlineVariant = 0xFFCAC4D0.toInt(),
+        error = 0xFFB3261E.toInt(),
         onError = 0xFFFFFFFF.toInt(),
     )
 }
+
+/**
+ * 给角色色换透明度：MD3 的状态层（按压、悬停）都是「角色色 + 低 alpha 覆盖」，
+ * 不是另写一个灰色常量。保留角色色的 RGB，只换 alpha 通道。
+ */
+internal fun tint(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or ((alpha and 0xFF) shl 24)

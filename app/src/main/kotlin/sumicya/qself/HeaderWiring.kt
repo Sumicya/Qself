@@ -83,7 +83,11 @@ internal class HeaderWiring {
                 val size = (42 * avatarView.dp).roundToInt().coerceAtLeast(1)
                 val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
                 val c = Canvas(bmp)
-                val palette = intArrayOf(0xFFE56555.toInt(), 0xFFF28C48.toInt(), 0xFF8E85EE.toInt(), 0xFF76C84D.toInt(), 0xFF5Fbed5.toInt(), 0xFF549CDD.toInt(), 0xFFF2749A.toInt())
+                // 占位头像按 peerUid 取一个 MD3 容器色：动态取色开着时跟着壁纸，关着时是基线紫。
+                // 原来那七个写死的糖果色（红橙紫绿青蓝粉）既不属于任何主题，也和玻璃、气泡对不上。
+                val roles = Palette.roles()
+                val palette = intArrayOf(roles.primaryContainer, roles.secondaryContainer,
+                    roles.tertiaryContainer, roles.surfaceContainerHighest)
                 val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette[(peerUid.hashCode() and 0x7FFFFFFF) % palette.size] }
                 c.drawCircle(size / 2f, size / 2f, size / 2f, p)
                 p.color = -1; p.textAlign = Paint.Align.CENTER; p.textSize = size * 0.44f; p.isFakeBoldText = true

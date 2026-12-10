@@ -46,14 +46,21 @@ private val knobs: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
 private val sheets: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
 private fun easing() = PathInterpolator(0.2f, 0f, 0f, 1f)
 
+/**
+ * miuix（HyperOS）的弹簧曲线 cubic-bezier(0.34, 1.56, 0.64, 1)：
+ * 只用在「松开回位」这一下——按下要的是立刻贴下去，回弹才允许过冲。
+ */
+private fun spring() = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
+
 fun motionDuration(milliseconds: Long): Long = if (ValueAnimator.areAnimatorsEnabled()) milliseconds else 0L
 
 private fun safeTopText(shiftDp: Int) =
     "顶栏再下移：${shiftDp}dp（顶栏固定停在状态栏／摄像头下沿，这里只往下让，不会顶到 y=0）"
 
-/** 缩放动画。按下与抬起只差目标值和时长。 */
+/** 缩放动画。按下是缓出，抬起是弹簧——两段曲线不一样，参数留在调用处看不出这件事。 */
 private fun View.pressScale(to: Float, ms: Long) {
-    animate().scaleX(to).scaleY(to).setDuration(motionDuration(ms)).setInterpolator(easing()).start()
+    val curve = if (to >= 1f) spring() else easing()
+    animate().scaleX(to).scaleY(to).setDuration(motionDuration(ms)).setInterpolator(curve).start()
 }
 
 /** 只用于模块自己创建的按钮，不替换 QQ 原控件的触摸监听器。 */
@@ -330,12 +337,22 @@ internal fun hitMenuItemIndex(x: Float, y: Float, rects: List<MenuItemBounds>): 
     if (!x.isFinite() || !y.isFinite()) -1
     else rects.indexOfFirst { x >= it.left && x < it.right && y >= it.top && y < it.bottom }
 
-private fun menuPress(dp: Float, danger: Boolean = false, radii: FloatArray? = null) = android.graphics.drawable.StateListDrawable().apply {
-    addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.GradientDrawable().apply {
-        if (radii != null && radii.size == 8) cornerRadii = radii else cornerRadius = 12 * dp
-        setColor(if (danger) (if (night()) 0x2EFF453A else 0x22D70015) else (if (night()) 0x18FFFFFF else 0x10000000))
-    })
-}
+/**
+ * 行的三段态：静止 = surfaceContainerLow 的实心卡，按下 = 角色色 12% 状态层，危险项用 error。
+ * 原来静止态是「什么都没画」，按下是写死的黑白蒙版；MD3 里静止与按下都该由角色推导，
+ * 所以这里不再出现任何 0xAARRGGBB 常量，只调 [tint]。
+ */
+private fun menuPress(dp: Float, danger: Boolean = false, radii: FloatArray? = null) =
+    android.graphics.drawable.StateListDrawable().apply {
+        val roles = Palette.roles()
+        fun shape(color: Int) = android.graphics.drawable.GradientDrawable().apply {
+            if (radii != null && radii.size == 8) cornerRadii = radii else cornerRadius = 16 * dp
+            setColor(color)
+        }
+        addState(intArrayOf(android.R.attr.state_pressed),
+            shape(tint(if (danger) roles.error else roles.onSurface, if (danger) 0x22 else 0x14)))
+        addState(intArrayOf(), shape(if (danger) tint(roles.error, 0x14) else roles.surfaceContainerLow))
+    }
 
 private class MenuTouchTracker(private val root: View, private val canScroll: () -> Boolean = { false }) : View.OnTouchListener {
     private val tracked = ArrayList<java.lang.ref.WeakReference<View>>()
@@ -646,16 +663,23 @@ private fun sheet(anchor: View) {
     val roles = Palette.roles()
     val ink = roles.onSurface
     val sub = roles.onSurfaceVariant
-    val dim = FrameLayout(ctx).apply { tag = SHEET; alpha = 0f }
+    val dim = FrameLayout(ctx).apply {
+        tag = SHEET; alpha = 0f
+        // MD3 的 scrim：32% 的角色色遮罩。原来这里没有底色，面板外面点哪都还看得见聊天。
+        setBackgroundColor(tint(roles.onSurface, 0x52))
+    }
     // 面板只提供玻璃材质；按压反馈由各项自己的状态背景负责，不能驱动整卡高亮。
-    val sheetRadius = 22 * dp
+    // miuix 的卡片圆角 16–20dp、浮层 24dp；这里取浮层值，和菜单项的 16dp 分两级。
+    val sheetRadius = 24 * dp
     val card = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL; isClickable = true
         // 小屏上占大半屏的滚动卡：全圆会变成胶囊，直角又不像玻璃，取中档 22dp，玻璃与阴影都跟着它走。
         background = Glass(this, sheetRadius, kernelSurface = true)
         outlineProvider = capsule(sheetRadius); clipToOutline = true
-        elevation = 8 * dp
-        setPadding((12 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
+        // miuix 的深度来自分层（遮罩 32% + glass + 卡面色阶），不靠投影；elevation 归零后
+        // 面板边缘由 scrim 的对比托出来，圆角处也不会再出现一圈灰边。
+        elevation = 0f
+        setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
         scaleX = 0.94f; scaleY = 0.94f
     }
     var closing = false
@@ -727,7 +751,7 @@ private fun sheet(anchor: View) {
             this.max = max; progress = initial.coerceIn(0, max)
             // MD3：滑块与已选轨道用 primary。系统 SeekBar 默认跟 accent，主题换了会跳出这套色。
             progressTintList = ColorStateList.valueOf(roles.primary)
-            progressBackgroundTintList = ColorStateList.valueOf(roles.surfaceContainerHigh)
+            progressBackgroundTintList = ColorStateList.valueOf(roles.surfaceContainerHighest)
             thumbTintList = ColorStateList.valueOf(roles.primary)
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, user: Boolean) {
@@ -764,7 +788,8 @@ private fun sheet(anchor: View) {
         grid.addView(groupHeading(group))
         list.forEach {
             grid.addView(cell(it).also(sheetTracker::track),
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = (2 * dp).toInt(); bottomMargin = (2 * dp).toInt() })
         }
     }
     val heading = TextView(ctx).apply {

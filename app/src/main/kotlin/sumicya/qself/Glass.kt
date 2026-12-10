@@ -143,8 +143,9 @@ class Glass(
             if (!drawn) {
                 rect.set(b)
                 paint.shader = null
-                paint.color = monet(night, 0xB8) // 0xB8 = 184/255，昼/夜同透明度
-                    ?: if (night) 0xB82A3240.toInt() else 0xB8F5F5F8.toInt()
+                // 0xB8 = 184/255，昼/夜同透明度；取不到壁纸色时用 surfaceContainer 的角色色，
+                // 与设置面板、气泡同一套源色，不再各写各的中性灰。
+                paint.color = monet(night, 0xB8) ?: tint(Palette.roles().surfaceContainer, 0xB8)
                 canvas.drawRoundRect(rect, r, r, paint)
             }
             pill(canvas, night)
@@ -172,7 +173,7 @@ class Glass(
             val w = b.width() + 2 * pad
             val h = b.height() + 2 * pad
             // Monet 关了或者系统没给动态色时，accent 就等于着色器里那套中性色，混进去等于没混。
-            val accent = monet(night, 0xFF) ?: if (night) 0xFF2A3240.toInt() else 0xFFFFFFFF.toInt()
+            val accent = monet(night, 0xFF) ?: Palette.roles().surfaceContainerLowest
             val k = (w.toLong() shl 40) or (h.toLong() shl 8) or (if (night) 1L else 0L)
             if (k != key || accent != keyAccent) { node.setRenderEffect(effect(w, h, night, accent)); key = k; keyAccent = accent; recordValid = false }
             node.setPosition(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)

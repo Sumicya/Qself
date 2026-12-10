@@ -771,7 +771,7 @@ fun exactCount() {
             val dark = night()
             if (badgeDark != dark) {
                 badgeDark = dark
-                badgeColor = monet(dark, 0xFF) ?: if (dark) 0xFFFFB4AB.toInt() else 0xFFB3261E.toInt()
+                badgeColor = monet(dark, 0xFF) ?: Palette.roles().error
             }
             val p = badgePaint
             p.set(paint.get(view) as Paint)

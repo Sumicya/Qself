@@ -228,7 +228,7 @@ internal class HeaderState(
     }
     private fun tintIcons(view: View?, dark: Boolean) {
         if (view == null || view === avatar) return
-        val bright = android.content.res.ColorStateList.valueOf(0xFFF2F5FA.toInt())
+        val bright = android.content.res.ColorStateList.valueOf(Palette.roles().onSurface)
         if (view is android.widget.ImageView) {
             if (recordedIconTints[view] != true) {
                 savedIconTints[view] = view.imageTintList
@@ -250,7 +250,7 @@ internal class HeaderState(
             if (dark) {
                 if (view.backgroundTintList != bright) view.backgroundTintList = bright
                 view.compoundDrawableTintList = bright
-                view.setTextColor(0xFFF2F5FA.toInt())
+                view.setTextColor(Palette.roles().onSurface)
             } else {
                 val orig = savedBgTints[view]
                 if (view.backgroundTintList != orig) view.backgroundTintList = orig
@@ -391,16 +391,16 @@ internal class HeaderState(
         titleTv?.let {
             it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17.5f)
             it.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            if (dark) it.setTextColor(0xFFF5F7FA.toInt()) else origTitleColor?.let(it::setTextColor)
+            if (dark) it.setTextColor(Palette.roles().onSurface) else origTitleColor?.let(it::setTextColor)
         }
         titleTailTv?.let {
-            if (dark) it.setTextColor(0xFFD5DCE8.toInt()) else origTailColor?.let(it::setTextColor)
+            if (dark) it.setTextColor(Palette.roles().onSurfaceVariant) else origTailColor?.let(it::setTextColor)
         }
         for (sub in listOf(centerSub1(), centerSub2())) sub?.let {
             if (!savedSubColors.containsKey(it)) savedSubColors[it] = it.currentTextColor
             it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13.5f)
             it.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            if (dark) it.setTextColor(0xFFB8C2D0.toInt()) else savedSubColors[it]?.let(it::setTextColor)
+            if (dark) it.setTextColor(Palette.roles().onSurfaceVariant) else savedSubColors[it]?.let(it::setTextColor)
         }
         bar.requestLayout(); bar.invalidate()
     }
@@ -699,7 +699,7 @@ private fun fadeColorBehind(container: View): Pair<Int, String> {
         ?.takeIf { (it ushr 24) and 0xFF == 0xFF }?.let { return it to "窗口根底色" }
     (((root.context as? Activity)?.window?.decorView?.background) as? android.graphics.drawable.ColorDrawable)
         ?.color?.takeIf { (it ushr 24) and 0xFF == 0xFF }?.let { return it to "DecorView 底色" }
-    return (if (night()) 0xFF0F1113.toInt() else 0xFFF5F6FA.toInt()) to "夜间与日间常量"
+    return Palette.roles().surfaceContainerLowest to "MD3 角色色兜底"
 }
 
 /** 给这一层挂上安全区渐变；同一窗口只挂一层，重复调用没有副作用。 */

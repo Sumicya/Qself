@@ -78,7 +78,7 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
     }
     private fun tintTree(v: View?, dark: Boolean) {
         if (v == null) return
-        val bright = android.content.res.ColorStateList.valueOf(0xFFF2F5FA.toInt())
+        val bright = android.content.res.ColorStateList.valueOf(Palette.roles().onSurface)
         if (v is android.widget.ImageView) {
             if (recordedIconTints[v] != true) {
                 savedIconTints[v] = v.imageTintList
@@ -97,7 +97,7 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
             }
         } else if (v is TextView) {
             if (!savedTextColors.containsKey(v)) savedTextColors[v] = v.currentTextColor
-            if (dark) v.setTextColor(0xFFF5F7FA.toInt()) else savedTextColors[v]?.let(v::setTextColor)
+            if (dark) v.setTextColor(Palette.roles().onSurface) else savedTextColors[v]?.let(v::setTextColor)
         } else if (v is ViewGroup) {
             for (i in 0 until v.childCount) tintTree(v.getChildAt(i), dark)
         }
@@ -211,9 +211,8 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
                 val siblingBg = (0 until parentView.childCount).map(parentView::getChildAt)
                     .firstOrNull { it !== nav && it.background != null }
                     ?.background?.constantState?.newDrawable(nav.resources)?.mutate()
-                val fill = navSurface ?: siblingBg ?: android.graphics.drawable.ColorDrawable(
-                    if (night()) 0xFF1B1C1E.toInt() else 0xFFF5F6FA.toInt()
-                )
+                val fill = navSurface ?: siblingBg
+                    ?: android.graphics.drawable.ColorDrawable(Palette.roles().surface)
                 if (parentView.background !== appliedParentBg) {
                     appliedParentBg = fill
                     parentView.background = fill
@@ -348,7 +347,7 @@ internal class SearchBarState(val bar: ViewGroup) {
     private val savedTextColors = WeakHashMap<TextView, Int>()
     private fun tintTree(v: View?, dark: Boolean) {
         if (v == null) return
-        val bright = android.content.res.ColorStateList.valueOf(0xFFE8EEF7.toInt())
+        val bright = android.content.res.ColorStateList.valueOf(Palette.roles().onSurface)
         if (v is android.widget.ImageView) {
             if (recordedIconTints[v] != true) {
                 savedIconTints[v] = v.imageTintList
@@ -362,7 +361,7 @@ internal class SearchBarState(val bar: ViewGroup) {
             }
         } else if (v is TextView) {
             if (!savedTextColors.containsKey(v)) savedTextColors[v] = v.currentTextColor
-            if (dark) v.setTextColor(0xFFE8EEF7.toInt()) else savedTextColors[v]?.let(v::setTextColor)
+            if (dark) v.setTextColor(Palette.roles().onSurface) else savedTextColors[v]?.let(v::setTextColor)
         } else if (v is ViewGroup) {
             for (i in 0 until v.childCount) tintTree(v.getChildAt(i), dark)
         }

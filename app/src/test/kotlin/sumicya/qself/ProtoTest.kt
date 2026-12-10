@@ -482,6 +482,34 @@ class ProtoTest {
         assertEquals(0, avatarCorner(-1, 50))
     }
 
+    /**
+     * 头像形状的回溯表。这组断言是「关掉开关能不能变回圆」唯一的判据：
+     * 原来那段逻辑写在 View 上（JVM 全是桩），改坏了没有任何测试会红。
+     */
+    @Test fun avatarShapeRestoresCircleOnlyWhenTheDrawableWasActuallyUnCircled() {
+        // 开着：20% 取 9（48 边长），模式 1；0% 是直角，模式必须回 0 而不是 1。
+        assertEquals(AvatarShape(9, 1), avatarShape(true, 20, 48, 24, 1, false))
+        assertEquals(AvatarShape(0, 0), avatarShape(true, 0, 48, 0, 0, false))
+        // 关掉、原生本来就方、这一次是去圆加载的 → 补成 size/2 的圆，否则头像留在方图。
+        assertEquals(AvatarShape(24, 1), avatarShape(false, 20, 48, 0, 0, true))
+        // 关掉、但从未去圆加载（loadedNoCircle=false）→ 原样还回去，不能凭空画圆。
+        assertEquals(AvatarShape(0, 0), avatarShape(false, 20, 48, 0, 0, false))
+        // 关掉、原生本来就有圆角 → 一律还原生值，不覆盖 QQ 自己的形状。
+        assertEquals(AvatarShape(12, 1), avatarShape(false, 20, 48, 12, 1, true))
+        // 尺寸还没测出来（0）时不许算出半径 0 当圆用。
+        assertEquals(AvatarShape(0, 0), avatarShape(false, 20, 0, 0, 0, true))
+        // 百分比越界夹到 0..50：60 与 50 同解，负值按直角。
+        assertEquals(avatarShape(true, 50, 100, 0, 0, false), avatarShape(true, 60, 100, 0, 0, false))
+        assertEquals(0, avatarShape(true, -40, 100, 0, 0, false).radius)
+    }
+
+    /** 状态层只换 alpha：RGB 一个字节都不许动，否则按下时会串色。 */
+    @Test fun tintKeepsTheRoleColorAndOnlyRewritesAlpha() {
+        assertEquals(0x141D1B20, tint(0xFF1D1B20.toInt(), 0x14))
+        assertEquals(0x00000000, tint(0x00000000, 0))
+        assertEquals(0xFF1D1B20.toInt(), tint(0xFF1D1B20.toInt(), 0x1FF))
+    }
+
     @Test fun mentionRangesKeepRepeatedNamesUnicodeAndAtAllDistinct() {
         val ranges = mentionRanges("😀 @甲 @甲 @全体成员", listOf(Triple("@甲", 12L, ""), Triple("@甲", 13L, ""),
             Triple("@全体成员", 0L, "")))
