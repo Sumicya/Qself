@@ -534,6 +534,32 @@ class ProtoTest {
         assertFalse(BackdropRecorder.busy())
     }
 
+    /**
+     * 共享底图（顶栏三颗胶囊）是直接调录制入口的，那一刻没有任何 [Glass.draw] 在跑，
+     * 只靠 draw() 里的闸拦不住 —— 深度是 0，每颗胶囊都以为自己是「最外层」。
+     * [glassMayRecordBackdrop] 把「有没有人在录」和「调用方给不给权」分开判，
+     * 于是录制期间遇到的每一颗玻璃都退回纯色罩。
+     */
+    @Test fun aGlassInsideSomeoneElsesBackdropRecordingNeverStartsItsOwn() {
+        // 正常最外层：有录制权、线程空闲 → 录。
+        assertTrue(glassMayRecordBackdrop(recordingAllowed = true, busy = false))
+        // 录制期间（共享底图正在录 / 上层正在把这一层画进底图）→ 不录，画纯色罩。
+        assertFalse(glassMayRecordBackdrop(recordingAllowed = true, busy = true))
+        // 闸本身没给权（内层）→ 不录。
+        assertFalse(glassMayRecordBackdrop(recordingAllowed = false, busy = false))
+        assertFalse(glassMayRecordBackdrop(recordingAllowed = false, busy = true))
+        // 现网真值接线：一个玻璃在 draw() 之外被别人录底图时，busy 必须是 true。
+        assertFalse(BackdropRecorder.busy())
+        BackdropRecorder.begin()
+        assertFalse(
+            "共享底图录制期间，里面的玻璃不许再录自己的底图",
+            glassMayRecordBackdrop(recordingAllowed = true, busy = BackdropRecorder.busy()),
+        )
+        BackdropRecorder.end()
+        assertFalse(BackdropRecorder.busy())
+    }
+
+
     /** 状态层只换 alpha：RGB 一个字节都不许动，否则按下时会串色。 */
     @Test fun tintKeepsTheRoleColorAndOnlyRewritesAlpha() {
         assertEquals(0x141D1B20, tint(0xFF1D1B20.toInt(), 0x14))

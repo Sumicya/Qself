@@ -1,3 +1,20 @@
+## 26.12.10（第六版：重影真凶——共享底图那段录制没有闸）
+
+- 现象：第三版改完，用户装上仍是重影。**我上一版的根因判断不完整**，这一版是补上漏掉的那条路。
+- 真凶：`HeaderPillsDrawable` 录共享底图时直接调 `Glass.recordBehind`，那一刻**没有任何 `Glass.draw()` 在跑**，
+  `BackdropRecorder` 深度是 0。于是底图里遇到的每一颗胶囊都以「最外层」身份各录了一遍整页 ——
+  一页三颗胶囊就是三份整页底图叠在一起。第三版只把闸开在 `draw()` 里，这条路整个漏网。
+- 改法：
+  1. 闸下沉到 `recordBehind` 入口：**一次录制也算一层深度**（一进一出，无条件配对）。
+  2. `HeaderPillsDrawable` 的共享底图录制显式 `begin/end`，里面的玻璃一律降级纯色罩。
+  3. 判据提成纯函数 `glassMayRecordBackdrop(recordingAllowed, busy)`：既要调用方给权，也要线程上没人在录。
+     两个条件缺一，画纯色罩，不录底图。
+- 测试（**都验过会红**）：`aGlassInsideSomeoneElsesBackdropRecordingNeverStartsItsOwn` 把判据退回第一版
+  （无视 busy）→ `AssertionError: expected false`；还原后 99 tests 全绿。
+- 教训：写「钉住接线」的测试时我先写了一条只测 `BackdropRecorder` 自身的，那是恒真断言——
+  谁调它都绿。假测试已删掉重写，现在钉的是判据本身。
+- 未验证：没有真机。重影是否消失仍要装机看；玻璃内层改成纯色罩后深色页会不会发灰，同样要装机看。
+
 ## 26.12.10（第五版：证据图内联）
 
 - 规范 §15 那条我读错了：写了路径、写了链接，不等于交了图。要求是「当面这一轮回复里要能看见像素」。

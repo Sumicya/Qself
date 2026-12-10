@@ -53,6 +53,21 @@ private const val REFRESH_EVERY_FRAMES = 2
  *
  * 纯 Kotlin，不碰 View，能在 JVM 上直接测——重入这种 bug 靠读代码是抓不住的。
  */
+/**
+ * 这一层玻璃该「录底图」还是「退化成纯色罩」——把判断从绘制流程里拎出来，测试能直接钉住。
+ *
+ * 两个条件缺一不可：
+ *  - 线程上还没有任何人在录（[BackdropRecorder.busy] 为 false）；
+ *  - 调用方（[Glass.draw] 的闸）给了录制权。
+ *
+ * 共享底图那条路（顶栏三颗胶囊直接调 [Glass.recordBehind]）在开始录制时就把线程标成「正在录」，
+ * 所以底图里遇到的每一颗玻璃在这里都会得到 false —— 它们画纯色罩，不再各自录一遍整页。
+ * 第一版只把这个判断放在 draw() 里，于是共享底图那一段的深度是 0，三颗胶囊各录了一份整页，
+ * 屏幕上就是一摞从大到小、越往下越淡的鬼影。
+ */
+internal fun glassMayRecordBackdrop(recordingAllowed: Boolean, busy: Boolean): Boolean =
+    recordingAllowed && !busy
+
 internal object BackdropRecorder {
     private val depth = ThreadLocal<Int>()
 
@@ -192,7 +207,7 @@ class Glass(
     private fun drawInner(canvas: Canvas, record: Boolean) {
         val b = bounds
         if (b.isEmpty) return
-        if (!record) {
+        if (!glassMayRecordBackdrop(record, BackdropRecorder.busy())) {
             drawPlain(canvas, b)
             return
         }
@@ -295,6 +310,19 @@ class Glass(
     }
 
     internal fun recordBehind(rc: Canvas, useTightBounds: Boolean = false) {
+        // 一次录制就算一层「正在被画进底图」。闸必须开在这里，不能只开在 draw()：
+        // HeaderPillsDrawable 是直接调 recordBehind 录共享底图的，那一刻 draw() 的深度还是 0，
+        // 底图里遇到的每一颗玻璃都会拿到「最外层」身份，各自又把整页录一遍 —— 一页三颗胶囊
+        // 就是三份整页底图叠在一起。录制期间遇到的玻璃一律降级纯色罩（见 drawInner）。
+        BackdropRecorder.begin()
+        try {
+            recordBehindInner(rc, useTightBounds)
+        } finally {
+            BackdropRecorder.end()
+        }
+    }
+
+    private fun recordBehindInner(rc: Canvas, useTightBounds: Boolean) {
         // 底色只可能从玻璃板正下方那一带透出来。圈出这一带的全局矩形，逐个兄弟视图裁到它里面再画：
         // 否则消息列表会被整张重画一遍（真机 122Hz 下这就是帧预算的大头）。
         bandGlobal.set(bounds)
