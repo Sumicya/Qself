@@ -335,6 +335,45 @@ class ProtoTest {
         assertEquals(0, inputButtonGap(320, 0, 0, 8))
     }
 
+    /**
+     * 侧栏藏行的判据：只认整名，且账号出口永远不藏。
+     * 事故：`"会员" in 文本` 这类子串匹配把整列菜单一起藏掉，界面上只剩空白，
+     * 用户找不到「退出登录」——这是把账号出口藏没了，比多留一个会员入口严重得多。
+     */
+    /**
+     * 主进程判据：包名不带冒号，子进程带。原来写死等于包名，
+     * 换包名或把判据用在子进程名上时主进程功能会整批静默跳过。
+     */
+    @Test fun mainProcessIsTheOneWithoutColon() {
+        assertTrue(isMainProcess("com.tencent.mobileqq"))
+        assertTrue(isMainProcess("com.tencent.mobileqq.internal"))   // 内测/渠道包也带冒号以外的主进程名
+        assertFalse(isMainProcess("com.tencent.mobileqq:MSF"))
+        assertFalse(isMainProcess("com.tencent.mobileqq:qzone"))
+        assertFalse(isMainProcess("com.tencent.mobileqq:push"))
+        assertFalse(isMainProcess(""))
+        // 作用域配错时模块会被注入对方 App：不是宿主的进程一律不装。
+        assertFalse(isMainProcess("com.tencent.mm"))
+        // 前缀相同的别的包（如 com.tencent.mobileqqx）按宿主算：宁可多装一个，也不冒险跳过真宿主。
+        assertTrue(isMainProcess("com.tencent.mobileqqx"))
+        assertTrue(isOurHost("com.tencent.mobileqq"))
+        assertTrue(isOurHost("com.tencent.mobileqqx"))
+    }
+
+    @Test fun drawerMatchesWholeNameOnlyAndNeverHidesExit() {
+        // 整名相等才命中
+        assertTrue(drawerHit("会员", setOf("会员", "钱包")))
+        assertFalse(drawerHit("会员开通享折扣", setOf("会员", "钱包")))
+        assertFalse(drawerHit("超级会员", setOf("会员")))
+        assertFalse(drawerHit("我的钱包余额 12 元", setOf("钱包")))
+        // 账号出口优先于任何藏规则
+        for (exit in listOf("退登", "退出登录", "切换账号", "注销账号", "账号与安全", "设置")) {
+            assertTrue("出口不该被藏：$exit", keepName(exit))
+        }
+        // 口径：白名单也是整名
+        assertFalse(keepName("设置壁纸"))
+        assertFalse(keepName("安全性提示"))
+    }
+
     @Test fun runTopGapIsTheSingleDefinition() {
         assertEquals(2, runTopGap(false, 1f))
         assertEquals(1, runTopGap(true, 1f))

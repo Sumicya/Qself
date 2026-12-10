@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 26.12.10（侧栏不再藏账号出口；主进程判据按包名+冒号）
+
+- 修一处把账号出口藏掉的 bug（现象：侧栏「切换账号」以下整列空白，用户找不到退出登录）。根因是 `SideTrim.kt` 用子串包含匹配：`texts(v).any { t -> DRAWER.any { it in t } }`，`DRAWER` 里全是「会员」「钱包」「等级」这类短词，改造后菜单项会拼副标题，任何带这两个字的句子都被判成该藏的行，整列一起 `GONE`。数据源侧 `drawerMenu()` 用同一个子串判据删 bean，视图侧和数据源侧一起空。
+  - 改法：抽出 `drawerHit(text, table)` 做整名相等；新增 `KEEP` 白名单（退登、退出登录、退出账号、登出、切换账号、切换帐号、注销、注销账号、账号管理、账号与安全、设置、隐私、安全、帮助与反馈），`trim()` 开头先判白名单并 `hide(v, false)` 直接返回，数据源侧同样优先保留。
+  - 判据（可复算）：`grep -rn 'DRAWER.any { it in \|TITLE.any { it in ' app/src/main/kotlin | wc -l` 为 0（改前 2 处）；`ProtoTest.drawerMatchesWholeNameOnlyAndNeverHidesExit` 断言「会员开通享折扣」「超级会员」「我的钱包余额 12 元」都不命中，六个账号出口全部命中白名单。
+- 修一处主进程判据（现象：模块像是没生效，但日志里看不出原因）。原来 `installAll` 默认参数写死 `processName == "com.tencent.mobileqq"`，宿主换包名（内测包、渠道包、分身）或判据被用在子进程名上时，29 项主进程功能整批静默跳过。
+  - 改法：`HOST_PACKAGE` 常量 + `isOurHost(name) = name.startsWith(HOST_PACKAGE)` + `isMainProcess(name) = isOurHost(name) && !name.contains(':')`。前缀相同的包一律按宿主算，宁可多装一个也不冒险跳过真宿主。
+  - 判据：`ProtoTest.mainProcessIsTheOneWithoutColon` 断言主进程/`:MSF`/`:qzone`/`:push`/空串/`com.tencent.mm` 六种输入。
+- 去掉 `onPackageLoaded` 里的 `isFirstPackage` 门：它只对第一个报到的进程为真，后起的进程一个钩子都没有。现在每个进程各装各的，主/子差异由 `Feature.main` 决定（29 项主进程 + 4 项全进程）。`installAll` 开头加一行 `install 进程=… 主进程=…` 日志，用来区分「没生效」和「装失败」。
+- 验证：`bash tools/check.sh` → 95 tests passed（改前 93）、Python 22、问题 0 处、不变量完好、主码 11,885 行。改的过程中 `check.sh` 红过三次：一次是 `hide()` 少传 view 参数，一次是 `PackageLoadedParam` 没有 `processName`（只有 `ModuleLoadedParam` 有），一次是不变量检查报 `Qself.kt` 少了宿主的全限定名——第三次是真问题，说明改判断时不能把字符串删掉。
+- 未验证：没有真机，侧栏在 QQ 实机上是否还留空白只能装包看；`KEEP` 里那 15 个词是否覆盖各个版本的菜单文案，也只在截图这一版的「切换账号」上确认过。
+
 ## 26.12.7（检讨不入库；顶部毛玻璃与遮罩只装一次）
 
 - 检讨只当面出现，草稿进出都在 `/tmp`。仓库里那份（10 个文件、4,987 行、353,635 B）删于 `9affe20b`；两道闸挡在两个时刻：`.gitignore` 的 `检讨/` 拦 `git add`，`tools/check.sh` 里 `git ls-files -- 检讨` 加磁盘目录检查拦已进索引。造反例当场跑过三种：磁盘有目录→红、只在索引→红、都没有→绿。命令：`bash tools/check.sh`，红时打印「检讨不入库：仓库里出现了 检讨/（索引或磁盘）。草稿放 /tmp，贴完删。」`CHANGELOG.md` 旧条目里提到的「检讨」不改写，那些记的是当时的事实；自 `9affe20b` 起不再入库。

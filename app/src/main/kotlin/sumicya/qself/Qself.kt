@@ -96,8 +96,14 @@ class Qself : XposedModule() {
         process = param.processName
     }
 
+    /**
+     * 每个进程各装各的：`isFirstPackage` 只对第一个报到的进程为真，
+     * 用它当门会让后起的进程一个钩子都没有（而日志里又只有第一行 install，看上去正常）。
+     * 主进程与非主进程装的功能本来就按 Feature.main 分过，这里不需要再挡。
+     */
     override fun onPackageLoaded(param: PackageLoadedParam) {
-        if (param.isFirstPackage) install(param.defaultClassLoader)
+        // 进程名只有 ModuleLoadedParam 给；这里沿用 onModuleLoaded 存下的那个。
+        install(param.defaultClassLoader)
     }
 
     /** 换 APK 时 LSPosed 热重载：旧的一代把 ClassLoader 传给新的一代，新的一代重装。 */
@@ -128,8 +134,26 @@ class Qself : XposedModule() {
     }
 }
 
+/** 模块服务的宿主。作用域配错时模块会被注入到别的 App，这类进程一律不装。 */
+internal const val HOST_PACKAGE = "com.tencent.mobileqq"
+
+/** 这个进程是不是宿主自己的（含内测包、渠道包这类前缀相同的包名）。 */
+internal fun isOurHost(name: String): Boolean = name.startsWith(HOST_PACKAGE)
+
+/**
+ * 主进程判据：属于宿主，且包名不带冒号（子进程一律是 `包名:xxx`）。
+ *
+ * 原来写死「等于 com.tencent.mobileqq」。那个写法在两种情况下会把主进程功能整批跳过：
+ * 一是宿主换了包名（内测包、渠道包、分身），二是这个判据被用在别的进程名上。
+ * 两者都表现为「模块好像没生效」，而且跳过是静默的，日志里看不出来。
+ */
+internal fun isMainProcess(name: String): Boolean = isOurHost(name) && !name.contains(':')
+
 /** 装全部功能。每项单独 try，一项失败只记进 [failed]，不连累后面的。 */
-internal fun installAll(processName: String, classLoader: ClassLoader, main: Boolean = processName == "com.tencent.mobileqq") {
+internal fun installAll(processName: String, classLoader: ClassLoader, main: Boolean = isMainProcess(processName)) {
+    // 装之前先记一行：真机上「模块没生效」与「生效了但某项装失败」在界面上长得一样，
+    // 这一行是唯一的区分点（进程名 + 主/子）。
+    runCatching { recordQselfEvent("install 进程=$processName 主进程=$main") }
     failed.clear(); failures.clear()
     val report = StringBuilder("init ${BuildConfig.VERSION_NAME}")
     for (f in features) if (!f.main || main) report.append(installOne(f))
