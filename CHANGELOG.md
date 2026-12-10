@@ -1,4 +1,17 @@
-# CHANGELOG
+## 26.12.10（第四版：连发头像浮动越界）
+
+- 现象：连发组头像压到别的地方，看着像「一坨」。用户原话：浮动都搞不好。
+- 根因（几何，可算）：`floatingRunAvatarTop` 只夹了上界 `minOf(groupBottom - h, viewportBottom - gap - h)`，没有下界。
+  组从屏幕底部升进来时，组底一旦进入视口下沿之内，算出的 y 会一路落到「视口底部」那个位置，而它在组首之上——
+  头像于是被画到上一组的内容上。复算：`floatingRunAvatarTop(870, 2000, 0, 900, 40, 4)`，旧值 856 < 组首 870。
+- 改法：位置夹到「本组范围 ∩ 可视区」：`low = max(groupTop, viewportTop)`、`high = min(groupBottom, viewportBottom - gap) - h`，
+  再 `coerceIn(low, high)`；`high <= low`（组比一个头像还矮）时贴组首，宁可贴着也不越界。
+  同时给 Face 加 `clamped` 标记：被夹住的帧不算「居底」，不再进偏差告警（否则每帧刷一条假缺陷）。
+- 第二处：遮罩层上画头像不再调 `face.view.draw(canvas)`（硬件加速下那是回放该视图的 display list，
+  而它仍挂在消息列表层级里，会带出旧帧内容），改成按 ImageView 的本义直接画它的 drawable；裁剪与圆角在上文已设。
+- 测试：`ProtoTest.mergedRunAvatarHugsTheGroupBottomAndFloatsAtTheViewportBottom` 增加五个组首位置（870/880/886/890/895），
+  断言头像顶不得小于组首。**已用旧实现验过会红**：`组首=870.0 算出的头像顶=856.0`。新实现 98 tests 全绿。
+- 未验证：没有真机。浮动观感、遮罩层上的头像是否还有叠影，只能装包看。
 
 ## 26.12.10（第三版：玻璃套玻璃造成重影）
 

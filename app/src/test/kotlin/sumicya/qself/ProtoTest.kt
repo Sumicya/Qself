@@ -457,6 +457,15 @@ class ProtoTest {
         assertEquals(null, floatingRunAvatarTop(-200f, 0f, 0f, 900f, 40f, 4f))
         // 组首掉到视口上方：仍只按组底算，不被拉到视口上方。
         assertTrue(floatingRunAvatarTop(-300f, 500f, 0f, 900f, 40f, 4f)!! >= 0f)
+
+        // 组从屏幕底部升进来：组底离视口下沿还有一个头像高以上时，理想位置在组底；
+        // 组底进入视口底部那一段（gap 内）时，旧实现会一路算到视口底部那个 y，
+        // 而那个 y 在组首之上 —— 头像被画到上一组的内容上，真机上就是那「一坨」。
+        // 新判据：位置必须落在「本组范围 ∩ 可视区」内，越界就夹回组首。
+        for (groupTop in listOf(870f, 880f, 886f, 890f, 895f)) {
+            val top = floatingRunAvatarTop(groupTop, 2000f, 0f, 900f, 40f, 4f)!!
+            assertTrue("组首=$groupTop 算出的头像顶=$top 压到了组外", top >= groupTop)
+        }
     }
 
     @Test fun messageTimestampFormatsSecondsAndRejectsInvalidPatterns() {

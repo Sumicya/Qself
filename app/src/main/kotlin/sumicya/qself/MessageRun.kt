@@ -1263,7 +1263,9 @@ private class RunAvatars(private val host: ViewGroup) {
 private class RunFloat(private val host: ViewGroup, private val source: () -> Map<View, RunRow>) :
     Drawable(), ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
     private class Face(val group: RunKey, val binding: RunBinding, val view: View, val target: View,
-        val matrix: Matrix, val toTarget: Matrix, val rect: RectF, val dy: Float)
+        val matrix: Matrix, val toTarget: Matrix, val rect: RectF, val dy: Float,
+        /** 这一帧算出的位置被夹在本组范围内（贴住组首或组底），不是真正的「居底」，不参与偏差告警。 */
+        val clamped: Boolean = false)
 
     private val rows get() = source()
     private var faces = emptyList<Face>()
@@ -1418,6 +1420,8 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 val rect = rectangle(image, matrix) ?: continue
                 val y = floatingRunAvatarTop(groupTop, groupBottom, safeTop, safeBottom,
                     rect.height(), 2 * host.dp) ?: continue
+                val wanted = groupBottom - rect.height()
+                val clamped = kotlin.math.abs(y - wanted) > 0.5f
                 val delta = y - rect.top
                 matrix.postTranslate(0f, delta)
                 val targetMatrix = inHost(container).apply { postTranslate(0f, delta) }
@@ -1425,7 +1429,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 if (!targetMatrix.invert(inverse)) continue
                 rect.offset(0f, delta)
                 val binding = group.first { state -> avatar in state.layout.avatars }.run
-                face = Face(key, binding, image, container, matrix, inverse, rect, delta)
+                face = Face(key, binding, image, container, matrix, inverse, rect, delta, clamped)
                 anchorBottom = minOf(groupBottom, safeBottom - 2 * host.dp)
                 break
             }
@@ -1452,7 +1456,9 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 next.add(face)
                 // 「合并组头像默认居底」是规则，不是感觉：整组首尾都在屏里时，头像底边必须贴住组内容底边。
                 // 偏差超过 1px 就当一次缺陷写进事件流（两秒最多一行），下次导出直接能看见差了多少。
-                if (merged && hasStart && hasEnd && !anchorBottom.isNaN()) reportAvatarDrift(face.rect.bottom, anchorBottom)
+                if (merged && hasStart && hasEnd && !anchorBottom.isNaN() && !face.clamped) {
+                    reportAvatarDrift(face.rect.bottom, anchorBottom)
+                }
             }
             else if (merged) group.forEach { st ->
                 if (st.run.continued) st.layout.avatars.forEach { a -> a.hide() }
@@ -1504,7 +1510,11 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                     canvas.clipPath(clipPath)
                 }
             }
-            face.view.draw(canvas)
+            // 不调 face.view.draw(canvas)：那个视图还挂在消息列表的层级里，硬件加速下 draw() 会回放它自己的
+            // display list，遮罩层上就可能带出上一帧的内容（叠影、亮度不对）。ImageView 的画法本来就是
+            // 「按自己坐标空间画 drawable」，这里照做，裁剪与圆角已经在上面设好。
+            val drawable = (face.view as? android.widget.ImageView)?.drawable
+            if (drawable != null) drawable.draw(canvas) else face.view.draw(canvas)
             canvas.restoreToCount(save)
         }
     }
@@ -1586,7 +1596,14 @@ internal fun floatingRunAvatarTop(groupTop: Float, groupBottom: Float, viewportT
         !viewportTop.isFinite() || !viewportBottom.isFinite() || viewportBottom <= viewportTop ||
         !gap.isFinite() || gap < 0f || groupTop > groupBottom) return null
     if (groupBottom <= viewportTop || groupTop >= viewportBottom) return null
-    return minOf(groupBottom - height, viewportBottom - gap - height)
+    // 头像只能落在「本组的纵向范围」与「可视区」的交集里。原来的 minOf 只夹了上界：
+    // 组刚滚到屏幕底部时（组首在可视区下沿之上不到一个头像高），它会算到可视区底部那个 y，
+    // 而那个 y 在组首之上 —— 头像跑到上一组的内容上，压在别人气泡的文字上，这就是「一坨」。
+    // 下界因此必须是组首与可视区上沿的较大者：宁可头像贴住组首，也不许越出本组去画。
+    val low = maxOf(groupTop, viewportTop)
+    val high = minOf(groupBottom, viewportBottom - gap) - height
+    if (high <= low) return low
+    return (groupBottom - height).coerceIn(low, high)
 }
 
 fun refreshChatLayout() {
