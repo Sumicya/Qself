@@ -78,8 +78,8 @@ internal fun compactMessageTop(original: Int, continued: Boolean, density: Float
 // 谁读谁负责默认值与夹取范围，设置页只管把数写进 store。
 internal const val BUBBLE_CORNER = "bubble_corner_dp"
 internal const val BUBBLE_PADDING = "bubble_padding_dp"
-internal fun bubbleCornerDp(): Float = (store()?.getInt(BUBBLE_CORNER, 17) ?: 17).coerceIn(0, 32).toFloat()
-internal fun bubblePaddingDp(): Float = (store()?.getInt(BUBBLE_PADDING, 5) ?: 5).coerceIn(0, 16).toFloat()
+internal fun bubbleCornerDp(): Float = (store()?.getInt(BUBBLE_CORNER, Miuix.CARD_DP.toInt()) ?: Miuix.CARD_DP.toInt()).coerceIn(0, 32).toFloat()
+internal fun bubblePaddingDp(): Float = (store()?.getInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt()) ?: Miuix.BUBBLE_PAD_DP.toInt()).coerceIn(0, 16).toFloat()
 
 internal data class BubbleCornerRadii(val topLeft: Int, val topRight: Int, val bottomRight: Int, val bottomLeft: Int)
 
@@ -115,7 +115,7 @@ internal data class NagramRowMargins(
 internal fun nagramRowMargins(self: Boolean, density: Float, continued: Boolean = false): NagramRowMargins =
     if (self) {
         NagramRowMargins(
-            avatarWidth = (40 * density).roundToInt(),
+            avatarWidth = (Miuix.AVATAR_DP * density).roundToInt(),
             avatarMarginStart = 0,
             avatarMarginEnd = (8 * density).roundToInt(),
             contentMarginStart = (12 * density).roundToInt(),
@@ -124,7 +124,7 @@ internal fun nagramRowMargins(self: Boolean, density: Float, continued: Boolean 
         )
     } else {
         NagramRowMargins(
-            avatarWidth = (40 * density).roundToInt(),
+            avatarWidth = (Miuix.AVATAR_DP * density).roundToInt(),
             avatarMarginStart = (8 * density).roundToInt(),
             avatarMarginEnd = 0,
             contentMarginStart = (6 * density).roundToInt(),
@@ -236,8 +236,8 @@ internal class BubbleSurface(
         } else {
             Palette.roles().surfaceContainerHigh
         }
-        val pad5 = (4 * dp).roundToInt()
-        val pad = if (store() != null) (bubblePaddingDp() * dp).roundToInt() else pad5
+        val fallback = (Miuix.BUBBLE_PAD_DP * dp).roundToInt()
+        val pad = if (store() != null) (bubblePaddingDp() * dp).roundToInt() else fallback
         val curDrawable = drawable
         if (curDrawable == null) {
             val created = NagramBubbleDrawable(fill, self, continued, continues, dp)
@@ -1495,7 +1495,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
     private val clipPath = android.graphics.Path()
     override fun draw(canvas: Canvas) {
         val roundOn = on("头像圆角")
-        val pct = (store()?.getInt(AVATAR_RADIUS, 20) ?: 20).coerceAtLeast(0)
+        val pct = (store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT).coerceAtLeast(0)
         for (face in faces) {
             if (!isCurrent(face)) continue
             val save = canvas.save()

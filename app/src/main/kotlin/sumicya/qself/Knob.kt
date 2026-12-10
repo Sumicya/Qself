@@ -828,7 +828,7 @@ private fun sheet(anchor: View) {
     }
     grid.addView(section("消息（头像 / 气泡）"))
     grid.addView(cornerLabel)
-    val radiusSeek = slider(cornerLabel, 50, prefs.getInt(AVATAR_RADIUS, 20),
+    val radiusSeek = slider(cornerLabel, 50, prefs.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT),
         { "头像圆角：$it%（0% 为直角，50% 为圆形）" }) {
         prefs.edit().putInt(AVATAR_RADIUS, it).apply(); refreshMessageStyle()
     }.apply { contentDescription = "头像圆角百分比" }
@@ -925,7 +925,7 @@ private fun sheet(anchor: View) {
         addView(button("恢复默认") {
             val edit = prefs.edit()
             features.forEach { edit.putBoolean(it.name, it.default) }
-            edit.putString(TIME_PATTERN, "HH:mm").putInt(AVATAR_RADIUS, 20).putInt(GLASS_BLUR, 1)
+            edit.putString(TIME_PATTERN, "HH:mm").putInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT).putInt(GLASS_BLUR, 1)
                 .putInt(BUBBLE_CORNER, 17).putInt(BUBBLE_PADDING, 5)
                 .putInt(SAFE_TOP_SHIFT, 0)
             edit.apply(); format.setText("HH:mm"); radiusSeek.progress = 20; blurSeek.progress = 1

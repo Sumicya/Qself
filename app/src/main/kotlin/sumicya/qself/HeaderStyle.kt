@@ -44,9 +44,10 @@ internal class HeaderPillsDrawable(private val host: View) : android.graphics.dr
             true
         } else false
     }
-    private val backGlass = Glass(host, 23 * host.dp, kernelSurface = true, backdropOverride = sharedOverride)
-    private val centerGlass = Glass(host, 23 * host.dp, kernelSurface = true, backdropOverride = sharedOverride)
-    private val rightGlass = Glass(host, 23 * host.dp, kernelSurface = true, backdropOverride = sharedOverride)
+    // 圆角只有一份来源：MIUIX 令牌。原来这里写死 23dp，跟气泡的 17dp、面板的 24dp 各说各话。
+    private val backGlass = Glass(host, Miuix.BAR_DP * host.dp, kernelSurface = true, backdropOverride = sharedOverride)
+    private val centerGlass = Glass(host, Miuix.BAR_DP * host.dp, kernelSurface = true, backdropOverride = sharedOverride)
+    private val rightGlass = Glass(host, Miuix.BAR_DP * host.dp, kernelSurface = true, backdropOverride = sharedOverride)
     var leftRect = Rect()
     var centerRect = Rect()
     var rightRect = Rect()

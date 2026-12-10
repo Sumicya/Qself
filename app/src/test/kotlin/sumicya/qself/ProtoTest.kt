@@ -661,15 +661,19 @@ class ProtoTest {
     }
 
     @Test fun nagramBubbleCornersAndRowMarginsFollowDirectionAndRunEdges() {
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = false, continued = false, continues = false, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = false, continued = false, continues = true, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = false, continued = true, continues = true, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = false, continued = true, continues = false, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = true, continued = false, continues = false, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = true, continued = false, continues = true, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = true, continued = true, continues = true, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = true, continued = true, continues = false, density = 1f))
-        assertEquals(BubbleCornerRadii(17, 17, 17, 17), nagramBubbleRadii(self = false, continued = false, continues = false, density = 1f, heightPx = 24))
+        // 默认圆角改由 MIUIX 令牌给（CARD_DP = 18，落在 HyperOS 卡片的 16–20dp 档）。
+        // 旧值 17 是历史写死在两个文件里的数，没有任何依据；这条断言跟着令牌走，改令牌才改这里。
+        val card = Miuix.CARD_DP.toInt()
+        assertEquals(card, 18)
+        assertEquals(BubbleCornerRadii(18, 18, 18, 18), nagramBubbleRadii(self = false, continued = false, continues = false, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = false, continued = false, continues = true, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = false, continued = true, continues = true, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = false, continued = true, continues = false, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = true, continued = false, continues = false, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = true, continued = false, continues = true, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = true, continued = true, continues = true, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = true, continued = true, continues = false, density = 1f))
+        assertEquals(BubbleCornerRadii(card, card, card, card), nagramBubbleRadii(self = false, continued = false, continues = false, density = 1f, heightPx = 24))
 
         val incoming = nagramRowMargins(self = false, density = 1f)
         assertEquals(40, incoming.avatarWidth)
@@ -704,8 +708,8 @@ class ProtoTest {
         assertEquals(PillBox(6, -4, 52, 42), raised.leftPill)
         val customRadii = nagramBubbleRadii(self = false, continued = false, continues = false, density = 2f, cornerDp = 24f)
         assertEquals(BubbleCornerRadii(48, 48, 48, 48), customRadii)
-        assertEquals(17f, bubbleCornerDp())
-        assertEquals(5f, bubblePaddingDp())
+        assertEquals(Miuix.CARD_DP, bubbleCornerDp())
+        assertEquals(Miuix.BUBBLE_PAD_DP, bubblePaddingDp())
         assertTrue(continuesMessageRun("a", "a", 3600, 1000, 2, 2, maxGapSeconds = Long.MAX_VALUE))
         assertEquals(1f, glassBlurDp())
 

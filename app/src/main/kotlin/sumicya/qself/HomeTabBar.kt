@@ -192,7 +192,7 @@ private fun float(bar: ViewGroup) {
     // 胶囊只包住页签、居中：iOS 那样不是通栏。
     bar.layoutParams?.let {
         it.width = ViewGroup.LayoutParams.WRAP_CONTENT
-        it.height = (64 * dp).toInt()
+        it.height = (Miuix.ROW_TALL_DP * dp).toInt()
         when (it) {
             is FrameLayout.LayoutParams -> it.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
             is LinearLayout.LayoutParams -> it.gravity = Gravity.CENTER_HORIZONTAL
@@ -592,7 +592,7 @@ private fun settle(bar: ViewGroup) {
         bar.setPadding(0, 0, 0, 0)
     }
     val targetW = if (visibleTabs > 0) visibleTabs * tabW + 2 * pad4 else ViewGroup.LayoutParams.WRAP_CONTENT
-    val targetH = (64 * dp).toInt()
+    val targetH = (Miuix.ROW_TALL_DP * dp).toInt()
     val hostW = (bar.parent as? View)?.width?.takeIf { it > 0 } ?: bar.resources.displayMetrics.widthPixels
     val barW = if (targetW > 0) targetW else (bar.width.takeIf { it > 0 } ?: bar.measuredWidth)
     val targetTx = centeredBarTranslationX(hostW, barW, dp, bar.layoutDirection == View.LAYOUT_DIRECTION_RTL)

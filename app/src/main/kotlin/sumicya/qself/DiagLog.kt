@@ -329,7 +329,7 @@ fun buildFullDiagnosticReport(ctx: Context?, includeLogcat: Boolean = true): Str
     append('\n')
     store()?.let { p ->
         append("Params       : TIME_PATTERN=").append(p.getString(TIME_PATTERN, "HH:mm"))
-            .append(" AVATAR_RADIUS=").append(p.getInt(AVATAR_RADIUS, 20))
+            .append(" AVATAR_RADIUS=").append(p.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT))
             .append(" GLASS_BLUR=").append(p.getInt(GLASS_BLUR, 1))
             .append(" BUBBLE_CORNER=").append(p.getInt(BUBBLE_CORNER, 17))
             .append(" BUBBLE_PADDING=").append(p.getInt(BUBBLE_PADDING, 5))

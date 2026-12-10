@@ -121,15 +121,15 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
         pills.update(geom)
         // 同步重定位 QUISecNavBar 内部左返回按钮、居中标题与右侧按钮到三段玻璃胶囊中心，消除自绘胶囊与原生按钮位置错位。
         (leftIcon ?: leftText)?.let { lb ->
-            val lw = lb.measuredWidth.takeIf { it > 0 } ?: lb.width.takeIf { it > 0 } ?: (24 * dp).roundToInt()
-            val lh = lb.measuredHeight.takeIf { it > 0 } ?: lb.height.takeIf { it > 0 } ?: (24 * dp).roundToInt()
+            val lw = lb.measuredWidth.takeIf { it > 0 } ?: lb.width.takeIf { it > 0 } ?: (Miuix.GAP_XL * dp).roundToInt()
+            val lh = lb.measuredHeight.takeIf { it > 0 } ?: lb.height.takeIf { it > 0 } ?: (Miuix.GAP_XL * dp).roundToInt()
             val lx = geom.leftPill.centerX() - lw / 2
             val ly = geom.leftPill.centerY() - lh / 2
             lb.layout(lx, ly, lx + lw, ly + lh)
         }
         centerTv?.takeIf { it.visibility == View.VISIBLE }?.let { tv ->
             val cw = (geom.textRight - geom.textLeft).coerceAtLeast(0)
-            val ch = tv.measuredHeight.takeIf { it > 0 } ?: tv.height.takeIf { it > 0 } ?: (24 * dp).roundToInt()
+            val ch = tv.measuredHeight.takeIf { it > 0 } ?: tv.height.takeIf { it > 0 } ?: (Miuix.GAP_XL * dp).roundToInt()
             val cy = geom.centerPill.centerY() - ch / 2
             tv.gravity = Gravity.CENTER
             tv.measure(
@@ -143,7 +143,7 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
                 ?: rightTv?.takeIf { it.visibility == View.VISIBLE && !it.text.isNullOrEmpty() }
             rv?.let {
                 val rw = it.measuredWidth.takeIf { v -> v > 0 } ?: it.width.takeIf { v -> v > 0 } ?: geom.rightPill.width()
-                val rh = it.measuredHeight.takeIf { v -> v > 0 } ?: it.height.takeIf { v -> v > 0 } ?: (24 * dp).roundToInt()
+                val rh = it.measuredHeight.takeIf { v -> v > 0 } ?: it.height.takeIf { v -> v > 0 } ?: (Miuix.GAP_XL * dp).roundToInt()
                 val rx = geom.rightPill.centerX() - rw / 2
                 val ry = geom.rightPill.centerY() - rh / 2
                 it.layout(rx, ry, rx + rw, ry + rh)

@@ -182,7 +182,7 @@ internal fun aioHeader() {
                 bar.findViewById<View>(id)?.let { state.collapseBadge(it, on("侧栏精简")) }
             }
             val earIcon = bar.findViewById<View>(0x7f0a1630)?.takeIf { it.visibility == View.VISIBLE && it.measuredWidth > 0 }
-            val earW = if (earIcon != null) earIcon.measuredWidth + (4 * dp).roundToInt() else 0
+            val earW = if (earIcon != null) earIcon.measuredWidth + (Miuix.GAP_XS * dp).roundToInt() else 0
             val unread = state.unreadBadge?.takeIf { it.visibility == View.VISIBLE && !it.text.isNullOrEmpty() }
             val unreadW = unread?.measuredWidth ?: 0
             val rightViews = listOfNotNull(state.right3(), state.right2, state.right1).filter { it.visibility == View.VISIBLE && it.measuredWidth > 0 }
@@ -194,7 +194,7 @@ internal fun aioHeader() {
             val hasSub = flipper != null && subText != null
             val subIcon = state.subIcon?.takeIf { hasSub && it.visibility == View.VISIBLE }
             val subW = if (hasSub) ((subText.paint?.measureText(subText.text?.toString().orEmpty())?.toInt()) ?: flipper.measuredWidth) +
-                (if (subIcon != null) subIcon.measuredWidth + (4 * dp).roundToInt() else 0) else 0
+                (if (subIcon != null) subIcon.measuredWidth + (Miuix.GAP_XS * dp).roundToInt() else 0) else 0
             val multiRoot = state.multiSelectRoot()
             val knownChildren = setOfNotNull(
                 state.avatar, state.leftBtn, state.unreadBadge, state.titleTv, state.titleTailTv,
@@ -209,7 +209,7 @@ internal fun aioHeader() {
                 }
             }
             val titleTextW = ((state.titleTv?.paint?.measureText(state.titleTv.text?.toString().orEmpty())?.toInt()) ?: (state.titleTv?.measuredWidth ?: 0)) +
-                (if (tail != null) tail.measuredWidth + (2 * dp).roundToInt() else 0) + earW
+                (if (tail != null) tail.measuredWidth + (Miuix.GAP_HAIR * dp).roundToInt() else 0) + earW
             val geom = nagramHeaderLayout(w, h, dp, unreadW, rightViews.size, titleTextW, subW, hasAvatar = true)
             state.lastGeom = geom
             state.lastRightViews = rightViews
@@ -218,15 +218,15 @@ internal fun aioHeader() {
             // 1. 左返回胶囊：返回箭头（sm1.u#f 0x7f0a2ec2） + 未读气泡
             val backBtn = state.leftBtn?.takeIf { it.visibility == View.VISIBLE }
             if (backBtn != null) {
-                val bw = backBtn.measuredWidth.coerceAtLeast((24 * dp).roundToInt())
-                val bh = backBtn.measuredHeight.coerceAtLeast((24 * dp).roundToInt())
-                val bx = if (unread != null) geom.leftPill.left + (8 * dp).roundToInt() else geom.leftPill.centerX() - bw / 2
+                val bw = backBtn.measuredWidth.coerceAtLeast((Miuix.GAP_XL * dp).roundToInt())
+                val bh = backBtn.measuredHeight.coerceAtLeast((Miuix.GAP_XL * dp).roundToInt())
+                val bx = if (unread != null) geom.leftPill.left + (Miuix.GAP_S * dp).roundToInt() else geom.leftPill.centerX() - bw / 2
                 val by = geom.leftPill.centerY() - bh / 2
                 backBtn.layout(bx, by, bx + bw, by + bh)
             }
             if (unread != null) {
                 val uw = unread.measuredWidth; val uh = unread.measuredHeight
-                val ux = (geom.leftPill.right - (12 * dp).roundToInt() - uw).coerceAtLeast(geom.leftPill.left + (28 * dp).roundToInt())
+                val ux = (geom.leftPill.right - (Miuix.GAP_M * dp).roundToInt() - uw).coerceAtLeast(geom.leftPill.left + (28 * dp).roundToInt())
                 val uy = geom.leftPill.centerY() - uh / 2
                 unread.layout(ux, uy, ux + uw, uy + uh)
             }
@@ -238,15 +238,15 @@ internal fun aioHeader() {
             val tailW = tail?.measuredWidth ?: 0
             val maxTitleW = (geom.textRight - geom.textLeft - tailW - earW).coerceAtLeast(0)
             state.titleTv?.let { tv ->
-                val rawTitleW = (titleTextW - tailW - earW + (2 * dp).roundToInt()).coerceAtLeast(0)
+                val rawTitleW = (titleTextW - tailW - earW + (Miuix.GAP_HAIR * dp).roundToInt()).coerceAtLeast(0)
                 val tw = minOf(maxOf(tv.measuredWidth, rawTitleW), maxTitleW)
-                val th = tv.measuredHeight.coerceAtLeast((24 * dp).roundToInt())
+                val th = tv.measuredHeight.coerceAtLeast((Miuix.GAP_XL * dp).roundToInt())
                 tv.gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 tv.measure(
                     View.MeasureSpec.makeMeasureSpec(tw, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(th, View.MeasureSpec.EXACTLY),
                 )
-                val ty = if (hasSub) geom.centerPill.top + (4 * dp).roundToInt() else geom.centerPill.centerY() - th / 2
+                val ty = if (hasSub) geom.centerPill.top + (Miuix.GAP_XS * dp).roundToInt() else geom.centerPill.centerY() - th / 2
                 tv.layout(geom.textLeft, ty, geom.textLeft + tw, ty + th)
                 var curRight = geom.textLeft + tw
                 tail?.let { tl ->
@@ -256,26 +256,26 @@ internal fun aioHeader() {
                         View.MeasureSpec.makeMeasureSpec(tlh, View.MeasureSpec.EXACTLY),
                     )
                     val tly = ty + (th - tlh) / 2
-                    val gap = (2 * dp).roundToInt()
+                    val gap = (Miuix.GAP_HAIR * dp).roundToInt()
                     tl.layout(curRight + gap, tly, curRight + gap + tailW, tly + tlh)
                     curRight += gap + tailW
                 }
                 earIcon?.let { ear ->
                     val ew = ear.measuredWidth; val eh = ear.measuredHeight
                     val ey = ty + (th - eh) / 2
-                    val gap = (4 * dp).roundToInt()
+                    val gap = (Miuix.GAP_XS * dp).roundToInt()
                     ear.layout(curRight + gap, ey, curRight + gap + ew, ey + eh)
                 }
             }
             if (hasSub) {
                 var sx = geom.textLeft
-                val sy = geom.centerPill.top + (24 * dp).roundToInt()
+                val sy = geom.centerPill.top + (Miuix.GAP_XL * dp).roundToInt()
                 val sh = (20 * dp).roundToInt()
                 subIcon?.let { ic ->
                     val iw = ic.measuredWidth; val ih = ic.measuredHeight
                     val iy = sy + (sh - ih) / 2
                     ic.layout(sx, iy, sx + iw, iy + ih)
-                    sx += iw + (4 * dp).roundToInt()
+                    sx += iw + (Miuix.GAP_XS * dp).roundToInt()
                 }
                 val fw = (geom.textRight - sx).coerceAtLeast(0)
                 for (sub in listOfNotNull(sub1, sub2)) {
@@ -301,8 +301,8 @@ internal fun aioHeader() {
                 val rx = geom.rightPill.centerX() - rw / 2; val ry = geom.rightPill.centerY() - rh / 2
                 rv.layout(rx, ry, rx + rw, ry + rh)
             } else if (rightViews.size > 1) {
-                val slotW = (40 * dp).roundToInt()
-                var slotLeft = geom.rightPill.left + (8 * dp).roundToInt()
+                val slotW = (Miuix.AVATAR_DP * dp).roundToInt()
+                var slotLeft = geom.rightPill.left + (Miuix.GAP_S * dp).roundToInt()
                 for (rv in rightViews) {
                     val rw = rv.measuredWidth; val rh = rv.measuredHeight
                     val rx = slotLeft + (slotW - rw) / 2; val ry = geom.rightPill.centerY() - rh / 2
