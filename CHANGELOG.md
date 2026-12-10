@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 26.12.10（第三版：玻璃套玻璃造成重影）
+
+- 现象（截图 `Screenshot_2026-12-10-16-42-30-00`）：QQ 设置页里「解除绑定」「隐私」这些行不是一行字，是一摞从小往大、越往下越淡的同形文字，上一行还被裁掉一半叠在下面。
+- 根因：**同一帧里底图被录了多遍**。`Glass` 录一张底图的做法是把身前的兄弟视图挨个 `draw()` 进自己的 RenderNode；如果那个兄弟视图自己也挂着玻璃，它的 `draw()` 会再走一遍 `drawInner → backdrop → recordBehind`，于是父链、同一批兄弟、同一段文字被画进上一层正在录的底图里，再套一层就再来一遍。设置页正好是玻璃顶栏 + 玻璃入口 + 玻璃胶囊三层。
+- 改法：新增 `BackdropRecorder`（ThreadLocal 深度计数，纯 Kotlin 可单测），闸开在 `Glass.draw()` 最外层而不是某一支分支里——原来 `kernel` 支在闸之前就 `return`，而底栏、顶栏三胶囊、设置入口全是 `kernelSurface/kernelButton`，等于闸完全没管住主犯。内层不再录底图，改画 `surfaceContainer` 的 72% 纯色罩（`drawPlain`），圆角与宿主一致；照样打日志，累计次数与节流 5 秒可查。
+- 第二处：`HeaderPillsDrawable` 的共享底图原来按 `count >= 2` 就录，可「能画的胶囊数」与「命中的胶囊数」不是一回事，尺寸为 0 的那颗不画但底图照录；现在改按 `painted >= 2 && host.isAttachedToWindow`。三颗胶囊改成「录一次、画三颗」，不再各自录。
+- 判据（可复算）：`ProtoTest.backdropRecorderLetsOnlyTheOutermostLayerRecord` 断言顶层 true、嵌套 false、退完归零——写这条测试时自己漏配一次 `end()`，测试先红了，说明它真在数而不是恒真。`bash tools/check.sh` → 98 tests passed。
+- 顺带：`KernelBar` 的罩色 `0x66121212 / 0x66FAFAFA` 改成 `tint(surface | surfaceContainerLowest, 0x66)`，写死色残留从 27 行降到 1 行（剩下那行是 `Glass.kt` 的 `0xFF000000` 位掩码）。
+- 未验证：没有真机。重影有没有消失、内层纯色罩在深色页上会不会显得发灰，只能装包看。
+
 ## 26.12.10（第二版：头像状态机重做 + MD3 Expressive / miuix 取色）
 
 - 修头像五处 bug，每处都能指出改前会怎样坏：

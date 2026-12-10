@@ -38,6 +38,41 @@ import kotlin.math.min
  */
 private const val REFRESH_EVERY_FRAMES = 2
 
+/**
+ * 底图录制的**重入闸**。这是「重影」的根因所在。
+ *
+ * 录一张玻璃的底图，做法是把身前的兄弟视图挨个 `draw()` 进一个 RenderNode
+ *（[Glass.recordBehind] 里的 `paint(rc, s) { s.draw(it) }`）。如果那个兄弟视图自己
+ * 也挂着玻璃，它的 `draw()` 会再走一遍 [Glass.drawInner] → [Glass.backdrop] → [Glass.recordBehind]，
+ * 于是**同一条父链、同一批兄弟、同一段文字**被画进上一层正在录制的底图里；再套一层就再来一遍。
+ * 玻璃套玻璃三层的页面上，一行字因此在一帧里被画四遍，每层的偏移与透明度都不一样，
+ * 屏幕上看到的就是一摞从小往大、越往下越淡的鬼影。截图里「功能」「隐私」那几摞就是这个。
+ *
+ * 闸的口径：最外层录，内层一律**不录**，改画纯色罩（[Glass.drawInner] 的 `drawn=false` 支）。
+ * 内层本来就是压在别人底图上的小胶囊，画纯色看不出差别；重影却是肉眼可见的硬伤。
+ *
+ * 纯 Kotlin，不碰 View，能在 JVM 上直接测——重入这种 bug 靠读代码是抓不住的。
+ */
+internal object BackdropRecorder {
+    private val depth = ThreadLocal<Int>()
+
+    /** 进一层。返回 true 表示这一层是顶层、可以录；无论返回什么，都必须配对调 [end]。 */
+    fun begin(): Boolean {
+        val d = depth.get() ?: 0
+        depth.set(d + 1)
+        return d == 0
+    }
+
+    /** 退一层。计数器归零就从 ThreadLocal 里删掉，别在线程池上留垃圾。 */
+    fun end() {
+        val d = (depth.get() ?: 1) - 1
+        if (d <= 0) depth.remove() else depth.set(d)
+    }
+
+    /** 当前线程是否已经在录。用于「明知在录就别开第二条路」的判断。 */
+    fun busy(): Boolean = (depth.get() ?: 0) > 0
+}
+
 class Glass(
     private val host: View,
     private val radius: Float = Float.MAX_VALUE,
@@ -66,6 +101,9 @@ class Glass(
     private var draws = 0
     private var lastRecordDraw = -1
     private var recordValid = false
+    /** 内层退化成纯色罩的次数：真机上一直涨，就说明这页确实在玻璃里套玻璃。 */
+    private var nestedRenders = 0
+    private var nestedLogged = 0L
     // 按压：透镜往内凹一点 + 一层柔光，140ms 起落
     private var press = 0f
     private var pressed = false
@@ -101,6 +139,30 @@ class Glass(
         host.removeOnAttachStateChangeListener(attachListener)
     }
 
+    /**
+     * 内层玻璃退化成一块角色色罩：不录底图、不做折射、不加离屏层。
+     *
+     * 为什么不干脆什么都不画：内层胶囊（顶栏三颗、设置入口、菜单）本来就是压在别人底图上的
+     * 一层半透明面，直接不画会让那一块变透明、露出底下的字，比重影还难看。
+     * 这里画的是 [Palette] 的 surfaceContainer + 固定 72% 不透明，圆角与宿主一致；
+     * 颜色跟玻璃罩色同源，所以一片页面上看不出两种材质。
+     */
+    private fun drawPlain(canvas: Canvas, b: android.graphics.Rect) {
+        nestedRenders++
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - nestedLogged >= 5_000L) {
+            nestedLogged = now
+            log("玻璃套玻璃：内层改为纯色罩，跳过底图录制（累计 $nestedRenders 次）")
+        }
+        paint.shader = null
+        paint.color = tint(Palette.roles().surfaceContainer, 0xB8)
+        paint.alpha = drawableAlpha
+        val r = min(radius, min(b.width(), b.height()) / 2f)
+        rect.set(b)
+        if (r > 0f) canvas.drawRoundRect(rect, r, r, paint) else canvas.drawRect(rect, paint)
+        paint.colorFilter = drawableColorFilter
+    }
+
     private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 480
         interpolator = null
@@ -109,16 +171,31 @@ class Glass(
 
     override fun draw(canvas: Canvas) {
         val started = System.nanoTime()
+        // 闸开在 draw() 这一层，不是在某一支分支里。玻璃的两种画法都会去录底图：
+        // 非 kernel 走 [backdrop]，kernel 走 KernelBar.prepare 的 behind。
+        // 原来只把闸裹在 backdrop 那一支上，kernel 支在前面就 return 了 —— 而这正是
+        // 玻璃套玻璃的主犯（底栏、顶栏三胶囊、设置入口都是 kernelSurface/kernelButton）。
+        // 于是内层把父链重画进自己的底图，一层套一层，屏幕上就是一摞鬼影。
+        val top = BackdropRecorder.begin()
         try {
-            drawInner(canvas)
+            drawInner(canvas, record = top)
         } finally {
+            BackdropRecorder.end()
             CostMeter.add(COST_GLASS, started)
         }
     }
 
-    private fun drawInner(canvas: Canvas) {
+    /**
+     * @param record 这一层能不能录底图。只有最外层为 true；内层一律 false，
+     * 走「不录、画角色色纯色罩」的那条路，见 [BackdropRecorder] 与 [drawPlain].
+     */
+    private fun drawInner(canvas: Canvas, record: Boolean) {
         val b = bounds
         if (b.isEmpty) return
+        if (!record) {
+            drawPlain(canvas, b)
+            return
+        }
         kernel?.let { it.draw(canvas, b, drawableAlpha, drawableColorFilter); return }
         val night = night()
         lens.setFloatUniform("press", press)

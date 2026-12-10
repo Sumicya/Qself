@@ -503,6 +503,28 @@ class ProtoTest {
         assertEquals(0, avatarShape(true, -40, 100, 0, 0, false).radius)
     }
 
+    /**
+     * 重影闸的造反例。重入 bug 的判据是「同一层被算两次」：
+     * 顶层 begin() 必须给 true，嵌套的一律 false，end() 之后必须回到可录状态。
+     * 少了 ThreadLocal 计数，玻璃套玻璃就会把父链画进子玻璃的底图，屏幕上多出一摞鬼影。
+     */
+    @Test fun backdropRecorderLetsOnlyTheOutermostLayerRecord() {
+        assertFalse("刚进场地不该已经有录制在进行", BackdropRecorder.busy())
+        // 每次 begin 都必须配对一次 end——这条测试自己踩过一次：漏配对就多欠一层，后面的断言全错。
+        assertTrue("第一层应当拿到录制权", BackdropRecorder.begin())
+        assertTrue("第二层不该拿到录制权", !BackdropRecorder.begin())
+        assertTrue("第三层也不该", !BackdropRecorder.begin())
+        BackdropRecorder.end()
+        BackdropRecorder.end()
+        assertTrue("退到只剩顶层时还在录，内层依旧不给", !BackdropRecorder.begin())
+        BackdropRecorder.end()
+        BackdropRecorder.end()
+        assertFalse("全部退完必须清空", BackdropRecorder.busy())
+        assertTrue("清空后下一帧能重新拿到", BackdropRecorder.begin())
+        BackdropRecorder.end()
+        assertFalse(BackdropRecorder.busy())
+    }
+
     /** 状态层只换 alpha：RGB 一个字节都不许动，否则按下时会串色。 */
     @Test fun tintKeepsTheRoleColorAndOnlyRewritesAlpha() {
         assertEquals(0x141D1B20, tint(0xFF1D1B20.toInt(), 0x14))

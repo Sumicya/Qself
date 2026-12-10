@@ -107,8 +107,13 @@ internal class HeaderPillsDrawable(private val host: View) : android.graphics.dr
         // 三颗胶囊共用一份底图，但这块底图要重画整个顶栏带（含背后的消息列表）。
         // 每帧重录等于把列表画三遍，这里每两帧录一次：滚动时最多差一帧，肉眼看不出来。
         sceneDraws++
-        val hw = canvas.isHardwareAccelerated && host.width > 0 && host.height > 0 && count >= 2 &&
-            (sceneDraws - sceneRecordDraw >= 2 || !sharedSceneReady)
+        // 只有「这一帧真的会用到共享底图」才录。原来 count>=2 就录，可三颗胶囊里任何一颗
+        // 尺寸为 0 时那颗根本不画，录出来的 sharedScene 只是被丢掉；更糟的是录这段本身会遍历
+        // 整条顶栏背后的视图（含消息列表），在玻璃套玻璃的页面上还会把上层再画一遍。
+        // 判据：能画的胶囊数 >= 2 且宿主真在窗口里，才值得付这次遍历。
+        val painted = listOf(leftRect, centerRect, rightRect).count { !it.isEmpty }
+        val hw = canvas.isHardwareAccelerated && host.width > 0 && host.height > 0 && painted >= 2 &&
+            host.isAttachedToWindow && (sceneDraws - sceneRecordDraw >= 2 || !sharedSceneReady)
         if (hw) {
             val pad = (40 * host.dp).toInt()
             val w = host.width
@@ -125,10 +130,13 @@ internal class HeaderPillsDrawable(private val host: View) : android.graphics.dr
             }
         }
         try {
-            if (!leftRect.isEmpty) backGlass.draw(canvas)
-            if (!centerRect.isEmpty) centerGlass.draw(canvas)
-            if (!rightRect.isEmpty) rightGlass.draw(canvas)
+            // 三颗胶囊共一份底图：先画的那颗负责录，后两颗只是把同一份底图裁进各自的圆角。
+            // 所以这里必须「录一次、画三颗」，不能让每颗各自再录一遍——那正是顶栏重影的来源。
+            for ((rect, glass) in listOf(leftRect to backGlass, centerRect to centerGlass, rightRect to rightGlass)) {
+                if (!rect.isEmpty) glass.draw(canvas)
+            }
         } finally {
+            // 共享底图只在这一次 draw 内有效：退出去就作废，下一帧按 sceneDraws 的节奏重录。
             sharedSceneReady = false
         }
     }

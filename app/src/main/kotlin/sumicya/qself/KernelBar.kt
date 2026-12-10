@@ -280,7 +280,8 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         rounded(canvas,rect) {
             drawAt(canvas,node,0f,rect.top)
             // 全仓一块玻璃：底栏、圆钮、设置面板共用同一条罩色与模糊，面板不另起材质。
-            paint.color = if (night()) 0x66121212 else 0x66FAFAFA
+            // 罩色走角色：夜里压暗 surface、白天提亮 surfaceContainerLowest，透明度 0x66 不变。
+            paint.color = tint(if (night()) Palette.roles().surface else Palette.roles().surfaceContainerLowest, 0x66)
             canvas.drawRect(rect,paint)
             val hp = highlight.value.coerceIn(0f,1f)
             if (hp > 0) {
