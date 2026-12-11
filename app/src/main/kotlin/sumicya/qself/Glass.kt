@@ -253,9 +253,15 @@ class Glass(
         // 原来只把闸裹在 backdrop 那一支上，kernel 支在前面就 return 了 —— 而这正是
         // 玻璃套玻璃的主犯（底栏、顶栏三胶囊、设置入口都是 kernelSurface/kernelButton）。
         // 于是内层把父链重画进自己的底图，一层套一层，屏幕上就是一摞鬼影。
+        //
+        // busy 必须在 begin() **之前**取：begin() 把自己那层计进深度，之后再读 busy() 恒真——
+        // 上一版把闸接成 glassMayRecordBackdrop(top, begin 后的读数)，判据恒 false，
+        // 每块玻璃都退化纯色罩，backdrop/kernel 整条材质路径静默死掉。判据（纯函数）没变，
+        // 错的是接线：真机没验过，全绿的单测也钉不住求值顺序。
+        val busyBefore = BackdropRecorder.busy()
         val top = BackdropRecorder.begin("Glass.draw")
         try {
-            drawInner(canvas, record = top)
+            drawInner(canvas, record = top, busy = busyBefore)
         } finally {
             BackdropRecorder.end()
             CostMeter.add(COST_GLASS, started)
@@ -265,11 +271,12 @@ class Glass(
     /**
      * @param record 这一层能不能录底图。只有最外层为 true；内层一律 false，
      * 走「不录、画角色色纯色罩」的那条路，见 [BackdropRecorder] 与 [drawPlain].
+     * @param busy 开始之前线程上有没有**别人**在录（调用方在 begin() 之前取的读数，自己那层不算）。
      */
-    private fun drawInner(canvas: Canvas, record: Boolean) {
+    private fun drawInner(canvas: Canvas, record: Boolean, busy: Boolean) {
         val b = bounds
         if (b.isEmpty) return
-        if (!glassMayRecordBackdrop(record, BackdropRecorder.busy())) {
+        if (!glassMayRecordBackdrop(record, busy)) {
             drawPlain(canvas, b)
             return
         }
@@ -464,14 +471,24 @@ class Glass(
         val bot = (if (useTightBounds && !b.isEmpty) b.bottom else host.height) + margin
         return overlapRect.intersects(l, t, r, bot)
     }
-    fun drawKernelContent(canvas: Canvas): Boolean = runCatching {
-        kernel?.drawContent(canvas,bounds) ?: false
-    }.onFailure {
-        if (lastFailureKey != Long.MAX_VALUE) {
-            lastFailureKey = Long.MAX_VALUE
-            log("KernelSU 内容合成失败，本帧保留 QQ 原生绘制；不是玻璃验收通过",it)
-        }
-    }.getOrDefault(false)
+    /**
+     * dispatchDraw 钩子给主底栏合成内容的入口。它在 [Glass.draw] 的 begin/end **之外**跑，
+     * 是 draw() 那道闸管不到的第二条录制路：合成图（KernelBar.prepare → behind → recordBehind）
+     * 里嵌着一整份身后画面的复写，别人的底图录制正把这一层画进素材时再合成一次，
+     * 身后内容就在同一帧里被画两遍——一层套一层就是鬼影（判据与内层玻璃降级纯色罩同一个：
+     * 在录就别开第二条路）。[glassMayRecordBackdrop] 钉住的正是这句判断。
+     */
+    fun drawKernelContent(canvas: Canvas): Boolean {
+        if (!glassMayRecordBackdrop(recordingAllowed = true, busy = BackdropRecorder.busy())) return false
+        return runCatching {
+            kernel?.drawContent(canvas, bounds) ?: false
+        }.onFailure {
+            if (lastFailureKey != Long.MAX_VALUE) {
+                lastFailureKey = Long.MAX_VALUE
+                log("KernelSU 内容合成失败，本帧保留 QQ 原生绘制；不是玻璃验收通过", it)
+            }
+        }.getOrDefault(false)
+    }
 
     private fun setPress(p: Boolean): Boolean {
         if (p == pressed) return false

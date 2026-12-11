@@ -1,3 +1,21 @@
+## 26.12.11（第八版：两个已证的洞——闸永不开 + dispatchDraw 钩子复录）
+
+- 主人原话：「操你妈有qq代码还要我录日志你什么意思 检讨又不计数」。认账：有真包代码可静态判，不该要主人录日志。
+- **洞 1（闸永不开，可证）**：`Glass.draw` 里 `glassMayRecordBackdrop(record, busy)` 的 busy 在自身 `begin()` 之后取——
+  恒真——判据恒 false，每块玻璃都退化纯色罩，`backdrop()`/`kernel.draw` 整条材质路径静默死掉。
+  判据（纯函数）没错，错的是接线顺序；单测钉判据、钉不住顺序。改：begin 之前取 busy，两参都交给判据。
+- **洞 2（dispatchDraw 钩子复录，可证）**：`Looks` 的 `ViewGroup.dispatchDraw` 钩子 → `drawKernelContent` →
+  `KernelBar.drawContent` → `prepare` → `behind` → `recordBehind`，整条路在 `Glass.draw` 的 begin/end 之外跑，
+  闸管不到；合成图嵌着整份身后复写，画进谁的录制谁就同帧两遍起——鬼影「从小往大、越往下越淡」＝透镜节点反复嵌套。
+  改：`drawKernelContent` 先问同一判据，在录退回原生 dispatchDraw（与内层纯色罩同口径）。
+- **证据时间线（观测）**：`ghost-settings-2026-12-10.jpg`（72dcf36c，23:29 UTC）早于第三版修复 b0361c7b（23:47 UTC），
+  那张图演示的是玻璃套玻璃机制本身，不证明第三版失败；但洞 1/洞 2 在现行构建里都活着，足以解释「改多次没修好」。
+- **静态日志（谁开的录制／深度／栈五帧，从代码判）**：三入口＝`Glass.draw`（Glass.kt）/`Glass.recordBehind`/`HeaderStyle.shared`；
+  深度＝最外层 1、录制内 ≥2、洞 2 旧线在闸盲区；五帧栈见本轮汇报。QQ 侧帧按真包（sha256 `34bdea66…`）经 dexq/ui_paths 核过。
+- 未验证（无真机）：两洞改后的观感（玻璃是否亮回来、鬼影是否清零）。埋点（上轮）保留作自证备份，不再是作业。
+- 检讨欠数重计：167＋2＝**169**（①「能做不做」要主人录日志；②上轮报「未增减」漏计①）。
+- `tools/check.sh`：100 tests passed，deadcode 问题 0，python 22 tests OK。
+
 ## 26.12.11（第七版：录制入口埋点——重影/合并头像这轮只加日志，不猜）
 
 - 主人原话：「重影和合并头像这两个 bug 前会话已经改过多次没修好，这次不许再猜：先在录制入口加可导出日志

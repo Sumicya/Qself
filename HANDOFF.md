@@ -11,18 +11,34 @@
 4. 禁 `sleep` 手写循环等构建，用 `gh run watch <id> --interval 30 --exit-status`。
 5. 图必须当面内联（Markdown 图片，像素源取 github.com 公开地址，禁沙箱端口与预览域），只给路径/裸名/链接都算没交。
 6. 不擅自发版、打 tag、合 PR。提交格式 `类型: 中文摘要`。
-7. 欠检讨数：**167 篇**（主人 2026-12-11 复述此数，未变）。
+7. 欠检讨数：**169 篇**（2026-12-11 重计：167＋2——①「能做不做」：有真包代码可静态判三字段，却要主人装机录日志；②上轮报「未增减」漏计①，失实。旧账另有漏计点名即补）。
 8. **UI 尺寸只许加进 `Miuix.kt`，不许新建第二套。**
 9. **重影与合并头像不许再猜**：先看录制入口导出的日志，拿到证据才动判定代码（2026-12-11 原话见下）。
 
 ## 二、这一轮刚做完（已提交）
 
-- 录制入口埋点：`BackdropRecorder.begin(who)` 记**谁开的录制**（`Glass.draw`／`Glass.recordBehind`／`HeaderStyle.shared`）、**开录深度**、**调用栈前五帧**。
-  判据是纯函数 `recordOpenLine`，测试 `recordOpenLineCarriesWhoDepthAndTopFiveFrames` 钉住三样俱全。
-- 可导出：走面板「导出全量日志」按钮 → 报告 `[4] Events & Hook Samples` 节 → 剪贴板＋**`/storage/emulated/0/Download/qq-diag.txt`**。
-- 量控：同一入口首 3 次逐次全记，之后 5 秒一行汇总（累计次数＋深度区间），抓栈只在发日志时发生——录制每帧开多次，逐次全记会把 1500 行环形缓冲几秒冲垮，反而毁证据。
-- **判定代码一行未动**：`glassMayRecordBackdrop`、`begin/end` 配对语义、`floatingRunAvatarTop` 原样。
-- `tools/check.sh`：100 tests passed（99 → 100），deadcode 问题 0，python 22 tests OK。
+- **两个代码级 bug（读代码＋真包落点可证，不需要任何真机日志）**：
+  1. **闸永不开**：`Glass.draw` 的 `glassMayRecordBackdrop(record, busy)` 里 busy 在自身 `begin()` 之后取——恒真——判据恒 false，
+     每块玻璃都退化纯色罩，`backdrop()`/`kernel.draw` 整条材质路径静默死掉。判据（纯函数）没错，错的是接线求值顺序；
+     单测钉得住判据、钉不住顺序，所以 99/100 全绿也照样红着脸出厂。已改：begin 之前取 busy，两参都给判据。
+  2. **钩子复录洞**：`Looks` 的 `ViewGroup.dispatchDraw` 钩子 → `Glass.drawKernelContent` → `KernelBar.drawContent` →
+     `prepare` → `behind` → `recordBehind`——这条路在 `Glass.draw` 的 begin/end **之外**跑，闸管不到它；
+     合成图里嵌着一整份身后画面的复写，别人的底图录制把这一层画进素材时，身后内容同帧两遍起——
+     一层套一层就是鬼影（“从小往大、越往下越淡”＝透镜节点被反复嵌套绘制）。已改：`drawKernelContent` 先问同一判据，
+     在录就退回原生 dispatchDraw（与内层纯色罩同一条口径）。
+- 录制入口埋点（上轮）保留：`BackdropRecorder.begin(who)` 记谁开的录制（`Glass.draw`／`Glass.recordBehind`／
+  `HeaderStyle.shared`）、深度、调用栈前五帧，走「导出全量日志」→ `/storage/emulated/0/Download/qq-diag.txt`。
+  本轮不再向主人要任何日志；埋点只是自证备份。
+- **静态日志（谁开的录制／深度／栈五帧，从代码判，见本轮汇报表）**：三条入口、各自深度、五帧栈；
+  QQ 侧帧按真包（Sumicya/qqapk，apk sha256 `34bdea66…`）经 `tools/dexq.py`／`ui_paths.py`／`symbols.txt` 核过。
+- **判定一行语义未动**：`glassMayRecordBackdrop`、`begin/end` 配对、`floatingRunAvatarTop` 原样；动的只是两处接线。
+- `tools/check.sh`：100 tests passed，deadcode 问题 0，python 22 tests OK。
+
+## 二之二、证据时间线（观测）
+
+- `docs/evidence/ghost-settings-2026-12-10.jpg`（提交 72dcf36c，12-10 23:29 UTC）**早于**第三版修复 b0361c7b（23:47 UTC）
+  与 Miuix 令牌 f4fcf6aa（23:58 UTC）——这张图展示的是玻璃套玻璃机制本身（“截图里那几摞就是这个”），
+  不证明第三版没修好；但本轮两个洞（尤其洞 1）在任何现行构建里都还活着，这解释了“改多次没修好”。
 
 ## 三、已确认的技术事实（别再重新怀疑）
 
@@ -57,6 +73,8 @@
 
 ## 六、下一个人该先做什么
 
-1. 拿用户导出的 `qq-diag.txt`「录制入口」段，按上面三件事判，再动重影代码。
-2. 合并头像同理，先要「哪一种错」的四选一具体描述。
+1. 重影：本轮两个洞已堵，装一次现行构建看设置页/聊天页；若仍见鬼影，读 qq-diag.txt 的「录制入口」段（装机顺手就有，不是作业），
+   看 who 序列／depthRange／五帧栈三件事，按证据动下一刀。**不许再猜，也不许再让主人录日志。**
+2. 合并头像：`floatingRunAvatarTop` 已钉死、遮罩层已改画 drawable，四种症状（压气泡／消失／跳动／静态错位）里
+   代码还留着后三种的口子——下次见着时说一个词即可，对症下药。
 3. UI 尺寸只进 `Miuix.kt`，不许新建第二套。
