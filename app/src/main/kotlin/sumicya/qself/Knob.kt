@@ -119,7 +119,7 @@ fun knob(bar: View) {
     if (!bar.isShown) { old?.visibility = View.GONE; return }
     val dp = bar.dp
     // 可见 76×64dp，与静止底栏同高；物理布局保留四周 8dp 绘制空间。
-    val inset = (8 * dp).toInt()
+    val inset = (Miuix.GAP_S * dp).toInt()
     val transform = Matrix()
     bar.transformMatrixToGlobal(transform); decor.transformMatrixToLocal(transform)
     val rect = RectF(0f,0f,bar.width.toFloat(),bar.height.toFloat()).also(transform::mapRect)
@@ -129,7 +129,7 @@ fun knob(bar: View) {
     val bottom = placement.bottom; val end = placement.end
     if (old != null) {
         old.visibility = View.VISIBLE
-        val shadow = if (night()) 0x33000000 else 0x1A000000
+        val shadow = Palette.shadow(night())
         old.outlineAmbientShadowColor = shadow
         old.outlineSpotShadowColor = shadow
         (old as? ImageView)?.let { iv ->
@@ -152,16 +152,16 @@ fun knob(bar: View) {
         setImageDrawable(MenuGlyph(dp))
         imageTintList = ColorStateList.valueOf(Palette.roles().onSurface)
         scaleType = ImageView.ScaleType.CENTER_INSIDE
-        val glyphSize = (24*dp).toInt()
+        val glyphSize = (Miuix.ICON_DP*dp).toInt()
         val horizontal = (width-glyphSize)/2; val vertical = (height-glyphSize)/2
         setPadding(horizontal,vertical,horizontal,vertical)
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(inset,inset,view.width-inset,view.height-inset,32*dp)
+                outline.setRoundRect(inset,inset,view.width-inset,view.height-inset,Miuix.CAPSULE_R_DP*dp)
             }
         }
-        clipToOutline = false; elevation = 12 * dp
-        outlineAmbientShadowColor = if (night()) 0x33000000 else 0x1A000000
+        clipToOutline = false; elevation = Miuix.ELEV_BAR_DP * dp
+        outlineAmbientShadowColor = Palette.shadow(night())
         outlineSpotShadowColor = outlineAmbientShadowColor
         val glass = Glass(this, kernelButton = true)
         background = InsetDrawable(glass,inset)
@@ -178,9 +178,9 @@ fun knob(bar: View) {
 
 /** 紧凑面板上限 360×520dp；屏幕/键盘边缘仍留出 16dp。 */
 internal fun menuSize(width: Int, height: Int, density: Float): Pair<Int, Int> {
-    val old = min((height * 0.62f).toInt().coerceAtLeast(0), (440 * density).toInt())
-    return min((width - 32 * density).toInt().coerceAtLeast(0), (360 * density).toInt()) to
-        min(old + (80 * density).toInt(), (height - 32 * density).toInt().coerceAtLeast(0))
+    val old = min((height * 0.62f).toInt().coerceAtLeast(0), (Miuix.SHEET_H_DP * density).toInt())
+    return min((width - 2 * Miuix.GAP_L * density).toInt().coerceAtLeast(0), (Miuix.SHEET_W_DP * density).toInt()) to
+        min(old + (Miuix.SHEET_HEAD_DP * density).toInt(), (height - 2 * Miuix.GAP_L * density).toInt().coerceAtLeast(0))
 }
 
 /** 坐标均为去除系统栏/键盘后的安全区；狭矮窗口允许覆盖入口，但不越界。 */
@@ -194,12 +194,12 @@ private fun fitStart(start: Int, len: Int, size: Int, margin: Int): Int {
 internal fun menuPlacement(width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int,
     density: Float): MenuPlacement {
     val (w, limit) = menuSize(width, height, density)
-    val margin = (16 * density).toInt()
-    val gap = (12 * density).toInt()
+    val margin = (Miuix.GAP_L * density).toInt()
+    val gap = (Miuix.GAP_M * density).toInt()
     val above = (top - gap - margin).coerceAtLeast(0)
     val below = (height - bottom - gap - margin).coerceAtLeast(0)
     val room = maxOf(above, below)
-    val h = if (room >= (240 * density).toInt()) min(limit, room) else limit
+    val h = if (room >= (Miuix.SHEET_ROOM_DP * density).toInt()) min(limit, room) else limit
     val x = fitStart((left + right - w) / 2, w, width, margin)
     val y = fitStart(if (above >= below) top - gap - h else bottom + gap, h, height, margin)
     return MenuPlacement(x, y, w, h)
@@ -207,7 +207,7 @@ internal fun menuPlacement(width: Int, height: Int, left: Int, top: Int, right: 
 
 /** 明确的三线菜单，替换 Android 自带的小扳手图标；支持深浅色自动取色与 setTintList。 */
 private class MenuGlyph(dp: Float) : Drawable() {
-    private val intrinsic = (24 * dp).toInt()
+    private val intrinsic = (Miuix.ICON_DP * dp).toInt()
     private var tint: ColorStateList? = null
     override fun getIntrinsicWidth() = intrinsic
     override fun getIntrinsicHeight() = intrinsic
@@ -237,7 +237,7 @@ private class MenuGlyph(dp: Float) : Drawable() {
 
 private class Mark(private val dp: Float) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 2.2f * dp
+        style = Paint.Style.STROKE; strokeWidth = Miuix.STROKE_MARK_DP * dp
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
@@ -346,7 +346,7 @@ private fun menuPress(dp: Float, danger: Boolean = false, radii: FloatArray? = n
     android.graphics.drawable.StateListDrawable().apply {
         val roles = Palette.roles()
         fun shape(color: Int) = android.graphics.drawable.GradientDrawable().apply {
-            if (radii != null && radii.size == 8) cornerRadii = radii else cornerRadius = 16 * dp
+            if (radii != null && radii.size == 8) cornerRadii = radii else cornerRadius = Miuix.MENU_R_DP * dp
             setColor(color)
         }
         addState(intArrayOf(android.R.attr.state_pressed),
@@ -485,7 +485,7 @@ fun nativeMessageMenu() {
             val dp = host.dp
             runCatching {
                 colCountField.setInt(host, 5)
-                rowHeightField.setInt(host, (220 * dp).roundToInt())
+                rowHeightField.setInt(host, (Miuix.MENU_ROW_H_DP * dp).roundToInt())
                 expanded.setBoolean(host, true)
                 (blurField.get(host) as? View)?.let { s -> s.alpha = 0f; s.scaleX = 0f; s.scaleY = 0f; s.visibility = View.GONE }
                 // 字段 T 是聊天列表 mSourceView（RecyclerView），严禁设为 GONE，否则关闭菜单后整个聊天空白。
@@ -512,11 +512,11 @@ fun nativeMessageMenu() {
                     if (items.isNotEmpty()) {
                         list.removeAllViews()
                         list.orientation = LinearLayout.VERTICAL
-                        val pad = (4 * dp).roundToInt()
+                        val pad = (Miuix.GAP_XS * dp).roundToInt()
                         list.setPadding(pad, pad, pad, pad)
-                        list.minimumWidth = (196 * dp).roundToInt()
-                        val rowH = (48 * dp).roundToInt()
-                        val padX = (20 * dp).roundToInt()
+                        list.minimumWidth = (Miuix.LIST_MIN_W_DP * dp).roundToInt()
+                        val rowH = (Miuix.ROW_H_DP * dp).roundToInt()
+                        val padX = (Miuix.GAP_XL * dp).roundToInt()
                         for (cell in items) {
                             (cell.parent as? ViewGroup)?.removeView(cell)
                             // 原生 q()->r()/s()/t() 会在 p() 返回后覆盖 setPadding(0, D=16dp, 0, D=16dp)，在此归零纵向内边距防止文字下部被截断。
@@ -525,11 +525,11 @@ fun nativeMessageMenu() {
                             list.addView(cell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH))
                         }
                     }
-                    scroll.background = Glass(scroll, 12 * dp, kernelSurface = true)
-                    scroll.outlineProvider = capsule(12 * dp)
+                    scroll.background = Glass(scroll, Miuix.SCROLL_R_DP * dp, kernelSurface = true)
+                    scroll.outlineProvider = capsule(Miuix.SCROLL_R_DP * dp)
                     scroll.clipToOutline = true
                     (scroll.layoutParams as? android.widget.RelativeLayout.LayoutParams)?.let { lp ->
-                        lp.width = (208 * dp).roundToInt()
+                        lp.width = (Miuix.LIST_W_DP * dp).roundToInt()
                         scroll.layoutParams = lp
                     }
                 }
@@ -551,17 +551,17 @@ fun nativeMessageMenu() {
             cell.setTag(0x51534447, danger)
             cell.orientation = LinearLayout.HORIZONTAL
             cell.gravity = Gravity.CENTER_VERTICAL
-            cell.minimumHeight = (48 * dp).roundToInt()
-            cell.minimumWidth = (188 * dp).roundToInt()
-            val padX = (20 * dp).roundToInt()
+            cell.minimumHeight = (Miuix.ROW_H_DP * dp).roundToInt()
+            cell.minimumWidth = (Miuix.CELL_MIN_W_DP * dp).roundToInt()
+            val padX = (Miuix.GAP_XL * dp).roundToInt()
             cell.setPadding(padX, 0, padX, 0)
             for (i in 0 until cell.childCount) {
                 when (val child = cell.getChildAt(i)) {
                     is ImageView -> {
                         child.imageTintList = ColorStateList.valueOf(ink)
-                        val iconSize = (20 * dp).roundToInt()
+                        val iconSize = (Miuix.ICON_S_DP * dp).roundToInt()
                         child.layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
-                            rightMargin = (12 * dp).roundToInt()
+                            rightMargin = (Miuix.GAP_M * dp).roundToInt()
                             gravity = Gravity.CENTER_VERTICAL
                         }
                     }
@@ -579,7 +579,7 @@ fun nativeMessageMenu() {
                 }
             }
         }
-        val itemRadii = FloatArray(8) { 8 * dp }
+        val itemRadii = FloatArray(8) { Miuix.CARD_S_R_DP * dp }
         cell.background = menuPress(dp, danger = danger, radii = itemRadii)
         trackerFor(menu).track(cell)
         out
@@ -614,9 +614,9 @@ private fun aboutQself(ctx: android.content.Context) {
             append("本程序按现状提供，不附带任何担保，包括但不限于适销性与特定用途适用性的担保。")
             append("完整条款以 GPL-3.0 全文为准；点「许可全文」查看。")
         }
-        textSize = 13f
+        textSize = Miuix.TEXT_S
         setTextColor(Palette.roles().onSurface)
-        setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (8 * dp).toInt())
+        setPadding((Miuix.GAP_XL * dp).toInt(), (Miuix.GAP_M * dp).toInt(), (Miuix.GAP_XL * dp).toInt(), (Miuix.GAP_S * dp).toInt())
         setTextIsSelectable(true)
     }
     AlertDialog.Builder(ctx)
@@ -634,7 +634,7 @@ private fun showLicense(ctx: android.content.Context) {
     }.getOrElse { "许可全文读取失败：" + (it.message ?: "包内缺少 assets 里的 GPL 全文") }
     val page = TextView(ctx).apply {
         this.text = text
-        textSize = 11f
+        textSize = Miuix.TEXT_XXS
         typeface = android.graphics.Typeface.MONOSPACE
         setPadding(24, 16, 24, 16)
         setTextIsSelectable(true)
@@ -666,11 +666,11 @@ private fun sheet(anchor: View) {
     val dim = FrameLayout(ctx).apply {
         tag = SHEET; alpha = 0f
         // MD3 的 scrim：32% 的角色色遮罩。原来这里没有底色，面板外面点哪都还看得见聊天。
-        setBackgroundColor(tint(roles.onSurface, 0x52))
+        setBackgroundColor(tint(roles.onSurface, Palette.SCRIM_ALPHA))
     }
     // 面板只提供玻璃材质；按压反馈由各项自己的状态背景负责，不能驱动整卡高亮。
     // miuix 的卡片圆角 16–20dp、浮层 24dp；这里取浮层值，和菜单项的 16dp 分两级。
-    val sheetRadius = 24 * dp
+    val sheetRadius = Miuix.SHEET_R_DP * dp
     val card = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL; isClickable = true
         // 小屏上占大半屏的滚动卡：全圆会变成胶囊，直角又不像玻璃，取中档 22dp，玻璃与阴影都跟着它走。
@@ -679,7 +679,7 @@ private fun sheet(anchor: View) {
         // miuix 的深度来自分层（遮罩 32% + glass + 卡面色阶），不靠投影；elevation 归零后
         // 面板边缘由 scrim 的对比托出来，圆角处也不会再出现一圈灰边。
         elevation = 0f
-        setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
+        setPadding((Miuix.GAP_L * dp).toInt(), (Miuix.GAP_L * dp).toInt(), (Miuix.GAP_L * dp).toInt(), (Miuix.GAP_S * dp).toInt())
         scaleX = 0.94f; scaleY = 0.94f
     }
     var closing = false
@@ -699,15 +699,15 @@ private fun sheet(anchor: View) {
     val paints = ArrayList<() -> Unit>()
     fun cell(feature: Feature): View {
         val mark = Mark(dp)
-        val title = TextView(ctx).apply { text = feature.name; textSize = 14f; maxLines = 2 }
-        val desc = TextView(ctx).apply { textSize = 12f; setTextColor(sub) }
+        val title = TextView(ctx).apply { text = feature.name; textSize = Miuix.TEXT_M; maxLines = 2 }
+        val desc = TextView(ctx).apply { textSize = Miuix.TEXT_XS; setTextColor(sub) }
         val cell = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = (64 * dp).toInt()
-            setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+            minimumHeight = (Miuix.ROW_TALL_DP * dp).toInt()
+            setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
             contentDescription = feature.name + "，" + feature.desc
-            addView(View(ctx).apply { background = mark }, LinearLayout.LayoutParams((20 * dp).toInt(), (20 * dp).toInt()).apply {
-                marginEnd = (8 * dp).toInt()
+            addView(View(ctx).apply { background = mark }, LinearLayout.LayoutParams((Miuix.ICON_S_DP * dp).toInt(), (Miuix.ICON_S_DP * dp).toInt()).apply {
+                marginEnd = (Miuix.GAP_S * dp).toInt()
             })
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL; addView(title); addView(desc)
@@ -766,9 +766,9 @@ private fun sheet(anchor: View) {
     val sheetTracker = MenuTouchTracker(grid) { true }
     // 开关按分组摆：30 个开关平铺一列等于没有顺序，找不着也记不住。
     fun groupHeading(text: String) = TextView(ctx).apply {
-        this.text = text; textSize = 15f; setTextColor(ink); gravity = Gravity.START
+        this.text = text; textSize = Miuix.TEXT_L; setTextColor(ink); gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (16 * dp).toInt(), 0, (8 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_L * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt())
     }
 
     /**
@@ -778,30 +778,30 @@ private fun sheet(anchor: View) {
      */
     fun section(text: String, top: Boolean = false) = TextView(ctx).apply {
         this.text = text
-        textSize = if (top) 15f else 13.5f
+        textSize = if (top) Miuix.TEXT_L else Miuix.TEXT_S
         setTextColor(if (top) ink else sub)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), ((if (top) 20 else 16) * dp).toInt(), 0, ((if (top) 8 else 4) * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), ((if (top) Miuix.GAP_XL else Miuix.GAP_L) * dp).toInt(), 0, ((if (top) Miuix.GAP_S else Miuix.GAP_XS) * dp).toInt())
     }
     for ((group, list) in featuresByGroup()) {
         grid.addView(groupHeading(group))
         list.forEach {
             grid.addView(cell(it).also(sheetTracker::track),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                    .apply { topMargin = (2 * dp).toInt(); bottomMargin = (2 * dp).toInt() })
+                    .apply { topMargin = (Miuix.GAP_HAIR * dp).toInt(); bottomMargin = (Miuix.GAP_HAIR * dp).toInt() })
         }
     }
     val heading = TextView(ctx).apply {
-        text = "v${BuildConfig.VERSION_NAME}"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(ink)
-        minimumHeight = (40 * dp).toInt()
-        setPadding(0, 0, 0, (8 * dp).toInt())
+        text = "v${BuildConfig.VERSION_NAME}"; textSize = Miuix.TEXT_L; gravity = Gravity.CENTER; setTextColor(ink)
+        minimumHeight = (Miuix.ROW_S_DP * dp).toInt()
+        setPadding(0, 0, 0, (Miuix.GAP_S * dp).toInt())
     }
     card.addView(heading)
     card.addView(TextView(ctx).apply {
         text = "勾选仅表示配置开启，不代表效果已验证。部分功能需重进页面或重启 QQ（结束进程只结束当前进程）；恢复默认也遵循此规则。"
-        textSize = 12f; setTextColor(sub)
-        setPadding((8 * dp).toInt(), 0, (8 * dp).toInt(), (8 * dp).toInt())
+        textSize = Miuix.TEXT_XS; setTextColor(sub)
+        setPadding((Miuix.GAP_S * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
     })
     card.addView(ScrollView(ctx).apply { isFillViewport = false; addView(grid) },
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -811,20 +811,20 @@ private fun sheet(anchor: View) {
      */
     fun button(label: String, body: () -> Unit) = TextView(ctx).apply {
         val danger = dangerousMenuItem(null, label)
-        text = label; textSize = 14f; gravity = Gravity.CENTER
+        text = label; textSize = Miuix.TEXT_M; gravity = Gravity.CENTER
         setTextColor(if (danger) roles.error else roles.primary)
-        minimumHeight = (48 * dp).toInt()
-        setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+        minimumHeight = (Miuix.ROW_H_DP * dp).toInt()
+        setPadding((Miuix.GAP_L * dp).toInt(), (Miuix.GAP_M * dp).toInt(), (Miuix.GAP_L * dp).toInt(), (Miuix.GAP_M * dp).toInt())
         background = menuPress(dp, danger = danger)
         setOnClickListener { body() }
         sheetTracker.track(this)
     }
     grid.addView(section("消息外观", top = true))
     val cornerLabel = TextView(ctx).apply {
-        textSize = 13f; setTextColor(ink)
+        textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(section("消息（头像 / 气泡）"))
     grid.addView(cornerLabel)
@@ -834,10 +834,10 @@ private fun sheet(anchor: View) {
     }.apply { contentDescription = "头像圆角百分比" }
     grid.addView(radiusSeek)
     val blurLabel = TextView(ctx).apply {
-        textSize = 13f; setTextColor(ink)
+        textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(section("玻璃"))
     grid.addView(blurLabel)
@@ -848,10 +848,10 @@ private fun sheet(anchor: View) {
     }.apply { contentDescription = "玻璃模糊半径" }
     grid.addView(blurSeek)
     val bubbleCornerLabel = TextView(ctx).apply {
-        textSize = 13f; setTextColor(ink)
+        textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(bubbleCornerLabel)
     val bubbleCornerSeek = slider(bubbleCornerLabel, 32, prefs.getInt(BUBBLE_CORNER, 17),
@@ -861,10 +861,10 @@ private fun sheet(anchor: View) {
     }.apply { contentDescription = "气泡圆角半径" }
     grid.addView(bubbleCornerSeek)
     val bubblePadLabel = TextView(ctx).apply {
-        textSize = 13f; setTextColor(ink)
+        textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(bubblePadLabel)
     val bubblePadSeek = slider(bubblePadLabel, 16, prefs.getInt(BUBBLE_PADDING, 5),
@@ -875,10 +875,10 @@ private fun sheet(anchor: View) {
     grid.addView(bubblePadSeek)
     grid.addView(section("顶栏"))
     val safeShiftLabel = TextView(ctx).apply {
-        textSize = 13f; setTextColor(ink)
+        textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(safeShiftLabel)
     val safeShiftSeek = slider(safeShiftLabel, 48, prefs.getInt(SAFE_TOP_SHIFT, 0), ::safeTopText) {
@@ -888,20 +888,20 @@ private fun sheet(anchor: View) {
     grid.addView(safeShiftSeek)
     grid.addView(section("时间格式"))
     val format = android.widget.EditText(ctx).apply {
-        setText(prefs.getString(TIME_PATTERN, "HH:mm")); textSize = 14f; setTextColor(ink)
+        setText(prefs.getString(TIME_PATTERN, "HH:mm")); textSize = Miuix.TEXT_M; setTextColor(ink)
         hint = "时间格式，例如 MM-dd HH:mm:ss"; setHintTextColor(sub); isSingleLine = true
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
         contentDescription = "消息时间格式"
     }
     grid.addView(format)
     grid.addView(TextView(ctx).apply {
         text = TIME_FORMAT_GUIDE
-        textSize = 11.5f; setTextColor(sub)
+        textSize = Miuix.TEXT_XXS; setTextColor(sub)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((8 * dp).toInt(), (2 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
     })
     grid.addView(button("保存时间格式") {
         val value = format.text.toString()
@@ -914,10 +914,10 @@ private fun sheet(anchor: View) {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.END
         addView(TextView(ctx).apply {
             text = "每点一次就与上次的 qq-diag.txt 合并去重，并先清掉 Download 里的历史编号副本，所以永远只留一个文件。"
-            textSize = 11.5f; setTextColor(sub)
+            textSize = Miuix.TEXT_XXS; setTextColor(sub)
             gravity = Gravity.END
             textAlignment = View.TEXT_ALIGNMENT_VIEW_END
-            setPadding((8 * dp).toInt(), (2 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+            setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
         })
         addView(button("导出全量日志（合并去重）") {
             exportFullQqLog(ctx, activity)

@@ -61,17 +61,17 @@ internal fun nagramHeaderLayout(
     hasAvatar: Boolean = true,
     topOffsetDp: Float = Float.NaN,
 ): NagramHeaderLayout {
-    val p = (6 * density).roundToInt()
-    val s = (46 * density).roundToInt()
+    val p = (Miuix.HEADER_PAD_DP * density).roundToInt()
+    val s = (Miuix.HEADER_PILL_W_DP * density).roundToInt()
     val pillTop = if (topOffsetDp.isFinite()) (topOffsetDp * density).roundToInt()
         else ((height - s) / 2).coerceAtLeast(0)
     val pillBottom = pillTop + s
-    val leftW = if (unreadWidth > 0) maxOf(s, (36 * density).roundToInt() + unreadWidth + (10 * density).roundToInt()) else s
+    val leftW = if (unreadWidth > 0) maxOf(s, (Miuix.HEADER_BTN_MIN_DP * density).roundToInt() + unreadWidth + (Miuix.HEADER_UNREAD_GAP_DP * density).roundToInt()) else s
     val leftPill = PillBox(p, pillTop, (p + leftW).coerceAtMost(width.coerceAtLeast(0)), pillBottom)
     val rightW = when {
         rightCount <= 0 -> 0
         rightCount == 1 -> s
-        else -> (12 * density).roundToInt() + rightCount * (38 * density).roundToInt()
+        else -> (Miuix.GAP_M * density).roundToInt() + rightCount * (Miuix.HEADER_BTN_W_DP * density).roundToInt()
     }
     val rightPill = if (rightW > 0) {
         val rRight = (width - p).coerceAtLeast(0)
@@ -83,14 +83,14 @@ internal fun nagramHeaderLayout(
     val availW = (availRight - availLeft).coerceAtLeast(0)
     val contentW = maxOf(titleWidth, subtitleWidth).coerceAtLeast(0)
     val extraW = ((if (hasAvatar) 64 else 30) * density).roundToInt()
-    val minW = minOf((132 * density).roundToInt(), availW)
+    val minW = minOf((Miuix.HEADER_CENTER_MIN_DP * density).roundToInt(), availW)
     val centerW = (contentW + extraW).coerceIn(minW, availW)
     val centerLeft = ((width - centerW) / 2).coerceIn(availLeft, (availRight - centerW).coerceAtLeast(availLeft))
     val centerPill = PillBox(centerLeft, pillTop, centerLeft + centerW, pillBottom)
-    val avatarSize = (42 * density).roundToInt()
+    val avatarSize = (Miuix.HEADER_AVATAR_DP * density).roundToInt()
     val avatarInset = ((s - avatarSize) / 2).coerceAtLeast(0)
     val textLeft = centerPill.left + ((if (hasAvatar) 50 else 14) * density).roundToInt()
-    val textRight = (centerPill.right - (14 * density).roundToInt()).coerceAtLeast(textLeft)
+    val textRight = (centerPill.right - (Miuix.HEADER_TEXT_GAP_DP * density).roundToInt()).coerceAtLeast(textLeft)
     return NagramHeaderLayout(
         leftPill = leftPill,
         centerPill = centerPill,
@@ -121,5 +121,5 @@ internal fun reducedSafeTop(origTop: Int, dp: Float, offsetDp: Float = Float.NaN
     // 量到 0 表示这一帧没有状态栏／挖孔（全屏页），此时按 QQ 原值走，绝不把内容推到 y=0。
     val measured = if (edgePx >= 0) edgePx else topInsetPx
     val edge = if (measured > 0) minOf(measured, origTop) else origTop
-    return (edge + shiftDp * dp).roundToInt().coerceIn(0, origTop + (96 * dp).roundToInt())
+    return (edge + shiftDp * dp).roundToInt().coerceIn(0, origTop + (Miuix.HEADER_SHIFT_MAX_DP * dp).roundToInt())
 }

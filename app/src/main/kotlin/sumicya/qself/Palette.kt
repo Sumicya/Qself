@@ -168,6 +168,24 @@ internal object Palette {
         error = 0xFFB3261E.toInt(),
         onError = 0xFFFFFFFF.toInt(),
     )
+
+    // ---- 材质规格（非 MD3 角色：玻璃、阴影、遮罩的固定用色，仍是同一张色表）----
+
+    /** 玻璃渐变高光（顶）：夜 25% 白，日 78% 白——HyperOS 玻璃高光规格，不随壁纸取色。 */
+    fun glassTop(night: Boolean): Int = if (night) 0x40FFFFFF else 0xC8FFFFFF.toInt()
+
+    /** 玻璃渐变高光（底）：夜 14% 白，日 55% 白。 */
+    fun glassBottom(night: Boolean): Int = if (night) 0x24FFFFFF else 0x8CFFFFFF.toInt()
+
+    /** 投影着色：夜 20% 黑，日 10% 黑（MD3 elevation 阴影基调）。 */
+    fun shadow(night: Boolean): Int = if (night) 0x33000000 else 0x1A000000
+
+    /** scrim 遮罩透明度：MD3 的 32% 角色色遮罩（配 [tint] 用）。 */
+    const val SCRIM_ALPHA = 0x52
+
+    /** 高光/阴影的 RGB 基色：配 [tint] 叠 alpha 当状态层，不许再裸写 255,255,255。 */
+    const val SHADE_LIGHT = 0xFFFFFF
+    const val SHADE_DARK = 0x000000
 }
 
 /**

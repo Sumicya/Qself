@@ -90,7 +90,7 @@ internal class HeaderWiring {
                     roles.tertiaryContainer, roles.surfaceContainerHighest)
                 val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette[(peerUid.hashCode() and 0x7FFFFFFF) % palette.size] }
                 c.drawCircle(size / 2f, size / 2f, size / 2f, p)
-                p.color = -1; p.textAlign = Paint.Align.CENTER; p.textSize = size * 0.44f; p.isFakeBoldText = true
+                p.color = tint(Palette.SHADE_LIGHT, 0xFF); p.textAlign = Paint.Align.CENTER; p.textSize = size * 0.44f; p.isFakeBoldText = true
                 val fm = p.fontMetrics
                 c.drawText(nick.take(1), size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, p)
                 avatarView.setImageBitmap(bmp)

@@ -163,7 +163,7 @@ class Glass(
     private val kernel = if (kernelBar || kernelButton || kernelSurface) KernelBar(host, { behind(it) }, { invalidateSelf() }, standalone = !kernelBar, cornerRadius = if (kernelSurface) radius else Float.MAX_VALUE, deformBody = !kernelSurface) else null
     private val dp = host.dp
     private val node = RenderNode(null)
-    private val pad = (12 * dp).toInt() // 边缘折射往里采样，留一点余量就够
+    private val pad = (Miuix.GLASS_SAMPLE_DP * dp).toInt() // 边缘折射往里采样，留一点余量就够
     private val lens = RuntimeShader(LENS)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -359,7 +359,7 @@ class Glass(
         lens.setFloatUniform("size", w.toFloat(), h.toFloat())
         lens.setFloatUniform("pad", pad.toFloat())
         lens.setFloatUniform("rad", radius)
-        lens.setFloatUniform("bend", 12 * dp)
+        lens.setFloatUniform("bend", Miuix.GLASS_SAMPLE_DP * dp)
         lens.setFloatUniform("night", if (night) 1f else 0f)
         lens.setFloatUniform("accent", Color.red(accent) / 255f, Color.green(accent) / 255f, Color.blue(accent) / 255f)
         return RenderEffect.createRuntimeShaderEffect(lens, "content")
@@ -456,7 +456,7 @@ class Glass(
      * 采样余量：走 KernelBar 时多留一圈（它自己往外扩 40dp），普通玻璃 12dp 够用。
      * 算术见构造时的 [margin]，overlaps() 每个兄弟视图都要读它，不重算。
      */
-    private val margin: Float = if (kernel != null) 40 * dp else pad.toFloat()
+    private val margin: Float = if (kernel != null) Miuix.BLUR_PAD_DP * dp else pad.toFloat()
 
     private fun overlaps(v: View, useTightBounds: Boolean = true): Boolean {
         if (v.width <= 0 || v.height <= 0) return false
@@ -551,13 +551,13 @@ class Glass(
         }
         toX = x
         val cx = fromX + (toX - fromX) * (if (anim.isRunning) spring(anim.animatedFraction) else 1f)
-        val inset = 4 * dp
+        val inset = Miuix.GAP_XS * dp
         // 圆贴着页签钮：直径取页签宽和栏高里小的那个，减一圈留白；窄页签不会溢到邻座
         val d = min(t.width.toFloat(), bounds.height().toFloat()) - 2 * inset
         // 上亮下暗一点，像一块有厚度的玻璃；白高光里混一点 Monet 强调色，跟玻璃罩色一个份量。
         val accent = monet(night, 0xFF)
-        val top = wash(if (night) 0x40FFFFFF else 0xC8FFFFFF.toInt(), accent)
-        val bottom = wash(if (night) 0x24FFFFFF else 0x8CFFFFFF.toInt(), accent)
+        val top = wash(Palette.glassTop(night), accent)
+        val bottom = wash(Palette.glassBottom(night), accent)
         paint.color = -1
         paint.shader = LinearGradient(0f, bounds.top + inset, 0f, bounds.bottom - inset, top, bottom, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, bounds.centerY().toFloat(), d / 2f, paint)
@@ -648,7 +648,7 @@ internal fun wash(c: Int, accent: Int?): Int {
  * 开着就取 MD3 的 primary 角色——与设置面板同一套角色色，不再是「玻璃一个色、面板一个色」。
  */
 fun monet(night: Boolean, alpha: Int): Int? =
-    if (!on("壁纸取色")) null else Palette.roles().primary and 0x00FFFFFF or (alpha shl 24)
+        if (!on("壁纸取色")) null else tint(Palette.roles().primary, alpha)
 
 /** QQ 自己的夜间模式；拿不到就看系统。 */
 fun night(): Boolean = runCatching { isNight?.invoke(null) as? Boolean }.getOrNull() ?: (Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)

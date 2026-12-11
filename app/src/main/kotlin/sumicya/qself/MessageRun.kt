@@ -117,18 +117,18 @@ internal fun nagramRowMargins(self: Boolean, density: Float, continued: Boolean 
         NagramRowMargins(
             avatarWidth = (Miuix.AVATAR_DP * density).roundToInt(),
             avatarMarginStart = 0,
-            avatarMarginEnd = (8 * density).roundToInt(),
-            contentMarginStart = (12 * density).roundToInt(),
-            contentMarginEnd = (6 * density).roundToInt(),
+            avatarMarginEnd = (Miuix.GAP_S * density).roundToInt(),
+            contentMarginStart = (Miuix.GAP_M * density).roundToInt(),
+            contentMarginEnd = (Miuix.MSG_EDGE_DP * density).roundToInt(),
             topGap = runTopGap(continued, density),
         )
     } else {
         NagramRowMargins(
             avatarWidth = (Miuix.AVATAR_DP * density).roundToInt(),
-            avatarMarginStart = (8 * density).roundToInt(),
+            avatarMarginStart = (Miuix.GAP_S * density).roundToInt(),
             avatarMarginEnd = 0,
-            contentMarginStart = (6 * density).roundToInt(),
-            contentMarginEnd = (12 * density).roundToInt(),
+            contentMarginStart = (Miuix.MSG_EDGE_DP * density).roundToInt(),
+            contentMarginEnd = (Miuix.GAP_M * density).roundToInt(),
             topGap = runTopGap(continued, density),
         )
     }
@@ -288,7 +288,7 @@ internal class BubbleSurface(
             if (q.paddingLeft != 0 || q.paddingTop != 0 || q.paddingRight != 0 || q.paddingBottom != 0) {
                 q.setPadding(0, 0, 0, 0)
             }
-            val gap4 = (4 * dp).roundToInt()
+            val gap4 = (Miuix.GAP_XS * dp).roundToInt()
             (q.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 if (lp.leftMargin != 0 || lp.topMargin != 0 || lp.rightMargin != 0 || lp.bottomMargin != gap4 ||
                     lp.marginStart != 0 || lp.marginEnd != 0) {
@@ -316,7 +316,7 @@ internal class BubbleSurface(
                         if (!savedQuoteMsgMargins.containsKey(node)) {
                             savedQuoteMsgMargins[node] = intArrayOf(lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin)
                         }
-                        val gap2 = (2 * dp).roundToInt()
+                        val gap2 = (Miuix.GAP_HAIR * dp).roundToInt()
                         if (lp.leftMargin != 0 || lp.rightMargin != 0 || lp.topMargin != gap2) {
                             lp.leftMargin = 0; lp.rightMargin = 0; lp.marginStart = 0; lp.marginEnd = 0
                             lp.topMargin = gap2
@@ -696,7 +696,7 @@ private class RowGeometry(
                 p.marginStart = m.contentMarginStart
                 p.rightMargin = m.contentMarginEnd
                 p.marginEnd = m.contentMarginEnd
-                p.topMargin = if (!continued && nvVis) (1 * dp).roundToInt() else m.topGap
+                p.topMargin = if (!continued && nvVis) (Miuix.MSG_TOP_MIN_DP * dp).roundToInt() else m.topGap
                 p.bottomMargin = 0
                 if (cv is LinearLayout) cv.gravity = Gravity.END or Gravity.TOP
                 cv.layoutParams = p

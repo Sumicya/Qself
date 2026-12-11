@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1580" font-family="sans-serif">
+  <!-- Qself miuix + MD3E 取色设计总表（形状/间距/字阶＝Miuix.kt，颜色＝Palette.kt 角色制） -->
+  <rect width="1180" height="1580" fill="#FEF7FF"/>
+  <text x="40" y="64" font-size="34" font-weight="bold" fill="#1D1B20">Qself · miuix × MD3E 取色设计总表</text>
+  <text x="40" y="96" font-size="17" fill="#49454F">形状/间距/字阶唯一源 Miuix.kt · 颜色唯一源 Palette.kt（MD3 角色制＋壁纸动态取色）· 2026-12-12</text>
+
+  <!-- ===== 角色色板 ===== -->
+  <text x="40" y="150" font-size="22" font-weight="bold" fill="#1D1B20">一、MD3E 角色色（日 / 夜）— 全 UI 只取角色，不写死色值</text>
+  <g font-size="13">
+    <!-- light -->
+    <text x="40" y="182" fill="#49454F">日（baseline，壁纸取色开启后整组换成系统动态色）</text>
+    <rect x="40" y="194" width="86" height="52" fill="#FEF7FF" stroke="#CAC4D0"/><text x="46" y="258">surface</text>
+    <rect x="132" y="194" width="86" height="52" fill="#FFFFFF" stroke="#CAC4D0"/><text x="138" y="258">contLowest</text>
+    <rect x="224" y="194" width="86" height="52" fill="#F7F2FA" stroke="#CAC4D0"/><text x="230" y="258">contLow</text>
+    <rect x="316" y="194" width="86" height="52" fill="#F3EDF7" stroke="#CAC4D0"/><text x="322" y="258">container</text>
+    <rect x="408" y="194" width="86" height="52" fill="#ECE6F0" stroke="#CAC4D0"/><text x="414" y="258">contHigh</text>
+    <rect x="500" y="194" width="86" height="52" fill="#E6E0E9" stroke="#CAC4D0"/><text x="506" y="258">contHighest</text>
+    <rect x="592" y="194" width="86" height="52" fill="#6750A4"/><text x="598" y="258" fill="#1D1B20">primary</text>
+    <rect x="684" y="194" width="86" height="52" fill="#EADDFF" stroke="#CAC4D0"/><text x="690" y="258">primCont</text>
+    <rect x="776" y="194" width="86" height="52" fill="#625B71"/><text x="782" y="258" fill="#1D1B20">secondary</text>
+    <rect x="868" y="194" width="86" height="52" fill="#7D5260"/><text x="874" y="258" fill="#1D1B20">tertiary</text>
+    <rect x="960" y="194" width="86" height="52" fill="#B3261E"/><text x="966" y="258" fill="#1D1B20">error</text>
+    <rect x="1052" y="194" width="86" height="52" fill="#79747E"/><text x="1058" y="258" fill="#1D1B20">outline</text>
+    <!-- dark -->
+    <text x="40" y="300" fill="#49454F">夜</text>
+    <rect x="40" y="312" width="86" height="52" fill="#141218"/><text x="46" y="376" fill="#E6E0E9">surface</text>
+    <rect x="132" y="312" width="86" height="52" fill="#0F0D13"/><text x="138" y="376" fill="#E6E0E9">contLowest</text>
+    <rect x="224" y="312" width="86" height="52" fill="#1D1B20"/><text x="230" y="376" fill="#E6E0E9">contLow</text>
+    <rect x="316" y="312" width="86" height="52" fill="#211F26"/><text x="322" y="376" fill="#E6E0E9">container</text>
+    <rect x="408" y="312" width="86" height="52" fill="#2B2930"/><text x="414" y="376" fill="#E6E0E9">contHigh</text>
+    <rect x="500" y="312" width="86" height="52" fill="#36343B"/><text x="506" y="376" fill="#E6E0E9">contHighest</text>
+    <rect x="592" y="312" width="86" height="52" fill="#D0BCFF"/><text x="598" y="376" fill="#1D1B20">primary</text>
+    <rect x="684" y="312" width="86" height="52" fill="#4F378B"/><text x="690" y="376" fill="#E6E0E9">primCont</text>
+    <rect x="776" y="312" width="86" height="52" fill="#CCC2DC"/><text x="782" y="376" fill="#1D1B20">secondary</text>
+    <rect x="868" y="312" width="86" height="52" fill="#EFB8C8"/><text x="874" y="376" fill="#1D1B20">tertiary</text>
+    <rect x="960" y="312" width="86" height="52" fill="#F2B8B5"/><text x="966" y="376" fill="#1D1B20">error</text>
+    <rect x="1052" y="312" width="86" height="52" fill="#938F99"/><text x="1058" y="376" fill="#1D1B20">outline</text>
+    <!-- 材质 -->
+    <text x="40" y="424" fill="#49454F">材质规格（Palette 材质段）：玻璃高光 顶 夜25%白/日78%白 · 底 夜14%白/日55%白 ｜ 投影 夜20%黑/日10%黑 ｜ scrim 32% 角色色</text>
+  </g>
+
+  <!-- ===== 字阶与间距 ===== -->
+  <text x="40" y="486" font-size="22" font-weight="bold" fill="#1D1B20">二、字阶与间距（Miuix 五档字阶 / 2·4·8·12·16·20·24 间距阶）</text>
+  <g fill="#1D1B20">
+    <text x="40" y="530" font-size="30">15 标题</text><text x="240" y="530" font-size="26">14 正文</text>
+    <text x="430" y="530" font-size="23">13 标签</text><text x="600" y="530" font-size="20">12 说明</text>
+    <text x="760" y="530" font-size="17">11 微标</text>
+    <text x="920" y="530" font-size="14" fill="#49454F">TEXT_L/M/S/XS/XXS</text>
+  </g>
+  <g>
+    <rect x="40" y="556" width="8" height="30" fill="#6750A4"/><rect x="64" y="556" width="16" height="30" fill="#6750A4"/>
+    <rect x="96" y="556" width="32" height="30" fill="#6750A4"/><rect x="144" y="556" width="48" height="30" fill="#6750A4"/>
+    <rect x="208" y="556" width="64" height="30" fill="#6750A4"/><rect x="288" y="556" width="80" height="30" fill="#6750A4"/>
+    <rect x="384" y="556" width="96" height="30" fill="#6750A4"/>
+    <text x="40" y="610" font-size="13" fill="#49454F">GAP_HAIR 2 · XS 4 · S 8 · M 12 · L 16 · XL 20 · XXL 24（4 的倍数，全仓 UI 尺寸只在 Miuix.kt 定义一次）</text>
+  </g>
+
+  <!-- ===== 组件解剖 ===== -->
+  <text x="40" y="668" font-size="22" font-weight="bold" fill="#1D1B20">三、组件解剖（miuix 形状：圆角即签名 · 卡片无描边 · 浮层只圆顶角 · 滑块全胶囊）</text>
+
+  <!-- 面板 -->
+  <g>
+    <path d="M40 760 v-56 a24 24 0 0 1 24-24 h292 a24 24 0 0 1 24 24 v56 z" fill="#F3EDF7"/>
+    <rect x="40" y="700" width="340" height="60" fill="#ECE6F0"/>
+    <text x="60" y="736" font-size="16" fill="#1D1B20">设置面板 SHEET_R 顶角 24</text>
+    <rect x="60" y="780" width="300" height="48" rx="16" fill="#FFFFFF"/>
+    <rect x="76" y="792" width="20" height="20" rx="6" fill="#6750A4"/>
+    <text x="108" y="810" font-size="14" fill="#1D1B20">系统WebView</text><text x="108" y="826" font-size="11" fill="#49454F">行高 48 · 图标 20 · 横内边距 20</text>
+    <rect x="60" y="836" width="300" height="48" rx="16" fill="#FFFFFF"/>
+    <rect x="76" y="848" width="20" height="20" rx="6" fill="#6750A4"/>
+    <text x="108" y="866" font-size="14" fill="#1D1B20">停止统计上报</text><text x="108" y="882" font-size="11" fill="#B3261E">实测会致 QQ 被踢下线，建议保持关闭</text>
+    <text x="60" y="916" font-size="12" fill="#49454F">scrim＝32% onSurface · 投影走 surfaceContainer 阶梯，不用 elevation 阴影</text>
+  </g>
+
+  <!-- 消息气泡 -->
+  <g>
+    <text x="430" y="700" font-size="15" fill="#49454F">消息气泡 CARD 18r · 内边距 8 · 头像 40(squircle 34%)</text>
+    <circle cx="452" cy="756" r="20" fill="#7D5260"/>
+    <path d="M484 736 h236 a18 18 0 0 1 18 18 v28 a18 18 0 0 1 -18 18 h-236 a18 18 0 0 1 -18 -18 v-28 a18 18 0 0 1 18 -18 z" fill="#E8DEF8"/>
+    <text x="500" y="764" font-size="14" fill="#332D41">四角全圆角，不切直角</text>
+    <path d="M860 736 h232 a18 18 0 0 1 18 18 v28 a18 18 0 0 1 -18 18 h-232 a18 18 0 0 1 -18 -18 v-28 a18 18 0 0 1 18 -18 z" fill="#6750A4"/>
+    <text x="884" y="764" font-size="14" fill="#FFFFFF">自己消息居右</text>
+    <text x="430" y="856" font-size="12" fill="#49454F">续条顶距 1 · 组首 2 · 头像边距 8 · 防侵入 6</text>
+  </g>
+
+  <!-- 底栏 -->
+  <g>
+    <text x="430" y="916" font-size="15" fill="#49454F">底栏 TAB 56h · 页签胶囊 r28 · 最小宽 76 · 投影 12 · 玻璃带下沿 60</text>
+    <rect x="430" y="932" width="660" height="56" rx="28" fill="#F3EDF7"/>
+    <rect x="446" y="932" width="76" height="56" rx="28" fill="#6750A4"/>
+    <text x="472" y="966" font-size="14" fill="#FFFFFF">页签</text>
+    <text x="560" y="966" font-size="14" fill="#49454F">消息</text><text x="660" y="966" font-size="14" fill="#49454F">频道</text>
+    <text x="760" y="966" font-size="14" fill="#49454F">联系人</text><text x="880" y="966" font-size="14" fill="#49454F">动态</text>
+  </g>
+
+  <!-- 顶栏三胶囊 -->
+  <g>
+    <text x="40" y="1030" font-size="15" fill="#49454F">聊天顶栏三胶囊（NagramXF 几何）：返回 46w · 中胶囊 42 头像 · 右钮 38/最小 36 · 内缩 28 · r 23</text>
+    <rect x="40" y="1046" width="70" height="52" rx="26" fill="#F3EDF7"/><text x="64" y="1078" font-size="16" fill="#49454F">←</text>
+    <rect x="122" y="1046" width="330" height="52" rx="26" fill="#F3EDF7"/><circle cx="152" cy="1072" r="21" fill="#625B71"/>
+    <text x="184" y="1068" font-size="14" fill="#1D1B20">群聊标题</text><text x="184" y="1086" font-size="11" fill="#49454F">副标题 · 未读内缩 28</text>
+    <rect x="464" y="1046" width="52" height="52" rx="26" fill="#F3EDF7"/><text x="482" y="1078" font-size="15" fill="#49454F">⋯</text>
+  </g>
+
+  <!-- 玻璃与色散 -->
+  <g>
+    <text x="40" y="1160" font-size="15" fill="#49454F">玻璃材质：采样余量 12 · 模糊垫 40 · 透镜 24 · 色散 10→14（随按压量）· 按压模糊 8 · 弹簧 cubic-bezier(0.34,1.56,0.64,1)</text>
+    <defs>
+      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.78"/>
+        <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      </linearGradient>
+    </defs>
+    <rect x="40" y="1178" width="340" height="120" rx="24" fill="#ECE6F0"/>
+    <rect x="56" y="1194" width="308" height="88" rx="18" fill="url(#glass)" stroke="#CAC4D0"/>
+    <text x="90" y="1244" font-size="14" fill="#1D1B20">HyperOS 玻璃高光（日）</text>
+    <rect x="430" y="1178" width="340" height="120" rx="24" fill="#211F26"/>
+    <rect x="446" y="1194" width="308" height="88" rx="18" fill="#FFFFFF" fill-opacity="0.25"/>
+    <text x="480" y="1244" font-size="14" fill="#E6E0E9">HyperOS 玻璃高光（夜）</text>
+  </g>
+
+  <!-- 断行横幅 -->
+  <g>
+    <rect x="40" y="1338" width="1100" height="64" rx="18" fill="#EADDFF"/>
+    <text x="60" y="1376" font-size="16" fill="#21005D">全量整理完成：颜色 0 裸值（Palette 角色/材质段）· 字号 0 裸值（五档字阶）· 尺寸 0 裸乘法字面（56 档语义令牌）</text>
+  </g>
+  <text x="40" y="1440" font-size="13" fill="#49454F">取色链：壁纸动态色（system_*_light/dark 角色资源）→ 缺失整体退回 MD3 baseline → 同一套角色名可对 MD3 文档核对。</text>
+  <text x="40" y="1466" font-size="13" fill="#49454F">形状链：PILL(-1) / CARD 18 / BAR 24 / SHEET 顶角 24 / MENU 16 / 卡片不加描边，层次靠 surfaceContainer 阶梯与间距。</text>
+  <text x="40" y="1500" font-size="12" fill="#79747E">Sumicya/Qself · docs/evidence/miui-md3e-sheet.svg · GPL-3.0-or-later</text>
+</svg>

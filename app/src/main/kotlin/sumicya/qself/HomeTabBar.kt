@@ -186,8 +186,8 @@ private fun float(bar: ViewGroup) {
     (bar.parent as? ViewGroup)?.clipChildren = false
     val dp = bar.dp
     (bar.parent as? ViewGroup)?.let { barTouchHosts[it] = WeakReference(bar) }
-    bar.elevation = 12 * dp
-    bar.outlineAmbientShadowColor = if (night()) 0x33000000 else 0x1A000000
+    bar.elevation = Miuix.ELEV_BAR_DP * dp
+    bar.outlineAmbientShadowColor = Palette.shadow(night())
     bar.outlineSpotShadowColor = bar.outlineAmbientShadowColor
     // 胶囊只包住页签、居中：iOS 那样不是通栏。
     bar.layoutParams?.let {
@@ -200,13 +200,13 @@ private fun float(bar: ViewGroup) {
         }
         if (it is ViewGroup.MarginLayoutParams) {
             val base = originalFloatBottomMargin.getOrPut(bar) { it.bottomMargin }
-            it.bottomMargin = base + (12 * dp).toInt()
+            it.bottomMargin = base + (Miuix.GAP_M * dp).toInt()
         }
         bar.layoutParams = it
     }
     // 两头的留白放在页签条上而不是 bar 上：material 固定模式会把页签条量成 bar 的整宽（含 padding），放 bar 上会挤歪。
     bar.setPadding(0, 0, 0, 0)
-    bar.getChildAt(0)?.setPadding((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt())
+    bar.getChildAt(0)?.setPadding((Miuix.GAP_XS * dp).toInt(), (Miuix.GAP_XS * dp).toInt(), (Miuix.GAP_XS * dp).toInt(), (Miuix.GAP_XS * dp).toInt())
     (bar.getChildAt(0) as? ViewGroup)?.let { it.clipChildren = false; it.clipToPadding = false }
     val glass = floatStates[bar]?.glass ?: Glass(bar, kernelBar = true) { selectedTab(bar) }
     bar.background = glass
@@ -485,7 +485,7 @@ private fun fit(tab: View) {
                 copyLayoutParams(ilp) to intArrayOf(iv.paddingLeft, iv.paddingTop, iv.paddingRight, iv.paddingBottom)
             }
             val hasLabel = text != null && text.visibility != View.GONE
-            val padTop = if (hasLabel) (8 * dp).roundToInt() else 0
+            val padTop = if (hasLabel) (Miuix.GAP_S * dp).roundToInt() else 0
             val targetGravity = if (hasLabel) 1 else 0
             runCatching { tabDragSetGravityMethod?.invoke(iv, targetGravity) }
             if (ilp.width != ViewGroup.LayoutParams.MATCH_PARENT || ilp.height != ViewGroup.LayoutParams.MATCH_PARENT ||
@@ -501,7 +501,7 @@ private fun fit(tab: View) {
         val tlp = tv.layoutParams as? ViewGroup.MarginLayoutParams
         if (tlp != null) {
             state?.tabTexts?.getOrPut(tv) { copyLayoutParams(tlp) }
-            val btm = (8 * dp).roundToInt()
+            val btm = (Miuix.GAP_S * dp).roundToInt()
             if (tlp is RelativeLayout.LayoutParams) {
                 tlp.addRule(RelativeLayout.CENTER_HORIZONTAL, RelativeLayout.TRUE)
                 tlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM, RelativeLayout.TRUE)
@@ -523,7 +523,7 @@ private fun fit(tab: View) {
             val blp = bv.layoutParams as? RelativeLayout.LayoutParams
             if (blp != null) {
                 state?.tabBadges?.getOrPut(bv) { copyLayoutParams(blp) }
-                val topM = (3 * dp).roundToInt()
+                val topM = (Miuix.BADGE_TOP_DP * dp).roundToInt()
                 if (blp.topMargin != topM) {
                     blp.topMargin = topM
                     bv.layoutParams = blp
@@ -546,9 +546,9 @@ private val absorbed = WeakHashMap<View, Int>()
 /** 底栏与右侧设置按钮作为整体在父容器内水平居中时，底栏相对父容器中心的水平平移量。 */
 internal fun centeredBarTranslationX(hostWidth: Int, barWidth: Int, density: Float, rtl: Boolean): Float {
     if (hostWidth <= 0 || barWidth <= 0) return 0f
-    val gap = (12 * density).toInt()
-    val knobW = (76 * density).toInt()
-    val edge = (8 * density).toInt()
+    val gap = (Miuix.GAP_M * density).toInt()
+    val knobW = (Miuix.BAR_MIN_W_DP * density).toInt()
+    val edge = (Miuix.GAP_S * density).toInt()
     if (barWidth + gap + knobW + 2 * edge > hostWidth) return 0f
     val shift = (gap + knobW) / 2f
     return if (rtl) shift else -shift
@@ -560,12 +560,12 @@ private fun settle(bar: ViewGroup) {
             if (bar.background !is Glass) state.background = bar.background
             bar.background = state.glass
         }
-        val shadow = if (night()) 0x33000000 else 0x1A000000
+        val shadow = Palette.shadow(night())
         bar.outlineAmbientShadowColor = shadow
         bar.outlineSpotShadowColor = shadow
     }
     val dp = bar.dp
-    val pad4 = (4 * dp).toInt()
+    val pad4 = (Miuix.GAP_XS * dp).toInt()
     val strip = bar.getChildAt(0) as? ViewGroup
     val tabW = uniformTabWidth(strip, dp)
     var visibleTabs = 0
@@ -599,7 +599,7 @@ private fun settle(bar: ViewGroup) {
     if (bar.translationX != targetTx) bar.translationX = targetTx
     (bar.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
         val base = originalFloatBottomMargin.getOrPut(bar) { it.bottomMargin }
-        val minBottom = base + (12 * dp).toInt() + (absorbed[bar] ?: 0)
+        val minBottom = base + (Miuix.GAP_M * dp).toInt() + (absorbed[bar] ?: 0)
         val targetBottom = if (delta != 0) it.bottomMargin + delta else it.bottomMargin.coerceAtLeast(minBottom)
         if (it.width != targetW || it.height != targetH || it.bottomMargin != targetBottom) {
             it.width = targetW

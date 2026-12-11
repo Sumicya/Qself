@@ -824,8 +824,8 @@ private class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = nu
         val parent = edit.parent as? ViewGroup
         if (parent != null) {
             if (parent.background != null) parent.background = null
-            val padH = (8 * dp).toInt()
-            val padV = (4 * dp).toInt()
+            val padH = (Miuix.GAP_S * dp).toInt()
+            val padV = (Miuix.GAP_XS * dp).toInt()
             val pl = maxOf(origParentPadding?.get(0) ?: 0, padH)
             val pt = maxOf(origParentPadding?.get(1) ?: 0, padV)
             val pr = maxOf(origParentPadding?.get(2) ?: 0, padH)
@@ -844,8 +844,8 @@ private class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = nu
                 val imeBottom = runCatching {
                     edit.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: 0
                 }.getOrDefault(0)
-                val safeBottom = if (imeBottom > 0) (4 * dp).toInt()
-                else if (shortcutHidden) maxOf(navBottom, (8 * dp).toInt())
+                val safeBottom = if (imeBottom > 0) (Miuix.GAP_XS * dp).toInt()
+                else if (shortcutHidden) maxOf(navBottom, (Miuix.GAP_S * dp).toInt())
                 else (origGrandPadding?.get(3) ?: 0)
                 val gpl = origGrandPadding?.get(0) ?: inputRoot.paddingLeft
                 val gpt = origGrandPadding?.get(1) ?: inputRoot.paddingTop

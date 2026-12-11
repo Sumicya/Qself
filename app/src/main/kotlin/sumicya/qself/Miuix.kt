@@ -41,9 +41,104 @@ internal object Miuix {
     const val GAP_XS = 4f
     const val GAP_S = 8f
     const val GAP_M = 12f
-    const val GAP_XL = 24f
+    /** 16dp：页边距 / 大内边距。 */
+    const val GAP_L = 16f
+    /** 20dp：面板横向内边距。 */
+    const val GAP_XL = 20f
+    /** 24dp：大间隔（旧 GAP_XL 的值，更名归档）。 */
+    const val GAP_XXL = 24f
 
     const val ROW_TALL_DP = 64f
+
+    // ---- 元素与材质几何：全仓 UI 尺寸只有这一份定义 ----
+    /** 常规图标/glyph 边长。 */
+    const val ICON_DP = 24f
+    /** 小图标/勾选块边长。 */
+    const val ICON_S_DP = 20f
+    /** 标题/副标题行最小高度。 */
+    const val TEXT_MIN_H_DP = 20f
+    /** 描边笔画（书写感线条）。 */
+    const val STROKE_MARK_DP = 2.2f
+    /** 底栏投影高度。 */
+    const val ELEV_BAR_DP = 12f
+    /** 角标顶部偏移。 */
+    const val BADGE_TOP_DP = 3f
+    /** 底栏元素/指示器高度（上游 BottomBarMiuix 56dp）。 */
+    const val TAB_H_DP = 56f
+    /** 底栏页签圆角＝高度一半，永远胶囊。 */
+    const val TAB_R_DP = 28f
+    /** 底栏元素最小宽（上游 76dp）。 */
+    const val BAR_MIN_W_DP = 76f
+    /** 底栏玻璃带下沿（顶 4dp 留白 + 56dp 高）。 */
+    const val BAR_BAND_DP = 60f
+    /** 模糊采样垫：RenderEffect 表面外扩一圈。 */
+    const val BLUR_PAD_DP = 40f
+    /** 按压模糊半径（随按压量动画）。 */
+    const val BLUR_R_DP = 8f
+    /** 色散透镜内半径（随按压量动画）。 */
+    const val DISP_R_IN_DP = 10f
+    /** 色散透镜外半径（随按压量动画）。 */
+    const val DISP_R_OUT_DP = 14f
+    /** 透镜模糊半径。 */
+    const val LENS_R_DP = 24f
+    /** 短胶囊 glyph 全圆半径。 */
+    const val CAPSULE_R_DP = 32f
+    /** 菜单项/通用卡圆角档。 */
+    const val MENU_R_DP = 16f
+    /** 原生菜单网格行高改写值（5 列展开态）。 */
+    const val MENU_ROW_H_DP = 220f
+    /** 玻璃滚动卡圆角。 */
+    const val SCROLL_R_DP = 12f
+    /** 玻璃采样余量（边缘折射往里采样）。 */
+    const val GLASS_SAMPLE_DP = 12f
+    /** 浮层/抽屉顶角（MIUIX 签名：只圆顶角）。 */
+    const val SHEET_R_DP = 24f
+    /** 紧凑面板宽度上限。 */
+    const val SHEET_W_DP = 360f
+    /** 紧凑面板高度基准（加 [SHEET_HEAD_DP] 头部余量＝520dp 上限）。 */
+    const val SHEET_H_DP = 440f
+    /** 面板头部余量。 */
+    const val SHEET_HEAD_DP = 80f
+    /** 面板可用空间阈值（低于它整体收进紧凑档）。 */
+    const val SHEET_ROOM_DP = 240f
+    /** 设置行高（列表行）。 */
+    const val ROW_H_DP = 48f
+    /** 小行高（版本行等）。 */
+    const val ROW_S_DP = 40f
+    /** 菜单项小圆角。 */
+    const val CARD_S_R_DP = 8f
+    /** 菜单格最小宽。 */
+    const val CELL_MIN_W_DP = 188f
+    /** 菜单列表宽。 */
+    const val LIST_W_DP = 208f
+    /** 菜单列表最小宽。 */
+    const val LIST_MIN_W_DP = 196f
+    /** 消息正文与头像防侵入边距。 */
+    const val MSG_EDGE_DP = 6f
+    /** 消息组续条顶距下限。 */
+    const val MSG_TOP_MIN_DP = 1f
+    /** 二级导航中央标题兜底宽。 */
+    const val NAV_CENTER_W_DP = 80f
+
+    // ---- 聊天顶栏：NagramXF ActionBar 三胶囊布局（p=6dp，s=46dp，r=23dp 派生）----
+    const val HEADER_PAD_DP = 6f
+    const val HEADER_PILL_W_DP = 46f
+    const val HEADER_BTN_W_DP = 38f
+    const val HEADER_BTN_MIN_DP = 36f
+    const val HEADER_UNREAD_GAP_DP = 10f
+    const val HEADER_TEXT_GAP_DP = 14f
+    const val HEADER_CENTER_MIN_DP = 132f
+    const val HEADER_SHIFT_MAX_DP = 96f
+    const val HEADER_AVATAR_DP = 42f
+    /** 未读角标相对左胶囊的最小内缩。 */
+    const val HEADER_PILL_INSET_DP = 28f
+
+    // ---- 侧栏识别几何（真包实测阈值，非设计档）----
+    const val SIDE_ROW_SHORT_DP = 72f
+    const val SIDE_ROW_MAX_DP = 96f
+    const val SIDE_TITLE_Y_DP = 160f
+    const val SIDE_STATUS_H_DP = 40f
+    const val SIDE_STATUS_Y_DP = 200f
 
 
     // ---- 气泡与头像 ----
@@ -53,6 +148,18 @@ internal object Miuix {
     const val AVATAR_DP = 40f
     /** 头像圆角百分比：0 就是正圆角矩形的直角，100 是正圆；MIUIX 头像默认走 squircle 档。 */
     const val AVATAR_RADIUS_PERCENT = 34
+
+    // ---- 字阶：MD3E/miuix 五档，只有这几档 ----
+    /** 15sp：面板标题、卡头。 */
+    const val TEXT_L = 15f
+    /** 14sp：正文、项目名、按钮。 */
+    const val TEXT_M = 14f
+    /** 13sp：标签、次要行。 */
+    const val TEXT_S = 13f
+    /** 12sp：说明、描述。 */
+    const val TEXT_XS = 12f
+    /** 11sp：微标、脚注、版本号。 */
+    const val TEXT_XXS = 11f
 
     // ---- 动效 ----
     /** 弹簧：MIUIX/HyperOS 的 overshoot 感来自这条曲线，不是 Material 的 emphasized。 */

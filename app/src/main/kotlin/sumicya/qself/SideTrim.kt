@@ -99,15 +99,15 @@ private fun trim(v: View, inDrawer: Boolean) {
     // 白名单先判：一眼能认出是账号出口的行，无论开关怎么开都不动它。
     if (keeps(v)) { hide(v, false); return }
     val dp = v.dp
-    val shortRow = v.height in 1..(72 * dp).toInt()
+    val shortRow = v.height in 1..(Miuix.SIDE_ROW_SHORT_DP * dp).toInt()
     val desc = if (shortRow) v.contentDescription?.toString().orEmpty() else ""
     // 聊天标题栏右上角那排：有 contentDescription、矮、贴着窗口顶。整名相等。
-    val title = shortRow && drawerHit(desc, TITLE) && windowY(v) < 160 * dp
+    val title = shortRow && drawerHit(desc, TITLE) && windowY(v) < Miuix.SIDE_TITLE_Y_DP * dp
     // 侧栏里一行行可点的：打卡、天气、等级、会员、装扮……整名相等，副标题不影响判定。
-    val row = inDrawer && v.isClickable && v.height in 1..(96 * dp).toInt() &&
+    val row = inDrawer && v.isClickable && v.height in 1..(Miuix.SIDE_ROW_MAX_DP * dp).toInt() &&
         texts(v).any { t -> drawerHit(t, DRAWER) }
-    val status = v is TextView && v.height in 1..(40 * dp).toInt() &&
-        (v.text?.toString()?.trim() ?: "") in ONLINE && windowY(v) < 200 * dp
+    val status = v is TextView && v.height in 1..(Miuix.SIDE_STATUS_H_DP * dp).toInt() &&
+        (v.text?.toString()?.trim() ?: "") in ONLINE && windowY(v) < Miuix.SIDE_STATUS_Y_DP * dp
     // 走到这里说明 keeps(v) 已经是 false（函数开头判过并 return 了），所以不必再算一次。
     hide(v, sideTrimOn && (title || row || v.javaClass.simpleName == "WeatherSettingMeItemView") ||
         onlineHideOn && status)

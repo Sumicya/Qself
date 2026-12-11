@@ -58,7 +58,7 @@ internal class BubblePadding(private val w: GroupRunWiring) {
                 w.richPadLeft.setInt(chain.thisObject, 0)
                 w.richPadRight.setInt(chain.thisObject, 0)
                 w.richPadTop.setInt(chain.thisObject, 0)
-                w.richPadBottom.setInt(chain.thisObject, (4 * density).roundToInt())
+                w.richPadBottom.setInt(chain.thisObject, (Miuix.GAP_XS * density).roundToInt())
                 w.richReplyTextTop.setInt(chain.thisObject, 0)
                 w.richQuoteInnerPad.setInt(chain.thisObject, 0)
             }

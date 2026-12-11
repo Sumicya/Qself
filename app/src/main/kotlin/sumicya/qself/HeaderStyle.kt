@@ -640,7 +640,7 @@ internal fun statusFadeColors(argb: Int, stops: Int = STATUS_FADE_STOPS): IntArr
     val n = stops.coerceAtLeast(2)
     return IntArray(n) { i ->
         val a = if (i == 0) 255 else if (i == n - 1) 0 else (255 * statusFadeAlpha(i / (n - 1f))).roundToInt()
-        (argb and 0x00FFFFFF) or (a shl 24)
+        tint(argb, a)
     }
 }
 

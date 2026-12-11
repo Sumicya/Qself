@@ -47,7 +47,7 @@ internal fun kernelIndex(x: Float, width: Float, count: Int, rtl: Boolean): Int 
 
 /** 上游 BottomBarMiuix.defaultMinSize(76.dp)，56dp 是高度，不是页签宽度。 */
 internal fun kernelTabWidth(density: Float, badgeWidth: Int): Int =
-    max((76 * density).toInt(), badgeWidth)
+    max((Miuix.BAR_MIN_W_DP * density).toInt(), badgeWidth)
 
 internal fun kernelRadius(width: Float, height: Float, limit: Float): Float =
     min(limit, min(width, height) / 2).coerceAtLeast(0f)
@@ -160,7 +160,7 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         cachedTabs = out
         return out
     }
-    private fun panel(): Float = 4 * dp * sign(offset.value) *
+    private fun panel(): Float = Miuix.GAP_XS * dp * sign(offset.value) *
         ease.getInterpolation((abs(offset.value) / host.width.coerceAtLeast(1)).coerceIn(0f, 1f))
     // View 坐标/命中区域不变；材质、普通内容、强调色副本分别在 Canvas 上变换。
     fun sync() {
@@ -223,7 +223,7 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         val tabs = tabs()
         if (x in 0f..host.width.toFloat() && dragX in 0f..host.width.toFloat()) {
             val dx = x - dragX
-            val width = (host.width - 8 * dp) / tabs.size.coerceAtLeast(1)
+            val width = (host.width - Miuix.GAP_S * dp) / tabs.size.coerceAtLeast(1)
             value.target = (value.target + dx / width * if (host.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1)
                 .coerceIn(0f, (tabs.size - 1).coerceAtLeast(0).toFloat())
             offset.snap(offset.value + dx)
@@ -286,13 +286,13 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
             val hp = highlight.value.coerceIn(0f,1f)
             if (hp > 0) {
                 paint.blendMode = BlendMode.PLUS
-                paint.color = Color.argb((.08f*hp*255).toInt(),255,255,255)
+                paint.color = tint(Palette.SHADE_LIGHT, (.08f*hp*255).toInt())
                 canvas.drawRect(rect,paint)
-                val tabWidth = (rect.width()-8*dp)/tabs().size.coerceAtLeast(1)
+                val tabWidth = (rect.width()-Miuix.GAP_S*dp)/tabs().size.coerceAtLeast(1)
                 val logical = (value.value+.5f)*tabWidth
                 val hx = if (standalone) touchX.coerceIn(0f, rect.width()) else if (host.layoutDirection == View.LAYOUT_DIRECTION_RTL) rect.width()-logical else logical
                 interactive.setFloatUniform("size", rect.width(), rect.height())
-                interactive.setColorUniform("color", Color.argb((.15f*hp*255).toInt(),255,255,255))
+                interactive.setColorUniform("color", tint(Palette.SHADE_LIGHT, (.15f*hp*255).toInt()))
                 interactive.setFloatUniform("radius", min(rect.width(),rect.height())*1.5f)
                 interactive.setFloatUniform("position", (hx+shift).coerceIn(0f,rect.width()), if (standalone) touchY.coerceIn(0f, rect.height()) else rect.height()/2)
                 val save = canvas.save()
@@ -307,13 +307,13 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         val surface = RectF(0f,0f,w.toFloat(),h.toFloat())
         val save = canvas.save()
         try {
-            val grow = if (deformBody) 1f+16*dp/w.coerceAtLeast(1)*p else 1f
+            val grow = if (deformBody) 1f+Miuix.GAP_L*dp/w.coerceAtLeast(1)*p else 1f
             canvas.scale(grow,grow,surface.centerX(),surface.centerY())
             material(canvas,base,surface,panel())
         } finally { canvas.restoreToCount(save) }
     }
     private fun prepare(bounds: Rect) {
-        val w = bounds.width(); val h = bounds.height(); val pad = (40*dp).toInt()
+        val w = bounds.width(); val h = bounds.height(); val pad = (Miuix.BLUR_PAD_DP*dp).toInt()
         scene.setPosition(-pad,-pad,w+pad,h+pad)
         // 底图重录要遍历背后的兄弟视图（聊天页就是整张消息列表）。真机 122Hz 下每帧录一次
         // 等于把列表画两遍，这里改成每两帧录一次：滚动最多差一帧，肉眼看不出来，帧预算省一半。
@@ -331,10 +331,10 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
             colorControls.setFloatUniform("in_saturation", 1.5f)
             val color = RenderEffect.createRuntimeShaderEffect(colorControls,"child")
             val blur = RenderEffect.createBlurEffect(blurRadius,blurRadius,color,Shader.TileMode.CLAMP)
-            configure(lens,w.toFloat(),h.toFloat(),pad.toFloat(),24*dp,24*dp,false)
+            configure(lens,w.toFloat(),h.toFloat(),pad.toFloat(),Miuix.LENS_R_DP*dp,Miuix.LENS_R_DP*dp,false)
             base.setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens,"content"),blur))
             if (!standalone) {
-                configure(tabLens,w.toFloat(),56*dp,pad.toFloat(),24*dp,24*dp,false)
+                configure(tabLens,w.toFloat(),Miuix.TAB_H_DP*dp,pad.toFloat(),Miuix.LENS_R_DP*dp,Miuix.LENS_R_DP*dp,false)
                 tabSurface.setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(tabLens,"content"),blur))
             }
             baseKey = key
@@ -353,7 +353,7 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         }
         // 主底栏整体在 dispatchDraw 合成，不能在内容之前再盖一份背景。
         if (!standalone) return
-        val pad = (40*dp).toInt()
+        val pad = (Miuix.BLUR_PAD_DP*dp).toInt()
         val layer = canvas.saveLayer(RectF(bounds).apply { inset(-pad.toFloat(), -pad.toFloat()) }, Paint().apply { this.alpha = alpha; colorFilter = filter })
         try {
             prepare(bounds)
@@ -393,21 +393,21 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
     fun drawContent(canvas: Canvas, bounds: Rect): Boolean {
         if (standalone || drawingTabs || bounds.isEmpty || !canvas.isHardwareAccelerated || tabs().isEmpty()) return false
         sync()
-        val w = bounds.width(); val h = bounds.height(); val pad = (40*dp).toInt()
+        val w = bounds.width(); val h = bounds.height(); val pad = (Miuix.BLUR_PAD_DP*dp).toInt()
         val p = progress.value.coerceIn(0f,1f)
         prepare(bounds)
         // 页签内容与合成底图同样按两帧一次的节奏重录；中间的帧只用上一份。
         val refresh = frames - lastCombinedFrame >= 2 || lastCombinedFrame < 0
         if (refresh) captureTabs(w,h,pad)
-        tabSurface.setPosition(-pad,-pad,w+pad,ceil(56*dp).toInt()+pad)
-        val tb = tabSurface.beginRecording(w+2*pad,ceil(56*dp+2*pad).toInt())
-        try { tb.translate(pad.toFloat(),pad-4*dp); tb.drawRenderNode(scene) } finally { tabSurface.endRecording() }
+        tabSurface.setPosition(-pad,-pad,w+pad,ceil(Miuix.TAB_H_DP*dp).toInt()+pad)
+        val tb = tabSurface.beginRecording(w+2*pad,ceil(Miuix.TAB_H_DP*dp+2*pad).toInt())
+        try { tb.translate(pad.toFloat(),pad-Miuix.GAP_XS*dp); tb.drawRenderNode(scene) } finally { tabSurface.endRecording() }
         combined.setPosition(-pad,-pad,w+pad,h+pad)
         if (refresh) {
             val cc = combined.beginRecording(w+2*pad,h+2*pad)
             try {
                 cc.translate(pad.toFloat(),pad.toFloat()); cc.drawRenderNode(scene)
-                material(cc,tabSurface,RectF(0f,4*dp,w.toFloat(),60*dp),panel())
+                material(cc,tabSurface,RectF(0f,Miuix.GAP_XS*dp,w.toFloat(),Miuix.BAR_BAND_DP*dp),panel())
                 tint.colorFilter = PorterDuffColorFilter(monet(night(),0xFF) ?: Palette.roles().primary, PorterDuff.Mode.SRC_IN)
                 val layer = cc.saveLayer(null,tint)
                 try {
@@ -437,40 +437,40 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
             neutralTint.colorFilter = PorterDuffColorFilter(Palette.roles().onSurface, PorterDuff.Mode.SRC_IN)
             val normalLayer = canvas.saveLayer(null,neutralTint)
             try { canvas.drawRenderNode(tabContent) } finally { canvas.restoreToCount(normalLayer) }
-            val tw = (w-8*dp)/tabs().size
+            val tw = (w-Miuix.GAP_S*dp)/tabs().size
             val pos = if (host.layoutDirection == View.LAYOUT_DIRECTION_RTL) tabs().lastIndex-value.value else value.value
-            val rect = RectF(4*dp+pos*tw,4*dp,4*dp+(pos+1)*tw,60*dp)
+            val rect = RectF(Miuix.GAP_XS*dp+pos*tw,Miuix.GAP_XS*dp,Miuix.GAP_XS*dp+(pos+1)*tw,Miuix.BAR_BAND_DP*dp)
             val vel = speed.value/10
             val sx = scaleX.value / (1f-(vel*.75f).coerceIn(-.2f,.2f))
             val sy = scaleY.value * (1f-(vel*.25f).coerceIn(-.2f,.2f))
             val save = canvas.save()
             try {
                 canvas.scale(sx,sy,rect.centerX(),rect.centerY())
-                configure(dispersion,tw,56*dp,pad.toFloat(),10*dp*p,14*dp*p,true)
+                configure(dispersion,tw,Miuix.TAB_H_DP*dp,pad.toFloat(),Miuix.DISP_R_IN_DP*dp*p,Miuix.DISP_R_OUT_DP*dp*p,true)
                 dispersion.setFloatUniform("chromaticAberration",.5f)
                 indicator.setRenderEffect(RenderEffect.createRuntimeShaderEffect(dispersion,"content"))
-                indicator.setPosition(0,0,ceil(tw+2*pad).toInt(),ceil(56*dp+2*pad).toInt())
-                val ic = indicator.beginRecording(ceil(tw+2*pad).toInt(),ceil(56*dp+2*pad).toInt())
+                indicator.setPosition(0,0,ceil(tw+2*pad).toInt(),ceil(Miuix.TAB_H_DP*dp+2*pad).toInt())
+                val ic = indicator.beginRecording(ceil(tw+2*pad).toInt(),ceil(Miuix.TAB_H_DP*dp+2*pad).toInt())
                 try { ic.translate(pad-rect.left,pad-rect.top); ic.drawRenderNode(combined) } finally { indicator.endRecording() }
                 rounded(canvas,rect) {
                     drawAt(canvas, indicator, rect.left-pad, rect.top-pad)
                     // AndroidLiquidGlass 前景不再叠 40% surface，避免再次压暗强调色。
-                    paint.color = Color.argb((.1f*(1-p)*255).toInt(),if(night())255 else 0,if(night())255 else 0,if(night())255 else 0)
+                    paint.color = tint(if (night()) Palette.SHADE_LIGHT else Palette.SHADE_DARK, (.1f*(1-p)*255).toInt())
                     canvas.drawRect(rect,paint)
-                    paint.color = Color.argb((.03f*p*255).toInt(),0,0,0)
+                    paint.color = tint(Palette.SHADE_DARK, (.03f*p*255).toInt())
                     canvas.drawRect(rect,paint)
                     if (p > .001f) {
-                        val blurRadius = 8*dp*p
-                        shadow.setPosition(0,0,ceil(tw+2*pad).toInt(),ceil(56*dp+2*pad).toInt())
+                        val blurRadius = Miuix.BLUR_R_DP*dp*p
+                        shadow.setPosition(0,0,ceil(tw+2*pad).toInt(),ceil(Miuix.TAB_H_DP*dp+2*pad).toInt())
                         shadow.setRenderEffect(RenderEffect.createBlurEffect(blurRadius,blurRadius,Shader.TileMode.DECAL))
-                        val sh = shadow.beginRecording(ceil(tw+2*pad).toInt(),ceil(56*dp+2*pad).toInt())
+                        val sh = shadow.beginRecording(ceil(tw+2*pad).toInt(),ceil(Miuix.TAB_H_DP*dp+2*pad).toInt())
                         try {
-                            val outline = RectF(pad.toFloat(),pad.toFloat(),tw+pad,56*dp+pad)
+                            val outline = RectF(pad.toFloat(),pad.toFloat(),tw+pad,Miuix.TAB_H_DP*dp+pad)
                             // 模糊外侧反向遮罩，再由前景胶囊裁切，四周均有内阴影。
-                            paint.color = Color.argb((.15f*p*255).toInt(),0,0,0)
-                            sh.drawRect(0f,0f,tw+2*pad,56*dp+2*pad,paint)
+                            paint.color = tint(Palette.SHADE_DARK, (.15f*p*255).toInt())
+                            sh.drawRect(0f,0f,tw+2*pad,Miuix.TAB_H_DP*dp+2*pad,paint)
                             paint.blendMode = BlendMode.CLEAR
-                            sh.drawRoundRect(outline,28*dp,28*dp,paint)
+                            sh.drawRoundRect(outline,Miuix.TAB_R_DP*dp,Miuix.TAB_R_DP*dp,paint)
                             paint.blendMode = null
                         } finally { shadow.endRecording() }
                         drawAt(canvas, shadow, rect.left-pad, rect.top-pad)
