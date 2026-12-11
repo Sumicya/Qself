@@ -122,7 +122,7 @@ internal class HeaderPillsDrawable(private val host: View) : android.graphics.dr
             sharedScene.setPosition(-pad, -pad, w + pad, h + pad)
             // 这一段录制自己占一层深度：里面的任何一颗玻璃都被判为「内层」，不会再录自己的底图。
             // 原来这里直接从深度 0 开始录，于是底图里遇到的每颗胶囊都以「最外层」身份各录了一遍整页。
-            BackdropRecorder.begin()
+            BackdropRecorder.begin("HeaderStyle.shared")
             val sc = sharedScene.beginRecording(w + 2 * pad, h + 2 * pad)
             try {
                 sc.translate(pad.toFloat(), pad.toFloat())

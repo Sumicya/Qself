@@ -21,6 +21,7 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -68,13 +69,74 @@ private const val REFRESH_EVERY_FRAMES = 2
 internal fun glassMayRecordBackdrop(recordingAllowed: Boolean, busy: Boolean): Boolean =
     recordingAllowed && !busy
 
+/**
+ * 录制入口日志：谁开的录制、当时深度、调用栈前五帧。重影与合并头像改了几轮没修好，
+ * 这轮不猜，先埋点让导出的日志说话——先判清是哪条路、哪层深度在开录，再动判定代码。
+ *
+ * 可导出：走 [log] → [recordQselfEvent] 环形缓冲，随「导出全量日志」按钮进报告 [4] Events 节、
+ * 剪贴板与 /storage/emulated/0/Download/qq-diag.txt。
+ *
+ * 量控：录制一帧要开好几次，逐次全记会把 1500 行缓冲几秒冲垮、反而毁证据；同一入口
+ * 首 [FIRST_FULL] 次逐次记全字段，之后 [QUIET_MS] 内只汇总一行（累计次数＋深度区间）。
+ * 抓调用栈一次几微秒，只在真的发日志时抓，不占录制热路径。
+ */
+private object RecordOpenLog {
+    private const val FIRST_FULL = 3
+    private const val QUIET_MS = 5_000L
+
+    private class Site {
+        var opens = 0
+        var dMin = Int.MAX_VALUE
+        var dMax = Int.MIN_VALUE
+        var lastEmitMs = 0L
+    }
+
+    private val sites = ConcurrentHashMap<String, Site>()
+
+    fun open(who: String, depth: Int) {
+        val site = sites.computeIfAbsent(who) { Site() }
+        synchronized(site) {
+            site.opens++
+            if (depth < site.dMin) site.dMin = depth
+            if (depth > site.dMax) site.dMax = depth
+            val now = System.currentTimeMillis()
+            if (site.opens > FIRST_FULL && now - site.lastEmitMs < QUIET_MS) return
+            site.lastEmitMs = now
+            log(recordOpenLine(who, depth, topFrames(5), site.opens, site.dMin, site.dMax))
+        }
+    }
+
+    /** 调用栈前 n 帧：掐掉取栈与本对象自身，第一帧就是谁开的录制。 */
+    private fun topFrames(n: Int): List<String> {
+        val out = ArrayList<String>(n)
+        for (e in Thread.currentThread().stackTrace) {
+            val s = e.toString()
+            if (s.startsWith("java.lang.Thread") || s.contains("RecordOpenLog") || s.contains("BackdropRecorder")) continue
+            out.add(s)
+            if (out.size == n) break
+        }
+        return out
+    }
+}
+
+/**
+ * 一次录制入口的开录日志行。纯函数：「谁／深度／调用栈前五帧俱全」这条判据由测试直接钉住，
+ * 不靠看真机日志目测。
+ */
+internal fun recordOpenLine(who: String, depth: Int, frames: List<String>, opens: Int, dMin: Int, dMax: Int): String =
+    "录制入口 who=$who depth=$depth frames=${frames.joinToString(" ← ")} open#$opens depthRange=$dMin..$dMax"
+
 internal object BackdropRecorder {
     private val depth = ThreadLocal<Int>()
 
-    /** 进一层。返回 true 表示这一层是顶层、可以录；无论返回什么，都必须配对调 [end]。 */
-    fun begin(): Boolean {
+    /**
+     * 进一层。返回 true 表示这一层是顶层、可以录；无论返回什么，都必须配对调 [end]。
+     * [who] 是谁开的录制（调用点名），只用于 [RecordOpenLog] 的日志与量控，不参与判定。
+     */
+    fun begin(who: String = "(无名)"): Boolean {
         val d = depth.get() ?: 0
         depth.set(d + 1)
+        RecordOpenLog.open(who, d + 1)
         return d == 0
     }
 
@@ -191,7 +253,7 @@ class Glass(
         // 原来只把闸裹在 backdrop 那一支上，kernel 支在前面就 return 了 —— 而这正是
         // 玻璃套玻璃的主犯（底栏、顶栏三胶囊、设置入口都是 kernelSurface/kernelButton）。
         // 于是内层把父链重画进自己的底图，一层套一层，屏幕上就是一摞鬼影。
-        val top = BackdropRecorder.begin()
+        val top = BackdropRecorder.begin("Glass.draw")
         try {
             drawInner(canvas, record = top)
         } finally {
@@ -314,7 +376,7 @@ class Glass(
         // HeaderPillsDrawable 是直接调 recordBehind 录共享底图的，那一刻 draw() 的深度还是 0，
         // 底图里遇到的每一颗玻璃都会拿到「最外层」身份，各自又把整页录一遍 —— 一页三颗胶囊
         // 就是三份整页底图叠在一起。录制期间遇到的玻璃一律降级纯色罩（见 drawInner）。
-        BackdropRecorder.begin()
+        BackdropRecorder.begin("Glass.recordBehind")
         try {
             recordBehindInner(rc, useTightBounds)
         } finally {

@@ -559,6 +559,19 @@ class ProtoTest {
         assertFalse(BackdropRecorder.busy())
     }
 
+    /**
+     * 录制入口日志行的判据：谁开的录制、当时深度、调用栈前五帧一样都不许缺。
+     * 这轮重影/合并头像不许再猜，全靠导出的日志定位——日志行一缺字段，埋点就白埋。
+     */
+    @Test fun recordOpenLineCarriesWhoDepthAndTopFiveFrames() {
+        val frames = listOf("a.b.C.d:1", "e.f.G.h:2", "i.j.K.l:3", "m.n.O.p:4", "q.r.S.t:5")
+        val line = recordOpenLine("Glass.draw", 2, frames, 7, 1, 3)
+        assertTrue("要带谁开的录制", line.contains("who=Glass.draw"))
+        assertTrue("要带开录时的深度", line.contains("depth=2"))
+        assertTrue("调用栈前五帧按序俱全", frames.all { line.contains(it) })
+        assertTrue("正好五帧不多不少", line.split(" ← ").size == 5)
+        assertTrue("汇总字段：累计次数与深度区间", line.contains("open#7") && line.contains("depthRange=1..3"))
+    }
 
     /** 状态层只换 alpha：RGB 一个字节都不许动，否则按下时会串色。 */
     @Test fun tintKeepsTheRoleColorAndOnlyRewritesAlpha() {
