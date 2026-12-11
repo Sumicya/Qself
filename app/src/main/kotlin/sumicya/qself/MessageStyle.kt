@@ -292,7 +292,7 @@ private class AvatarCorners(
         }
     }
 
-    private fun currentPercent(): Int = (store()?.getInt(AVATAR_RADIUS, 20) ?: 20).coerceIn(0, 50)
+    private fun currentPercent(): Int = (store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT).coerceIn(0, 50)
 
     /**
      * 记下「刚完成的那次加载用的是哪套参数」。只在该加载真的发生了（[inAioAvatarLoad] 为真）时写：
@@ -488,7 +488,7 @@ fun customAvatarCorners() {
     }
     hook(metaPutExtra, gated = false) { chain ->
         if (inAioAvatarLoad.get() == true && on("头像圆角") &&
-            (store()?.getInt(AVATAR_RADIUS, 20) ?: 20) < 50 &&
+            (store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT) < 50 &&
             chain.args.getOrNull(0) == "vas_special_shape_mask"
         ) chain.thisObject else chain.proceed()
     }
@@ -496,7 +496,7 @@ fun customAvatarCorners() {
     hook(metaBuild, gated = false) { chain ->
         if (inAioAvatarLoad.get() == true && on("头像圆角")) {
             metaCircle.invoke(chain.thisObject, false)
-            if ((store()?.getInt(AVATAR_RADIUS, 20) ?: 20) < 50) {
+            if ((store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT) < 50) {
                 (runCatching { metaExtras?.invoke(chain.thisObject) as? MutableMap<*, *> }.getOrNull())
                     ?.remove("vas_special_shape_mask")
             }
@@ -506,7 +506,7 @@ fun customAvatarCorners() {
     hook(proParamBuilder, gated = false) { chain ->
         chain.proceed().also { bean ->
             if (inAioAvatarLoad.get() == true && on("头像圆角") && bean != null) {
-                val pct = (store()?.getInt(AVATAR_RADIUS, 20) ?: 20).coerceIn(0, 50)
+                val pct = (store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT).coerceIn(0, 50)
                 proCircleField.setBoolean(bean, false)
                 if (pct < 50) {
                     proVasAvatarField.setBoolean(bean, false)
@@ -516,7 +516,7 @@ fun customAvatarCorners() {
         }
     }
     hook(optionVas, gated = false) { chain ->
-        if (inAioAvatarLoad.get() == true && on("头像圆角") && (store()?.getInt(AVATAR_RADIUS, 20) ?: 20) < 50) {
+        if (inAioAvatarLoad.get() == true && on("头像圆角") && (store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT) < 50) {
             chain.proceed(arrayOf<Any?>(null))
         } else chain.proceed()
     }
@@ -534,7 +534,7 @@ fun customAvatarCorners() {
         }
     }
     hook(proDrawableMask, gated = false) { chain ->
-        if (inAioAvatarDraw.get() == true && on("头像圆角") && (store()?.getInt(AVATAR_RADIUS, 20) ?: 20) < 50) {
+        if (inAioAvatarDraw.get() == true && on("头像圆角") && (store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT) < 50) {
             chain.args.getOrNull(4)?.let { fnInvoke.invoke(it) }
             null
         } else chain.proceed()
