@@ -51,7 +51,7 @@
 - 网页一律走系统 WebView，不加载 X5
 - 灯塔 (beacon) 与 StatisticCollector 的统计上报空转
 - 不初始化崩溃上报
-- **全量日志录制与一键导出（`全量日志` / `DiagLog.kt` / `LogMerge.kt`）**：挂钩 `com.tencent.qphone.base.util.QLog#isColorLevel`（开启 QQ 内部 UI/AIO/顶栏/底栏调试日志）与 `QLog#addLogItem(byte, String, int, String, Throwable)`，双环缓冲记录全量 QQ `QLog`、UI/AIO/顶栏专项 `QLog`、全部 Qself 钩子调用频次与前 10 次入参/返回值样本、未捕获崩溃栈、当前进程 `logcat -d`，并在主页/AIO/二级页自动抓取完整 `DecorView` 视图树快照（含每个 View 的类名、资源 ID、屏幕坐标、`padding`/`margin`、`clip`、背景 Drawable 颜色与 `EdgeTransparentView`/`SkinnableRecycleView` 内部状态）；设置面板底部提供「导出全量日志（合并去重）」按钮，一键复制到剪贴板、写入 `/sdcard/Download/qself-full-log.txt` 与 `/sdcard/Android/data/com.tencent.mobileqq/files/qself-full-log.txt` 并拉起系统分享面板。**反复导出只产生一个文件**：每次导出先把上一次的 `qself-full-log.txt` 读回，按小节合并去重（`[3]` 视图树快照按标题取并集、`[4][5][6]` 流式记录整条去重后按时间戳排序、上限 12000 条），环缓冲被挤掉的老记录会被捞回来；随后按 `DISPLAY_NAME LIKE 'qself-full-log%'` 清掉 MediaStore Downloads 里包括 `(1)(2)…` 在内的全部历史副本（别的应用写入的副本会弹一次系统授权框），最后只写回一个 `qself-full-log.txt`，报告头会写明「上次 N 字节 / 清理 M 个」；`LSPosed` 日志与 `logcat -s QselfDiag` 只吐本次新增记录数，重复导出不再刷屏（回放验证：真机 10 份日志逐份合并后单文件 4.36MB，`[6] 全量 QQ QLog` 由单份 3000 条累计到 9367 条）。
+- **全量日志录制与一键导出（`全量日志` / `DiagLog.kt` / `LogMerge.kt`）**：挂钩 `com.tencent.qphone.base.util.QLog#isColorLevel`（开启 QQ 内部 UI/AIO/顶栏/底栏调试日志）与 `QLog#addLogItem(byte, String, int, String, Throwable)`，双环缓冲记录全量 QQ `QLog`、UI/AIO/顶栏专项 `QLog`、全部 Qself 钩子调用频次与前 10 次入参/返回值样本、未捕获崩溃栈、当前进程 `logcat -d`，并在主页/AIO/二级页自动抓取完整 `DecorView` 视图树快照（含每个 View 的类名、资源 ID、屏幕坐标、`padding`/`margin`、`clip`、背景 Drawable 颜色与 `EdgeTransparentView`/`SkinnableRecycleView` 内部状态）；设置面板底部提供「导出全量日志（合并去重）」按钮，一键复制到剪贴板、写入 `/sdcard/Download/qq-diag.txt` 与 `/sdcard/Android/data/com.tencent.mobileqq/files/qq-diag.txt` 并拉起系统分享面板。**反复导出只产生一个文件**：每次导出先把上一次的 `qq-diag.txt` 读回，按小节合并去重（`[3]` 视图树快照按标题取并集、`[4][5][6]` 流式记录整条去重后按时间戳排序、上限 12000 条），环缓冲被挤掉的老记录会被捞回来；随后按 `DISPLAY_NAME LIKE 'qq-diag%'` 清掉 MediaStore Downloads 里包括 `(1)(2)…` 在内的全部历史副本（别的应用写入的副本会弹一次系统授权框），最后只写回一个 `qq-diag.txt`，报告头会写明「上次 N 字节 / 清理 M 个」；`LSPosed` 日志与 `logcat -s QselfDiag` 只吐本次新增记录数，重复导出不再刷屏（回放验证：真机 10 份日志逐份合并后单文件 4.36MB，`[6] 全量 QQ QLog` 由单份 3000 条累计到 9367 条）。
 
 ## 安装与使用
 
@@ -91,7 +91,7 @@
 ## 构建
 
 本地不需要 SDK：push 之后 GitHub Actions（`.github/workflows/build.yml`）出 APK。
-从零复现一次构建：`gh workflow run build.yml -R Sumicya/Qself --ref arena/b08370a2-qself`，
+从零复现一次构建：`gh workflow run build.yml -R Sumicya/Qself --ref arena/69cc5fd6-qself`，
 跑完用「安装与使用」第 1 条那三条命令取包装机。
 当前仓库不保存签名私钥；debug APK 使用 Android 默认 debug 签名，正式签名需由仓库外的安全签名环境提供。
 失败日志以 GitHub Actions 原始日志为准。
@@ -111,7 +111,7 @@ python3 tools/dexq.py qq.apk com.tencent.mobileqq.aio.input.reply.i   # 某个�
 
 ### 源码结构
 
-纯 Kotlin，二十八个源码文件，没有第三方依赖、没有 `.so`、不联网。开关状态存 QQ 的 SharedPreferences「qself」，键就是功能名。
+纯 Kotlin，三十二个源码文件，没有第三方依赖、没有 `.so`、不联网。开关状态存 QQ 的 SharedPreferences「qself」，键就是功能名。
 
 ```
 app/src/main/kotlin/sumicya/qself/
@@ -122,18 +122,27 @@ app/src/main/kotlin/sumicya/qself/
   Chat.kt    聊天，含防撤回用的几十行 protobuf 读取、撤回灰字、连发合并、回复不@
   Looks.kt   外观总入口：盯住每个 Activity 的视图树、开关翻转时刷新/还原
   SideTrim.kt   视图识别与隐藏（标题栏那排入口、侧栏、在线状态）与侧栏菜单数据源
+  ComponentScan.kt  消息组件表扫成「头像/昵称/正文/槽位/气泡面」五类
   HeaderGeometry.kt  标题栏三胶囊几何与顶部安全区换算（纯整数，单测直接调）
   HeaderStyle.kt    AIO 标题栏状态与玻璃胶囊绘制、状态栏渐隐、AIO 几何日志
   ChatHeaderHooks.kt  AIO 标题栏的钩子安装与三张表（顶栏、模糊层、遮罩）
+  HeaderWiring.kt   AIO 标题栏句柄表：QQ 内部字段/方法装时一次解析
+  GroupRunWiring.kt  连发合并句柄表：QQ 内部字段/方法装时一次解析
   SecNavStyle.kt    二级页顶栏 QUISecNavBar 与搜索框 QUISearchBar
   HomeTabBar.kt     首页底栏浮起、页签等宽、QUIBadge 两条角标入口
   HomeTopBar.kt     主页顶栏安全区、状态栏色块、分割线、列表裁剪
   PageEnter.kt      页面进入展开与 predictive back
   MessageRun.kt     消息连发成组、气泡几何（从 Chat.kt 拆出）
+  MessageStamp.kt  消息时间的格式与求值（纯字符串与 java.time）
+  BubblePadding.kt  「气泡统一」的间距归零
+  MentionTap.kt   群消息 @ 可点：定位名字贴点击段、点开资料卡
   Input.kt   TG 式输入栏
   Glass.kt   液态玻璃 Drawable；底栏、设置入口、菜单与输入区委托 KernelBar
   KernelBar.kt   KernelSU 算法的无依赖 View 移植（着色器 / 弹簧 / 手势 / 生命周期）
   MessageStyle.kt  消息行几何：头像圆角、气泡边距、外部时间、连发合并的绘制与触摸
+  MsgReflect.kt   消息反射三合一：消息 id、消息记录与字段读取（缓存表）
+  Miuix.kt    MIUIX 设计令牌：形状/间距/线宽/动效唯一来源（UI 尺寸只加这里）
+  Palette.kt   Material Design 3 取色与角色色（MD3 只用于取色）
   DiagLog.kt    全量日志与界面树快照录制、一键导出
   LogMerge.kt   导出日志的合并去重（纯 JVM，可离线回放真机日志）
   Notify.kt     通知现代化：QQ 消息通知换成本代大文本样式

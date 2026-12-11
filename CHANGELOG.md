@@ -1,3 +1,22 @@
+## 26.12.11（第七版：录制入口埋点——重影/合并头像这轮只加日志，不猜）
+
+- 主人原话：「重影和合并头像这两个 bug 前会话已经改过多次没修好，这次不许再猜：先在录制入口加可导出日志
+  （谁开的录制、深度、调用栈前五帧），让日志告诉我，再动代码。」
+- 埋点：`BackdropRecorder.begin(who)` 记三样——谁开的录制（调用点名 `Glass.draw`／`Glass.recordBehind`／
+  `HeaderStyle.shared`）、开录深度、调用栈前五帧。量控：同一入口首 3 次逐次全记，之后 5 秒一行汇总
+  （累计次数＋深度区间）；抓栈只在发日志时发生，不占录制热路径。
+- 导出：走现成「导出全量日志」——报告 `[4] Events` 节 → 剪贴板＋`/storage/emulated/0/Download/qq-diag.txt`。
+- 判据：纯函数 `recordOpenLine`＋测试 `recordOpenLineCarriesWhoDepthAndTopFiveFrames`（谁/深度/五帧俱全，验过会红）。
+  100 tests 全绿（99 → 100），deadcode 问题 0。
+- **判定代码一行未动**：`glassMayRecordBackdrop`、`begin/end` 配对语义、`floatingRunAvatarTop` 原样。未验证（无真机）。
+- 继承与删分支：前分支 `arena/b08370a2-qself` 全树并入本分支（无关历史合并，17 处冲突一律取前分支；删 main 遗留
+  `ci/`、`.github/scripts/`、`gradlew.bat`、`icon.xml` 四件），远端分支已按主人指示删除，PR #12 随之关闭。
+- 文档口径：README 导出文件名旧称 `qself-full-log.txt` 改 `qq-diag.txt`（以产物为准）；`--ref` 改指本分支；
+  源码清单补齐 9 个文件（二十八 → 三十二）。提示词未变。
+- 号源口径差（观测，未动）：现行 §13 要求「总序号取最新产物名里的总序号＋1，不读运行历史」，
+  `build.yml` 算版本步骤仍在读 `runs.json`＋`run_number`，下轮连 README 一起改。
+- 检讨欠数：167 篇（主人 2026-12-11 复述，本轮未增减）。
+
 ## 26.12.10（第六版：重影真凶——共享底图那段录制没有闸）
 
 - 现象：第三版改完，用户装上仍是重影。**我上一版的根因判断不完整**，这一版是补上漏掉的那条路。
