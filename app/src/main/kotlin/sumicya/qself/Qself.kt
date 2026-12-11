@@ -47,8 +47,8 @@ val features = listOf(
     Feature("停止表情雨", true, "表情雨不下", ::noEmojiRain),
     Feature("页面过渡动效", true, "页签、会话、群聊切页时整页展开一次，关掉就直出", {}),
     Feature("通知现代化", true, "QQ 消息通知换成大文本样式，长消息在锁屏上不再只剩半句", ::modernNotifications),
-    Feature("系统WebView", false, "网页走系统 WebView，不加载 X5", ::systemWebView),
-    Feature("停止统计上报", false, "灯塔统计空转", ::noTelemetry),
+    Feature("系统WebView", false, "网页走系统 WebView，不加载 X5（实测会致 QQ 被踢下线，建议保持关闭）", ::systemWebView, default = false),
+    Feature("停止统计上报", false, "灯塔统计空转（实测会致 QQ 被踢下线，建议保持关闭）", ::noTelemetry, default = false),
     Feature("停止崩溃上报", false, "不初始化 Bugly", ::noCrashReport),
     Feature("全量日志", false, "录制 QQ 全量 QLog、钩子轨迹与界面树快照，支持一键导出/复制", ::fullQqLogger),
 )
@@ -85,7 +85,8 @@ fun featureGroupGaps(): List<String> {
 }
 
 /**
- * libxposed 入口。功能默认开启；配置入口在 QQ 主页独立设置短胶囊中，实际生效受对象生命周期限制。
+ * libxposed 入口。功能默认开启（「系统WebView」「停止统计上报」两项默认关：开着实测被风控踢下线）；
+ * 配置入口在 QQ 主页独立设置短胶囊中，实际生效受对象生命周期限制。
  * 三条进入路径（首次加载 / 热重载接棒 / 热重载重装）都收敛到 [install]，只在那里写两个全局句柄。
  */
 class Qself : XposedModule() {

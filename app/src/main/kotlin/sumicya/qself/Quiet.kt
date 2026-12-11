@@ -6,7 +6,12 @@ package sumicya.qself
 /** X5 内核问「外部是否强制系统 WebView」，答是。 */
 fun systemWebView() = cls("com.tencent.smtt.sdk.QbSdk").constant(true) { it.name == "getIsSysWebViewForcedByOuter" }
 
-/** 灯塔 (beacon) 的事件上报与 QQ 自家 StatisticCollector 全部空转；SDK 照常初始化，登录风控不受影响。 */
+/**
+ * 灯塔 (beacon) 的事件上报与 QQ 自家 StatisticCollector 全部空转。
+ * 更正（2026-12-11，主人实测）：旧注释「登录风控不受影响」不成立——空转名单里就有
+ * `UserAction.loginEvent` 与 `doUploadRecords`，整条上报通道断掉后 QQ 会被风控踢下线；
+ * 「系统WebView」同样致掉线。两项均已改默认关，面板标警示。定位真凶的二分实验（一次只开一项）待真机。
+ */
 fun noTelemetry() {
     cls("com.tencent.beacon.event.UserAction").apply {
         constant(false) { it.returnType == java.lang.Boolean.TYPE && (it.name.startsWith("on") || it.name == "loginEvent") }

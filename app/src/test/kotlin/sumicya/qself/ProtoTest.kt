@@ -570,7 +570,7 @@ class ProtoTest {
         assertTrue("要带开录时的深度", line.contains("depth=2"))
         assertTrue("调用栈前五帧按序俱全", frames.all { line.contains(it) })
         assertTrue("正好五帧不多不少", line.split(" ← ").size == 5)
-        assertTrue("汇总字段：累计次数与深度区间", line.contains("open#7") && line.contains("depthRange=1..3"))
+        assertTrue("汇总字段：累计次数与深度区间", line.contains("open#7") && line.contains("depthRange=1~3"))
     }
 
     /** 状态层只换 alpha：RGB 一个字节都不许动，否则按下时会串色。 */

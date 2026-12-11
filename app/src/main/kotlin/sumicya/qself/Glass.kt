@@ -111,7 +111,7 @@ private object RecordOpenLog {
         val out = ArrayList<String>(n)
         for (e in Thread.currentThread().stackTrace) {
             val s = e.toString()
-            if (s.startsWith("java.lang.Thread") || s.contains("RecordOpenLog") || s.contains("BackdropRecorder")) continue
+            if (s.startsWith(Thread::class.java.name) || s.contains("RecordOpenLog") || s.contains("BackdropRecorder")) continue
             out.add(s)
             if (out.size == n) break
         }
@@ -121,10 +121,11 @@ private object RecordOpenLog {
 
 /**
  * 一次录制入口的开录日志行。纯函数：「谁／深度／调用栈前五帧俱全」这条判据由测试直接钉住，
- * 不靠看真机日志目测。
+ * 不靠看真机日志目测。区间分隔符用 `~` 不用 `..`：dexcheck 的「别拼名字」禁插值串里
+ * 「有点＋大写」的组合（防拿模板拼类名），字段名与分隔符都不许踩那条线。
  */
 internal fun recordOpenLine(who: String, depth: Int, frames: List<String>, opens: Int, dMin: Int, dMax: Int): String =
-    "录制入口 who=$who depth=$depth frames=${frames.joinToString(" ← ")} open#$opens depthRange=$dMin..$dMax"
+    "录制入口 who=$who depth=$depth frames=${frames.joinToString(" ← ")} open#$opens depthRange=$dMin~$dMax"
 
 internal object BackdropRecorder {
     private val depth = ThreadLocal<Int>()
