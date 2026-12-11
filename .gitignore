@@ -8,6 +8,9 @@ local.properties
 __pycache__/
 *.pyc
 
+# 检讨只在当面对话里出现，草稿只进 /tmp。这一行挡手滑 `git add -A`。
+检讨/
+
 # Signing material must never be committed.
 *.p12
 *.jks

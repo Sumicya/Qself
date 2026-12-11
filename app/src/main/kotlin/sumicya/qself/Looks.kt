@@ -1,264 +1,342 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
+import android.graphics.Canvas
+import android.view.MotionEvent
 import android.app.Activity
 import android.app.Instrumentation
-import android.view.Gravity
+import android.content.SharedPreferences
+import android.view.ViewTreeObserver
+import android.view.Window
+import android.view.WindowInsets
+import java.lang.ref.WeakReference
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.RelativeLayout
-import android.widget.TextView
-import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * 外观：每个 Activity 一到前台就盯住它的 decor，布局一变（节流 150ms）就走一遍视图树套规则。
- * 规则全按视图长相认 —— 类名、文字、contentDescription、位置 —— 不碰 QQ 的业务类，
- * 所以 QQ 换个小版本它们多半还活着；认错了最多是少藏一个按钮。
+ * 外观：每个 Activity 一到前台就盯住它的 decor，布局一变在同一帧 pre-draw 套规则，不排 150ms 延时队列。
+ * 精简规则按视图识别；底栏内容由 QQ 自己的 TabFrameLayout 绑定关系确定，不挑尺寸相近的列表。
  */
+
 fun looks() {
-    hook(Instrumentation::class.java.getMethod("callActivityOnResume", Activity::class.java)) { chain ->
-        chain.proceed().also { watch((chain.getArg(0) as Activity).window.decorView) }
+    // 真包 onFinishInflate 将 QQTabLayout 存入 e、ViewPager2 存入 d；a() 直接返回 d。
+    val frame = cls("com.tencent.mobileqq.tab.TabFrameLayout")
+    val tab = frame.getDeclaredField("e").apply { isAccessible = true }
+    val content = frame.getDeclaredMethod("a")
+    nativeBarContent = { bar ->
+        val owner = generateSequence(bar.parent as? ViewGroup) { it.parent as? ViewGroup }
+            .firstOrNull { frame.isInstance(it) }
+        if (owner == null) null else runCatching {
+            if (tab.get(owner) !== bar) null else (content.invoke(owner) as? ViewGroup)
+                ?.takeIf { it.parent === bar.parent }
+        }.onFailure { log("底栏原生绑定读取失败，不猜测手势目标", it) }.getOrNull()
     }
+    hook(Instrumentation::class.java.getMethod("callActivityOnResume", Activity::class.java)) { chain ->
+        chain.proceed().also {
+            val activity = chain.getArg(0) as Activity
+            val decor = activity.window?.decorView ?: return@also
+            watch(decor)
+            noteTopInsets(decor)
+            restoreStatusBar(activity)
+            // 每个 Activity 只在第一次恢复前台时展开一次：从对话框、选图页退回来不算「进入」。
+            if (enteredActivities.put(activity, true) == null) pageEnter(pageContent(activity), "页面")
+        }
+    }
+    // 这个钩子每个 ViewGroup 每帧都要过一遍（真机日志 23.7 万次/5 小时），所以只留一次字段读：
+    // 「这一层的背景是不是玻璃」。帧率采样不再搭它的车 —— 那个信号由根视图的 OnDrawListener 给，
+    // 一次绘制只来一次；这条钩子也不进钩子计数（counted = false），省掉每次的查表与自增。
+    hook(ViewGroup::class.java.getDeclaredMethod("dispatchDraw", Canvas::class.java), counted = false) { chain ->
+        val source = chain.thisObject as? ViewGroup ?: return@hook chain.proceed()
+        val background = source.background
+        val glass = if (background is Glass) background
+        else if (floatStates.isEmpty()) null else floatStates[source]?.glass
+        if (glass != null && glass.drawKernelContent(chain.getArg(0) as Canvas)) null else chain.proceed()
+    }
+    hook(ViewGroup::class.java.getDeclaredMethod("dispatchTouchEvent", MotionEvent::class.java)) { chain ->
+        // 手势窗口：按下开一段、抬起收一段。最外层先收到事件，所以同一次触摸只会开一段，
+        // 子 View 的重复事件在 noteTouch 里按 gOpen 忽略。
+        val event = chain.getArg(0) as? MotionEvent
+        FrameMeter.noteTouch(event?.actionMasked ?: -1)
+        val source = chain.thisObject as? ViewGroup
+        if (source != null && on("玻璃底栏")) {
+            aioHeaders[source]?.let { header ->
+                if (header.multiSelectRoot()?.visibility != View.VISIBLE) {
+                    return@hook header.dispatchPillTouch(chain.getArg(0) as MotionEvent)
+                }
+            }
+            secNavBars[source]?.let { sec ->
+                return@hook sec.dispatchPillTouch(chain.getArg(0) as MotionEvent)
+            }
+        }
+        val bar = source?.let { barTouchHosts[it]?.get() ?: it }
+        val state = floatStates[bar]?.touch
+        if (state == null || source == null) chain.proceed()
+        else state.dispatch(source, chain.getArg(0) as MotionEvent) { event -> chain.proceed(arrayOf<Any?>(event)) as Boolean }
+    }
+    // 真包 TabFrameControllerImpl#checkEnableTabAnim 会在切换页签/主题恢复时把 0x7f0a67ce (QQTabLayout) 高度重设为 106px (54dp) 并重置 TabDragAnimationView 内边距；在此处同步重套 64dp 胶囊与居中规则。
+    runCatching {
+        val controller = cls("com.tencent.mobileqq.activity.home.impl.TabFrameControllerImpl")
+        val frameFrag = cls("com.tencent.mobileqq.app.FrameFragment")
+        hook(controller.getDeclaredMethod("checkEnableTabAnim", frameFrag, Boolean::class.javaPrimitiveType), gated = false) { chain ->
+            chain.proceed().also {
+                floated.toList().forEach { (it as? ViewGroup)?.let(::homeBar) }
+            }
+        }
+        hook(controller.getDeclaredMethod("recoverUselessBackground", View::class.java), gated = false) { chain ->
+            if (on("玻璃底栏")) {
+                controller.getDeclaredMethod("clearUselessBackground", View::class.java).apply { isAccessible = true }
+                    .invoke(chain.thisObject, chain.args.getOrNull(0))
+                null
+            } else chain.proceed()
+        }
+    }
+    // 真包 MainResourceConfig#n(Context) / #p(Context, Drawable) 决定主页顶栏状态栏安全区高度（140px）与底色，
+    // MainUIHelperApiImpl#updateTitleBar、Leba#updateTitleBar 与 TitleAreaHeadLayout#k 均由此派生顶栏总高度（194px）与列表顶部内边距（a$r）。
+    runCatching {
+        val resCfgCls = cls("com.tencent.mobileqq.resconfig.MainResourceConfig")
+        hook(resCfgCls.getDeclaredMethod("n", android.content.Context::class.java), gated = false) { chain ->
+            val orig = (chain.proceed() as? Number)?.toInt() ?: 0
+            val ctx = chain.args.getOrNull(0) as? android.content.Context
+            val out = if (on("玻璃底栏") && orig > 0 && ctx != null) {
+                reducedSafeTop(orig, ctx.resources.displayMetrics.density)
+            } else orig
+            recordQselfEvent("MainResourceConfig#n orig=${orig}px -> ${out}px（下沿=${topInsetPx}px，下移=${safeTopShiftDp()}dp）")
+            out
+        }
+        hook(resCfgCls.getDeclaredMethod("p", android.content.Context::class.java, android.graphics.drawable.Drawable::class.java), gated = false) { chain ->
+            val orig = chain.proceed()
+            if (on("玻璃底栏")) null else orig
+        }
+    }
+    runCatching {
+        val mainUiHelper = cls("com.tencent.mobileqq.main.api.impl.MainUIHelperApiImpl")
+        val frameCls = cls("com.tencent.mobileqq.app.Frame")
+        val resCfgCls = cls("com.tencent.mobileqq.resconfig.MainResourceConfig")
+        hook(mainUiHelper.getDeclaredMethod("updateTitleBar", frameCls, RelativeLayout::class.java, resCfgCls, Boolean::class.javaPrimitiveType), gated = false) { chain ->
+            chain.proceed().also {
+                (chain.args.getOrNull(1) as? ViewGroup)?.let(::homeTopBar)
+            }
+        }
+    }
+    runCatching {
+        val lebaCls = cls("com.tencent.mobileqq.leba.Leba")
+        val resCfgCls = cls("com.tencent.mobileqq.resconfig.MainResourceConfig")
+        hook(lebaCls.getDeclaredMethod("updateTitleBar", RelativeLayout::class.java, resCfgCls), gated = false) { chain ->
+            chain.proceed().also {
+                (chain.args.getOrNull(0) as? ViewGroup)?.let(::homeTopBar)
+            }
+        }
+    }
+    runCatching {
+        val headCls = cls("com.tencent.mobileqq.activity.home.view.TitleAreaHeadLayout")
+        headCls.declaredMethods.firstOrNull { it.name == "k" && it.parameterTypes.size == 2 }?.let { m ->
+            hook(m.apply { isAccessible = true }, gated = false) { chain ->
+                chain.proceed().also {
+                    (chain.thisObject as? ViewGroup)?.let(::homeTopBar)
+                }
+            }
+        }
+    }
+    // 真包 SkinnableRecycleView#setClipToTopPadding(true) 会在 dispatchDraw 中用 canvas.clipRect(scrollX, scrollY + paddingTop, ...) 硬裁切会话列表顶部 194px 区域；强制关闭以允许列表滚入顶栏下方。
+    runCatching {
+        val skinRvCls = cls("com.tencent.qqnt.chats.view.SkinnableRecycleView")
+        val clipField = skinRvCls.getDeclaredField("f").apply { isAccessible = true }
+        hook(skinRvCls.getDeclaredMethod("setClipToTopPadding", Boolean::class.javaPrimitiveType), gated = false) { chain ->
+            if (on("玻璃底栏")) {
+                chain.proceed(arrayOf<Any?>(false))
+            } else chain.proceed()
+        }
+        hook(skinRvCls.getDeclaredMethod("dispatchDraw", Canvas::class.java), gated = false) { chain ->
+            val rv = chain.thisObject as? ViewGroup
+            if (rv != null && on("玻璃底栏")) {
+                runCatching { if (clipField.getBoolean(rv)) clipField.setBoolean(rv, false) }
+            }
+            chain.proceed()
+        }
+    }
+    // 真包 SimpleModeHelper#u / #A 会在主页 Conversation 顶栏底部生成并显示 mStatusTitleDivider 分割线；开启无安全区顶栏时隐藏该分割线。
+    runCatching {
+        val simpleHelper = cls("com.tencent.mobileqq.utils.SimpleModeHelper")
+        hook(simpleHelper.getDeclaredMethod("u", View::class.java), gated = false) { chain ->
+            chain.proceed().also { div ->
+                (div as? View)?.let { v ->
+                    homeDividers.putIfAbsent(v, v.visibility)
+                    if (on("玻璃底栏")) v.visibility = View.GONE
+                }
+            }
+        }
+        hook(simpleHelper.getDeclaredMethod("A", View::class.java), gated = false) { chain ->
+            chain.proceed().also {
+                (chain.args.getOrNull(0) as? View)?.let { v ->
+                    homeDividers.putIfAbsent(v, v.visibility)
+                    if (on("玻璃底栏")) v.visibility = View.GONE
+                }
+            }
+        }
+    }
+    // 真包 QUISecNavBar#T(Activity) / #U(Fragment) 内联调用 W(Window)->X() 重设 mRoot.paddingTop，Z(ImageView, boolean) 为右侧按钮单独套圆底；全部钩住以保持 NagramXF 三段玻璃胶囊。
+    runCatching {
+        val secNavCls = cls("com.tencent.biz.qui.quisecnavbar.QUISecNavBar")
+        for (mName in listOf("S", "T", "U", "W", "X", "C", "Q", "R", "Z", "updateView", "setBlur", "setTitleBlurAlpha")) {
+            secNavCls.declaredMethods.filter { it.name == mName }.forEach { m ->
+                hook(m.apply { isAccessible = true }, gated = false) { chain ->
+                    chain.proceed().also {
+                        val nav = (chain.thisObject as? ViewGroup) ?: (chain.args.firstOrNull { secNavCls.isInstance(it) } as? ViewGroup)
+                        nav?.let(::secNavBar)
+                    }
+                }
+            }
+        }
+    }
+    // 真包 SystemBarTintManager 会通过 handleMessage / setStatusBarTintEnabled / setStatusBarAlpha 异步恢复 DecorView 顶部的 140px mStatusBarTintView 色块（遮挡上移后的胶囊上半部）。
+    runCatching {
+        val tintMgrCls = cls("com.tencent.widget.immersive.SystemBarTintManager")
+        val tintViewField = tintMgrCls.getDeclaredField("mStatusBarTintView").apply { isAccessible = true }
+        fun syncTintView(mgr: Any?) {
+            val v = runCatching { mgr?.let { tintViewField.get(it) as? View } }.getOrNull() ?: return
+            statusTintAlphas.putIfAbsent(v, v.alpha)
+            val targetAlpha = if (on("玻璃底栏")) 0f else (statusTintAlphas[v] ?: 1f)
+            v.clearAnimation()
+            if (v.alpha != targetAlpha) v.alpha = targetAlpha
+        }
+        hook(tintMgrCls.getDeclaredMethod("setupStatusBarView", android.view.Window::class.java, ViewGroup::class.java), gated = false) { chain ->
+            chain.proceed().also { syncTintView(chain.thisObject) }
+        }
+        hook(tintMgrCls.getDeclaredMethod("setStatusBarTintEnabled", Boolean::class.javaPrimitiveType), gated = false) { chain ->
+            chain.proceed().also { syncTintView(chain.thisObject) }
+        }
+        hook(tintMgrCls.getDeclaredMethod("handleMessage", android.os.Message::class.java), gated = false) { chain ->
+            chain.proceed().also { syncTintView(chain.thisObject) }
+        }
+        hook(tintMgrCls.getDeclaredMethod("setStatusBarAlpha", java.lang.Float.TYPE), gated = false) { chain ->
+            chain.proceed().also { syncTintView(chain.thisObject) }
+        }
+    }
+    runCatching { aioHeader() }
+    runCatching { nativeMessageMenu() }
+    runCatching { pageAnimations() }
 }
 
 val View.dp: Float get() = resources.displayMetrics.density
 
-private val watched: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
+private val watched = WeakHashMap<View, WeakReference<AppearanceObserver>>()
+private var preferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+fun refreshLooks() {
+    if (!on("未读实数")) restoreBadgeLayouts() else refreshNativeBadges?.invoke()
+    refreshAioHeaders()
+    refreshSecNavBars()
+    refreshSearchBars()
+    refreshHomeTopBars()
+    refreshInputLayout()
+    refreshChatLayout()
+    refreshMessageStyle()
+    watched.values.mapNotNull { it.get() }.forEach { it.refresh() }
+}
+
+
+private fun noteTopInsets(view: View?) {
+    val insets = view?.rootWindowInsets ?: return
+    val status = runCatching { insets.getInsets(WindowInsets.Type.statusBars()).top }.getOrDefault(0)
+    val cutout = runCatching { insets.getInsets(WindowInsets.Type.displayCutout()).top }.getOrDefault(0)
+    // 两个都读到 0 时保留上次的值：全屏页可能把状态栏让成 0，不能因此把顶栏推回 y=0。
+    if (status > 0 || cutout > 0) topInsetPx = maxOf(status, cutout)
+}
+
+/**
+ * 退出本模块上一版「把状态栏藏掉」的现场：状态栏现在必须可见。只在恢复前台时看一眼，
+ * 不可见就 show 回来一次，不做每帧巡检，也不跟系统来回抢。
+ */
+private fun restoreStatusBar(activity: Activity?) {
+    val window = activity?.window ?: return
+    runCatching {
+        val shown = window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) ?: true
+        if (shown) return@runCatching
+        window.insetsController?.show(WindowInsets.Type.statusBars())
+        recordQselfEvent("系统状态栏不是可见状态，已还原（本模块不再藏状态栏）")
+    }.onFailure { log("状态栏还原失败，保持原样", it) }
+}
 
 private fun watch(decor: View) {
-    if (!watched.add(decor)) return
-    var queued = false
-    val scan = Runnable { queued = false; walk(decor, false) }
-    decor.viewTreeObserver.addOnGlobalLayoutListener {
-        if (!queued) { queued = true; decor.postDelayed(scan, 150) }
+    if (preferenceListener == null) store()?.let { prefs ->
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshLooks() }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        preferenceListener = listener
     }
-    scan.run()
+    (decor.context as? Activity)?.let { scheduleActivitySnapshot(it, "watch") }
+    if (watched[decor]?.get() != null) { watched[decor]?.get()?.refresh(); return }
+    watched[decor] = WeakReference(AppearanceObserver(decor))
 }
 
-private fun walk(v: View, inDrawer: Boolean) {
-    val name = v.javaClass.name
-    when {
-        name.endsWith(".QQTabLayout") -> { homeBar(v as ViewGroup); return }
-        name.endsWith(".PanelIconLinearLayout") -> { if (on("TG输入栏")) tgInput(v as ViewGroup); return }
-        else -> trim(v, inDrawer)
+/** 整树遍历的最小间隔：藏东西的规则不需要逐帧精度。 */
+private const val WALK_MIN_GAP_MS = 200L
+
+private class AppearanceObserver(decor: View) : ViewTreeObserver.OnGlobalLayoutListener,
+    ViewTreeObserver.OnPreDrawListener, ViewTreeObserver.OnDrawListener, View.OnAttachStateChangeListener {
+    private val root = WeakReference(decor)
+    private var dirty = true
+    private var lastWalkAt = 0L
+    init {
+        decor.viewTreeObserver.addOnGlobalLayoutListener(this)
+        decor.viewTreeObserver.addOnPreDrawListener(this)
+        // 帧率采样：整棵树真画了一帧才叫一帧。挂在根视图的绘制回调上，一次绘制只来一次；
+        // 原来靠 ViewGroup#dispatchDraw 的全局钩子，每个 ViewGroup 每帧都要过一遍才算得出同一件事。
+        decor.viewTreeObserver.addOnDrawListener(this)
+        decor.addOnAttachStateChangeListener(this)
+        decor.invalidate()
     }
-    if (v is ViewGroup) {
-        val drawer = inDrawer || name.contains("QQSettingMe") // 侧栏根是 QQSettingMeRelativeLayout
-        for (i in 0 until v.childCount) walk(v.getChildAt(i), drawer)
+
+    override fun onDraw() = FrameMeter.noteDraw()
+    fun refresh() { dirty = true; root.get()?.invalidate() }
+    override fun onGlobalLayout() { dirty = true }
+    override fun onPreDraw(): Boolean {
+        val decor = root.get() ?: return true
+        if (!dirty) return true
+        // 滚动时 RecyclerView 每帧都会触发全局布局，逐帧整树遍历等于每帧几百个视图各查一遍文案。
+        // 规则只影响「藏不藏东西」，200ms 一次足够，dirty 会保持到下一次真正遍历。
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastWalkAt < WALK_MIN_GAP_MS) return true
+        lastWalkAt = now
+        dirty = false
+        noteTopInsets(decor)
+        walk(decor, false)
+        // 规则改出来的布局请求交给下一次遍历；这里不取消当前帧 —— 取消会让整棵树再走一遍，
+        // 真机日志里那条 cancelAndRedraw（predraw_sumicya.qself…）就是它。
+        if (decor.isLayoutRequested) dirty = true
+        return true
     }
-}
-
-// ---- 标题栏、侧栏：多余的入口藏掉。规则不再匹配时恢复（列表项会被复用）。
-
-private val TITLE = setOf("一起听", "一起看", "一起玩", "一起派对", "一起K歌", "QQ秀", "厘米秀", "群游戏", "小世界")
-private val DRAWER = setOf(
-    "会员", "SVIP", "钱包", "装扮", "小世界", "免流量", "小游戏", "厘米秀", "QQ秀", "QQ空间", "游戏中心", "腾讯文档", "打卡", "天气", "等级",
-)
-
-// 好友聊天标题栏昵称下面那行在线状态（文案是服务器发的，所以只能按长相认：小、在顶部、字就是这些）
-private val ONLINE = setOf(
-    "在线", "离线", "忙碌", "隐身", "Q我", "手机在线", "WiFi在线", "Wi-Fi在线", "4G在线", "5G在线", "PC在线", "平板在线",
-)
-
-private fun trim(v: View, inDrawer: Boolean) {
-    val desc = v.contentDescription?.toString().orEmpty()
-    // 聊天标题栏右上角那排：有 contentDescription、矮、贴着窗口顶。
-    val title = desc.length in 1..10 && TITLE.any { it in desc } && v.height in 1..(72 * v.dp).toInt() && windowY(v) < 160 * v.dp
-    // 侧栏里一行行可点的：打卡、天气、等级、会员、装扮……（文案多半带「我的」前缀，所以用包含）
-    val row = inDrawer && v.isClickable && v.height in 1..(96 * v.dp).toInt() &&
-        texts(v).any { t -> DRAWER.any { it in t } }
-    val status = v is TextView && (v.text?.toString()?.trim() ?: "") in ONLINE &&
-        v.height in 1..(40 * v.dp).toInt() && windowY(v) < 200 * v.dp
-    hide(v, on("标题栏侧栏精简") && (title || row || v.javaClass.simpleName == "WeatherSettingMeItemView") ||
-        on("隐藏在线状态") && status)
-}
-
-private val hidden = WeakHashMap<View, Int>()
-
-fun hide(v: View, on: Boolean) {
-    if (on) {
-        hidden.putIfAbsent(v, v.visibility)
-        if (v.visibility != View.GONE) v.visibility = View.GONE
-    } else {
-        hidden.remove(v)?.let { if (v.visibility != it) v.visibility = it }
-    }
-}
-
-fun windowY(v: View) = IntArray(2).also(v::getLocationInWindow)[1]
-
-/** 一个视图「写着什么」：自己的 contentDescription 加上里面（4 层内）每个 TextView 的字。 */
-fun texts(v: View, depth: Int = 4): List<String> {
-    val out = ArrayList<String>(2)
-    fun go(x: View, d: Int) {
-        x.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
-        if (x is TextView) x.text?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
-        else if (x is ViewGroup && d > 0) for (i in 0 until x.childCount) go(x.getChildAt(i), d - 1)
-    }
-    go(v, depth)
-    return out
-}
-
-// ---- 首页底栏：QQ 自己的 TabLayout 原地浮成一颗玻璃胶囊，频道 / 动态页签藏掉。
-
-private val floated: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
-private val originalFloatBottomMargin = WeakHashMap<View, Int>()
-private val clearedDecorations = WeakHashMap<View, Int>()
-
-private fun homeBar(bar: ViewGroup) {
-    // 热重载后是新一代代码、新的 floated 集合：靠背景认出上一代已经浮过的底栏，别再加一次边距。
-    // ponytail: 浮起来之后关掉开关不会沉回去，重启 QQ 才复原；复原要存一堆原值，不值。
-    if (bar.background?.javaClass?.name == Glass::class.java.name) floated.add(bar)
-    else if (on("玻璃底栏") && floated.add(bar)) float(bar)
-    val glass = bar in floated
-    if (glass) settle(bar)
-    // material TabLayout：bar → SlidingTabIndicator → TabView × N
-    (bar.getChildAt(0) as? ViewGroup)?.let { strip ->
-        for (i in 0 until strip.childCount) {
-            val tab = strip.getChildAt(i)
-            hide(tab, on("藏频道动态") && texts(tab).any { "频道" in it || "动态" in it || "小世界" in it })
-            if (glass) fit(tab)
+    fun dispose() {
+        root.get()?.let { decor ->
+            if (decor.viewTreeObserver.isAlive) {
+                decor.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                decor.viewTreeObserver.removeOnPreDrawListener(this)
+                runCatching { decor.viewTreeObserver.removeOnDrawListener(this) }
+            }
+            decor.removeOnAttachStateChangeListener(this)
+            watched.remove(decor)
         }
     }
-    if (bar.height == 0) return
-    knob(bar)
-    // QQ 给底栏铺的通栏模糊带、分割细线、纯色垫底：胶囊两侧会露出来，都藏。
-    if (!glass) {
-        restoreClearedDecorations()
-        return
-    }
-    val frame = generateSequence(bar.parent as? ViewGroup) { it.parent as? ViewGroup }
-        .firstOrNull { it.javaClass.simpleName == "TabFrameLayout" } ?: bar.parent as? ViewGroup
-    frame?.let { clear(it, bar) }
+    override fun onViewAttachedToWindow(view: View) = refresh()
+    override fun onViewDetachedFromWindow(view: View) = dispose()
 }
 
-private fun float(bar: ViewGroup) {
-    bar.outlineProvider = capsule()
-    bar.clipToOutline = true
-    val dp = bar.dp
-    bar.elevation = 4 * dp
-    // 胶囊只包住页签、居中：iOS 那样不是通栏。
-    bar.layoutParams?.let {
-        it.width = ViewGroup.LayoutParams.WRAP_CONTENT
-        when (it) {
-            is FrameLayout.LayoutParams -> it.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
-            is LinearLayout.LayoutParams -> it.gravity = Gravity.CENTER_HORIZONTAL
-            is RelativeLayout.LayoutParams -> it.addRule(RelativeLayout.CENTER_HORIZONTAL)
-        }
-        if (it is ViewGroup.MarginLayoutParams) {
-            val base = originalFloatBottomMargin.getOrPut(bar) { it.bottomMargin }
-            it.bottomMargin = base + (12 * dp).toInt()
-        }
-        bar.layoutParams = it
-    }
-    // 两头的留白放在页签条上而不是 bar 上：material 固定模式会把页签条量成 bar 的整宽（含 padding），放 bar 上会挤歪。
-    bar.setPadding(0, bar.paddingTop, 0, bar.paddingBottom)
-    bar.getChildAt(0)?.setPadding((2 * dp).toInt(), 0, (2 * dp).toInt(), 0) // 两端留白收掉，玻璃贴着按钮
-    val glass = Glass(bar) { selectedTab(bar) }
-    bar.background = glass
-    // 内容一滚、布局一变就重画一次玻璃（底栏自己不会因为身后的东西动而重画）；选中页签换了也要重画。
-    bar.viewTreeObserver.addOnScrollChangedListener { bar.invalidate() }
-    bar.viewTreeObserver.addOnGlobalLayoutListener { bar.invalidate() }
-    bar.viewTreeObserver.addOnPreDrawListener { glass.sync(); true }
+fun resetLooks() {
+    resetStatusFades()
+    watched.values.mapNotNull { it.get() }.forEach { it.dispose() }
+    watched.clear()
+    preferenceListener?.let { store()?.unregisterOnSharedPreferenceChangeListener(it) }
+    preferenceListener = null
+    floatStates.keys.toList().forEach(::restoreBar)
+    hidden.entries.toList().forEach { (view, visibility) -> view.visibility = visibility }
+    hidden.clear()
+    restoreClearedDecorations()
+    restoreBadgeLayouts()
+    resetAioHeaders()
+    resetSecNavBars()
+    resetSearchBars()
+    resetHomeTopBars()
 }
 
-/** 页签定宽 56dp：material 给的是平分整条的 weight，QQ 的页签视图又是 match_parent，胶囊就只能跟屏幕一样长。 */
-private fun fit(tab: View) {
-    val w = (56 * tab.dp).toInt() // 收窄：胶囊两端正好包住首尾页签的圆
-    val lp = tab.layoutParams as? LinearLayout.LayoutParams ?: return
-    if (lp.width == w && lp.weight == 0f && tab.paddingLeft == 0) return
-    lp.width = w
-    lp.weight = 0f
-    tab.setPadding(0, tab.paddingTop, 0, tab.paddingBottom)
-    tab.layoutParams = lp
-}
-
-/** material TabLayout 选中的那个 TabView（bar → SlidingTabIndicator → TabView × N）。 */
-fun selectedTab(bar: ViewGroup): View? {
-    val strip = bar.getChildAt(0) as? ViewGroup ?: return null
-    for (i in 0 until strip.childCount) strip.getChildAt(i).let { if (it.isSelected && it.visibility == View.VISIBLE) return it }
-    return null
-}
-
-/** QQ 给手势条留的底部内边距（可能随 insets 反复设回来）挪成外边距，胶囊本身不带空腔。 */
-private val absorbed = WeakHashMap<View, Int>()
-
-private fun settle(bar: ViewGroup) {
-    val inset = bar.paddingBottom
-    if (inset == 0) return
-    val delta = inset - (absorbed[bar] ?: 0) // QQ 反复设同一个值时不要越挪越高
-    (bar.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-        it.bottomMargin += delta
-        if (it.height > 0) it.height -= delta
-        absorbed[bar] = inset
-        bar.setPadding(bar.paddingLeft, bar.paddingTop, bar.paddingRight, 0)
-        bar.layoutParams = it
-    }
-}
-
-/** 未读角标不再停在 99+：QQ 封顶之后把真数字盖回去。两个出口都走一遍（QUIBadge 和老的widget绑定器）。 */
-fun exactCount() {
-    fun fix(root: View?, n: Int) {
-        fun go(v: View): TextView? =
-            if (v is TextView && v.text.toString() == "99+") v
-            else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { go(v.getChildAt(it)) } else null
-        go(root ?: return)?.text = n.toString()
-    }
-    hook(cls("com.tencent.mobileqq.quibadge.QUIBadge").method("updateNum")) { chain ->
-        chain.proceed().also { fix(chain.thisObject as? View, chain.args[0] as Int) }
-    }
-    hook(cls("com.tencent.widget.d").method("d")) { chain ->
-        chain.proceed().also { fix(chain.args[0] as? View, chain.args[1] as Int) }
-    }
-}
-
-/** 侧栏菜单的数据源：会员 / 钱包 / 装扮 / 小世界……这些行连生成都不生成（视图规则是兜底）。 */
-@Suppress("UNCHECKED_CAST")
-fun drawerMenu() {
-    val config = cls("com.tencent.mobileqq.activity.qqsettingme.config.QQSettingMeMenuConfigBeanV3")
-    hook(config.method("b")) { chain ->
-        val groups = chain.proceed() as? Array<Array<Any?>> ?: return@hook null // QQSettingMeBizBean[][]
-        val out = java.util.Arrays.copyOf(groups, groups.size) // copyOf 保住运行时的数组类型
-        for ((i, g) in groups.withIndex()) {
-            val kept = g.filter { bean -> bean == null || strings(bean).none { s -> DRAWER.any { it in s } } }
-            out[i] = java.util.Arrays.copyOf(g, kept.size).also { kept.forEachIndexed { j, bean -> it[j] = bean } }
-        }
-        out
-    }
-}
-
-private fun strings(o: Any): List<String> = generateSequence<Class<*>>(o.javaClass) { it.superclass }
-    .flatMap { it.declaredFields.asSequence() }
-    .filter { it.type == String::class.java && !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-    .mapNotNull { it.isAccessible = true; it.get(o) as? String }
-    .toList()
-
-/** 底栏父容器里除内容页（ViewPager）与底栏自身之外、盖在底栏那一带的装饰：模糊层、细线、纯 View 垫底。 */
-private fun clear(root: ViewGroup, bar: View) {
-    val top = windowY(bar) - (24 * bar.dp).toInt()
-    fun go(v: View) {
-        if (v === bar || v.javaClass.name.contains("ViewPager")) return
-        val name = v.javaClass.simpleName
-        val strip = v.height <= bar.height * 2 && v.width > bar.width / 2
-        val decorative = name.contains("Blur") || (strip && (v.javaClass == View::class.java || v.height <= 2))
-        if (decorative && windowY(v) + v.height > top && !v.isAncestorOf(bar)) {
-            clearedDecorations.putIfAbsent(v, v.visibility)
-            if (v.visibility == View.VISIBLE) v.visibility = View.INVISIBLE
-        }
-        if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))
-    }
-    go(root)
-}
-
-private fun restoreClearedDecorations() {
-    val it = clearedDecorations.entries.iterator()
-    while (it.hasNext()) {
-        val (v, visibility) = it.next()
-        if (v.visibility == View.INVISIBLE) v.visibility = visibility
-        it.remove()
-    }
-}
-
-private fun View.isAncestorOf(v: View): Boolean = generateSequence(v.parent) { it.parent }.any { it === this }
+/** 一轮遍历内复用的开关值：每个视图各查一次 SharedPreferences 是纯浪费。 */
