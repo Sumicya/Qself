@@ -862,11 +862,16 @@ private val runMeasurements = WeakHashMap<View, WeakReference<RunBinding>>()
 private val runVisibilities = WeakHashMap<View, RunVisibility>()
 internal class RunVisibility(view: View) {
     private val view = WeakReference(view)
-    var native: Int = runVisibilities[view]?.native ?: view.visibility
+    /** 上一轮登记（同一视图）留给我们的「最后写入值」：用来分辨这 INVISIBLE 是谁写的。 */
+    private var lastWritten: Int? = runVisibilities[view]?.lastWritten
+    var native: Int = if (view.visibility == View.INVISIBLE && lastWritten == View.INVISIBLE)
+        View.VISIBLE else runVisibilities[view]?.native ?: view.visibility
     private var override: Int? = null
     var writing = false
     init { runVisibilities[view] = this }
     fun receive(value: Int): Int { native = value; return runVisibility(native, override) }
+    /** 这个视图现在不可见，是不是我们自己写的。真·原生藏（QQ 本来就没有头像）不该被当成可画源。 */
+    val hiddenByUs: Boolean get() = override == View.INVISIBLE || lastWritten == View.INVISIBLE
     fun apply(value: Int?) {
         if (value == null && override == View.INVISIBLE) native = releasedRunVisibility(native)
         override = value
@@ -874,7 +879,7 @@ internal class RunVisibility(view: View) {
             val target = runVisibility(native, override)
             if (it.visibility != target) {
                 writing = true
-                try { it.visibility = target } finally { writing = false }
+                try { it.visibility = target; lastWritten = target } finally { writing = false }
             }
         }
     }
@@ -1269,6 +1274,8 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
 
     private val rows get() = source()
     private var faces = emptyList<Face>()
+    /** 被摘下却还没在新行上接回来的组：最后画过的那一面。换源时以它为起点，掉了不会闪一下空白。 */
+    private val lastFaces = HashMap<RunKey, Face>()
     private var viewport = Rect()
     private val toHost = Matrix()
     private val tmpGlobal = Matrix()
@@ -1294,7 +1301,13 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
         val containers = state.layout.avatars.mapNotNull { it.container.get() }
         if (containers.isEmpty()) return
         if (pressed?.target in containers) cancelPressed()
-        commitFrame(faces.filterNot { it.target in containers }, viewport)
+        // 只摘掉这一行的面，不动 viewport、不按摘后的列表重排：滚动中一行被复用走，
+        // 其余组的头像位置仍由下一帧按本组边界重算，这里先缩帧能避免「跳一下再回来」。
+        // 被摘的组记下最后一帧：rebind 到下一行时从同一位置接着画，不出现「空一帧」的消失。
+        for (face in faces) if (face.target in containers) lastFaces[face.group] = face
+        if (lastFaces.size > 32) lastFaces.keys.retainAll(groups.keys)
+        faces = faces.filterNot { it.target in containers }
+        invalidateSelf()
     }
 
     private fun inHost(view: View) = Matrix().also {
@@ -1412,7 +1425,10 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
             var face: Face? = null
             var anchorBottom = Float.NaN
             for (avatar in tail?.layout?.avatars.orEmpty()) {
-                if (avatar.visibility.native != View.VISIBLE) continue
+                // 浮绘直接画 ImageView 的 drawable，不需要容器可见；只有「真·原生藏」（QQ 本来就不给这颗头像）
+                // 才不该拿来当源。以前这里读 native==VISIBLE，而我们自己刚把续条头像写成 INVISIBLE，
+                // 下一帧 native 就跟着变成 INVISIBLE —— 组底那颗浮绘头像于是整颗消失（症状②）。
+                if (avatar.visibility.native != View.VISIBLE && !avatar.visibility.hiddenByUs) continue
                 val image = avatar.image.get() ?: continue
                 if (image.visibility != View.VISIBLE) continue
                 val container = avatar.container.get() ?: continue
@@ -1430,22 +1446,31 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 rect.offset(0f, delta)
                 val binding = group.first { state -> avatar in state.layout.avatars }.run
                 face = Face(key, binding, image, container, matrix, inverse, rect, delta, clamped)
+                lastFaces.remove(key)
                 anchorBottom = minOf(groupBottom, safeBottom - 2 * host.dp)
                 break
             }
             if (face == null && merged) {
-                // 正文异步切换的一帧：沿用本组上次「相对这一行的偏移」，跟着行走；不回行顶，也不夹进视口。
+                // 正文异步切换的一帧：这一帧暂时选不出源（组尾行未绑好、正文正在改高）。
+                // 位置仍按本帧算出的组边界定——以前搬上一帧的 dy，滚动中它会滞后，下一帧弹回组底，
+                // 看着就是头像「跳一下」；只有组边界这一帧都拿不到时，才退回旧偏移把它留在原地。
                 val old = faces.firstOrNull { it.group == key && isCurrent(it) }
+                    ?: lastFaces[key]?.takeIf { it.view.isAttachedToWindow && it.target.isAttachedToWindow }
                 if (old != null && old.view.isAttachedToWindow) {
                     val matrix = inHost(old.view)
                     val rect = rectangle(old.view, matrix)
                     if (rect != null) {
-                        matrix.postTranslate(0f, old.dy)
-                        val targetMatrix = inHost(old.target).apply { postTranslate(0f, old.dy) }
+                        val anchor = floatingRunAvatarTop(groupTop, groupBottom, safeTop, safeBottom,
+                            rect.height(), 2 * host.dp)
+                        val dy = if (anchor != null) anchor - rect.top else old.dy
+                        matrix.postTranslate(0f, dy)
+                        val targetMatrix = inHost(old.target).apply { postTranslate(0f, dy) }
                         val inverse = Matrix()
                         if (targetMatrix.invert(inverse)) {
-                            rect.offset(0f, old.dy)
-                            face = Face(key, old.binding, old.view, old.target, matrix, inverse, rect, old.dy)
+                            rect.offset(0f, dy)
+                            face = Face(key, old.binding, old.view, old.target, matrix, inverse, rect, dy,
+                                if (anchor != null) false else old.clamped)
+                            lastFaces.remove(key)
                         }
                     }
                 }
@@ -1563,6 +1588,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
             try { host.onTouchEvent(cancel) } finally { cancel.recycle(); tracking = false }
         }
         faces = emptyList()
+        lastFaces.clear()
         viewport.setEmpty()
         if (host.viewTreeObserver.isAlive) host.viewTreeObserver.removeOnPreDrawListener(this)
         host.overlay.remove(this)
@@ -1602,7 +1628,10 @@ internal fun floatingRunAvatarTop(groupTop: Float, groupBottom: Float, viewportT
     // 下界因此必须是组首与可视区上沿的较大者：宁可头像贴住组首，也不许越出本组去画。
     val low = maxOf(groupTop, viewportTop)
     val high = minOf(groupBottom, viewportBottom - gap) - height
-    if (high <= low) return low
+    // 组本身比可视区矮、却被夹掉时（组首在可视区上沿附近、组底刚好在视口下沿之外），
+    // 旧实现返回 low＝贴组首，头像就压到本组第一条的文字上，看着像「错位」。
+    // 居底是规则：只要组底还在屏幕里，就贴组底；组底真的出了屏幕，才夹到可视区下沿。
+    if (high <= low) return maxOf(low, minOf(groupBottom, viewportBottom - gap) - height)
     return (groupBottom - height).coerceIn(low, high)
 }
 

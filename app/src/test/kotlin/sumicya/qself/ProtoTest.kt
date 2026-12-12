@@ -275,6 +275,30 @@ class ProtoTest {
         assertEquals(44, compactRunHeight(44, 0, 0, 0))
     }
 
+    @Test fun mergedAvatarHugsGroupBottomNeverTheGroupTop() {
+        // 「居底」是规则：组整体还在屏幕内、整组比可视区矮时，头像底边必须贴组底。
+        assertEquals(700f - 40f, floatingRunAvatarTop(500f, 700f, 0f, 2000f, 40f, 8f))
+        // 组底刚滑到视口下沿之外、但组本身远矮于视口：也不许跳到组首压第一条文字，
+        // 应当贴着可视区底（留 gap）—— 这正是症状④「静态错位」的那一档。
+        val y = floatingRunAvatarTop(1900f, 2100f, 0f, 2000f, 40f, 8f)!!
+        assertEquals(2000f - 8f - 40f, y)
+        // 组比视口高（整段滚过）：贴可视区底跟着走。
+        assertEquals(2000f - 8f - 40f, floatingRunAvatarTop(-300f, 2400f, 0f, 2000f, 40f, 8f))
+        // 整组在视口外：不画。
+        assertEquals(null, floatingRunAvatarTop(2100f, 2200f, 0f, 2000f, 40f, 8f))
+        assertEquals(null, floatingRunAvatarTop(-200f, -100f, 0f, 2000f, 40f, 8f))
+        // 组首在视口上沿之下但组底在视口内：正常居底。
+        assertEquals(1500f - 40f, floatingRunAvatarTop(1400f, 1500f, 0f, 2000f, 40f, 8f))
+    }
+
+    @Test fun visibilityWeWroteOurselvesIsNotNativeHidden() {
+        // releasedRunVisibility 的口径：复用行把我们自己写的 INVISIBLE(4) 带回来时按可见(0)处理；
+        // 真·原生 GONE(8) 是 QQ 自己的决定，原样保留，不许被我们点亮。
+        assertEquals(0, releasedRunVisibility(0))
+        assertEquals(0, releasedRunVisibility(4))
+        assertEquals(8, releasedRunVisibility(8))
+    }
+
     @Test fun nativeVisibilityUpdatesCannotReshowFoldedNickOrDuplicateAvatar() {
         assertEquals(8, runVisibility(0, 8))
         assertEquals(4, runVisibility(0, 4))

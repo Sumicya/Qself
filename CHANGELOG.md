@@ -1,3 +1,27 @@
+## 26.12.11（第十二版：拍板落地——头像三症状修复 + 气泡四层归一）
+
+主人答复：「可以 免你全部检讨 做吧」——设计稿拍板、172 篇检讨**全免**（欠史留档不抹，账面记 0）。
+
+- **头像三症状落地修复**（MessageRun.kt）：
+  - ②消失：浮绘选源旧判据 `native != VISIBLE` 永假——我们自己刚把组内续条头像写成 INVISIBLE，
+    下一帧 native 就跟着变成 INVISIBLE，组底那颗浮绘头像整颗消失。改为
+    `native != VISIBLE && !hiddenByUs`：我们藏的可以画，真·原生藏的不画。
+  - ②消失补：`RunVisibility` 加 `lastWritten`／`hiddenByUs`，区分「我们写的 INVISIBLE」与原生 INVISIBLE。
+  - ②消失补：`dropped()` 摘帧记 `lastFaces`，rebind 到下一行时从同位置续画，不再空一帧。
+  - ③跳动：无源帧（正文异步改高/组尾未绑好）以前搬上一帧的 dy，滚动中滞后一帧再弹回组底。
+    改为按**本帧组边界**重算位置，只有组边界都拿不到时才退回旧偏移。
+  - ④静态错位：`floatingRunAvatarTop` 的 `high <= low` 直接返回 `low`（贴组首，压第一条文字）。
+    改为贴组底/可视区底——居底是规则，不是感觉。
+- **气泡四层内边距归一**（BubblePadding.kt）：富文本最后一行留白由 `GAP_XS`(4dp) 改为
+  `BUBBLE_PAD_DP`(8dp)，与外层 `v.setPadding`、内层清零**同一语义**。这是「气泡高度/间距」
+  与头像贴底错位的共同上游。
+- **令牌收口**：`Knob.kt` 气泡圆角/边距两处写死 5/17 → `Miuix.BUBBLE_PAD_DP`／新增
+  `Miuix.BUBBLE_CORNER_DP`；滑杆默认值与「重置」按钮同源。
+- **测试**（100→102）：新增 `mergedAvatarHugsGroupBottomNeverTheGroupTop`（居底是规则、
+  组底出屏不贴组首）、`visibilityWeWroteOurselvesIsNotNativeHidden`（INVISIBLE 松成可见、GONE 原样）。
+- 六面清点：会话/聊天/联系人/动态/设置/侧栏的尺寸与取色已全走 `Miuix`＋`Palette` 单源，
+  残存 `0x…` 均为资源 ID／私有标记常量（假阳性，不动）；重影闸 `glassMayRecordBackdrop` 两条录制路均已过闸。
+
 ## 26.12.11（第十一版：拍板件——全界面重构设计稿 + 头像三症状代码诊断）
 
 - 主人答复（问四件事）：头像症状＝**跳动＋静态错位、可能兼消失**（并骂「你自己写的代码问我？」）；

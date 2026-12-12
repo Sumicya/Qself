@@ -854,8 +854,8 @@ private fun sheet(anchor: View) {
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(bubbleCornerLabel)
-    val bubbleCornerSeek = slider(bubbleCornerLabel, 32, prefs.getInt(BUBBLE_CORNER, 17),
-        { "气泡圆角：${it}dp（默认 17dp）" }) {
+    val bubbleCornerSeek = slider(bubbleCornerLabel, 32, prefs.getInt(BUBBLE_CORNER, Miuix.BUBBLE_CORNER_DP.toInt()),
+        { "气泡圆角：${it}dp（默认 ${Miuix.BUBBLE_CORNER_DP.toInt()}dp）" }) {
         prefs.edit().putInt(BUBBLE_CORNER, it).apply()
         refreshChatLayout()
     }.apply { contentDescription = "气泡圆角半径" }
@@ -867,8 +867,8 @@ private fun sheet(anchor: View) {
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(bubblePadLabel)
-    val bubblePadSeek = slider(bubblePadLabel, 16, prefs.getInt(BUBBLE_PADDING, 5),
-        { "气泡边距：${it}dp（默认 5dp）" }) {
+    val bubblePadSeek = slider(bubblePadLabel, 16, prefs.getInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt()),
+        { "气泡边距：${it}dp（默认 ${Miuix.BUBBLE_PAD_DP.toInt()}dp）" }) {
         prefs.edit().putInt(BUBBLE_PADDING, it).apply()
         refreshChatLayout()
     }.apply { contentDescription = "气泡四周内边距" }
@@ -926,10 +926,10 @@ private fun sheet(anchor: View) {
             val edit = prefs.edit()
             features.forEach { edit.putBoolean(it.name, it.default) }
             edit.putString(TIME_PATTERN, "HH:mm").putInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT).putInt(GLASS_BLUR, 1)
-                .putInt(BUBBLE_CORNER, 17).putInt(BUBBLE_PADDING, 5)
+                .putInt(BUBBLE_CORNER, Miuix.BUBBLE_CORNER_DP.toInt()).putInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt())
                 .putInt(SAFE_TOP_SHIFT, 0)
             edit.apply(); format.setText("HH:mm"); radiusSeek.progress = 20; blurSeek.progress = 1
-            bubbleCornerSeek.progress = 17; bubblePadSeek.progress = 5
+            bubbleCornerSeek.progress = Miuix.BUBBLE_CORNER_DP.toInt(); bubblePadSeek.progress = Miuix.BUBBLE_PAD_DP.toInt()
             safeShiftSeek.progress = 0
             safeShiftLabel.text = safeTopText(0)
             paints.forEach { it() }; refreshLooks(); card.invalidate()

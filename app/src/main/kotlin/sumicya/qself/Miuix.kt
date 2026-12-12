@@ -144,6 +144,8 @@ internal object Miuix {
     // ---- 气泡与头像 ----
     /** 消息气泡的内边距。原来写死 5dp，实测中文行高下偏挤，MIUIX 的卡片内留白是 8dp 档。 */
     const val BUBBLE_PAD_DP = 8f
+    /** 气泡圆角的出厂值（滑杆默认 17）。与 [BUBBLE_PAD_DP] 一样只在这里定义一次。 */
+    const val BUBBLE_CORNER_DP = 17f
     /** 消息头像直径。 */
     const val AVATAR_DP = 40f
     /** 头像圆角百分比：0 就是正圆角矩形的直角，100 是正圆；MIUIX 头像默认走 squircle 档。 */

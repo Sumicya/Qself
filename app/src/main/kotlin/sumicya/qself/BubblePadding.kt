@@ -58,7 +58,10 @@ internal class BubblePadding(private val w: GroupRunWiring) {
                 w.richPadLeft.setInt(chain.thisObject, 0)
                 w.richPadRight.setInt(chain.thisObject, 0)
                 w.richPadTop.setInt(chain.thisObject, 0)
-                w.richPadBottom.setInt(chain.thisObject, (Miuix.GAP_XS * density).roundToInt())
+                // 富文本最后一行留白＝气泡内边距本身的底部（与外层 v.setPadding 同一语义）。
+                // 以前这里另取 GAP_XS(4) —— 外层 8、富文本 4，同类气泡高矮差一截，正是「气泡高度/间距」与
+                // 头像贴底错位的共同上游。三层从这一版起只认 [Miuix.BUBBLE_PAD_DP]。
+                w.richPadBottom.setInt(chain.thisObject, (Miuix.BUBBLE_PAD_DP * density).roundToInt())
                 w.richReplyTextTop.setInt(chain.thisObject, 0)
                 w.richQuoteInnerPad.setInt(chain.thisObject, 0)
             }
