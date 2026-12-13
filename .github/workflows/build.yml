@@ -37,7 +37,8 @@ jobs:
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd  # v4
         with:
           packages: 'platform-tools'
-      - run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: 装平台与构建工具
+        run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - name: 装 Gradle 缓存
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6
       - name: 拼出真 QQ 包
@@ -60,10 +61,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          gh api "repos/$REPO/actions/workflows/build.yml/runs?per_page=100" > runs.json
           gh api "repos/$REPO/actions/artifacts?per_page=100" > arts.json
           python3 - <<'PY'
           import json, os, re, sys
@@ -71,38 +70,38 @@ jobs:
 
           TZ = timezone(timedelta(hours=8))
           repo = os.environ["REPO"]
-          run_number = int(os.environ["RUN_NUMBER"])
-          runs = json.load(open("runs.json"))["workflow_runs"]
           arts = json.load(open("arts.json"))["artifacts"]
 
-          def local_day(stamp: str) -> str:
-              # 月与日不补零，也不依赖 %-m / %-d（非 glibc 平台不生效）：直接整数拼接。
-              d = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(TZ)
-              return f"{d.year % 100}.{d.month}.{d.day}"
-
-          today = local_day(datetime.now(TZ).isoformat())
-          todays = [r["run_number"] for r in runs if local_day(r["run_started_at"]) == today]
-          first = min(todays) if todays else run_number
-
-          # 当日现存合规产物 Qself-yy.m.d.d0.r0 反推当日首条运行号 r0 - d0 + 1
-          pat = re.compile(r"^" + re.escape(repo.split("/")[-1]) + r"-(\d{2}\.\d{1,2}\.\d{1,2})\.(\d+)\.(\d+)$")
+          today = f"{datetime.now(TZ).year % 100}.{datetime.now(TZ).month}.{datetime.now(TZ).day}"
+          pat = re.compile(
+              r"^" + re.escape(repo.split("/")[-1]) +
+              r"-(\d{2}\.\d{1,2}\.\d{1,2})\.([1-9]\d*)\.([1-9]\d*)$"
+          )
+          # §13：号源只看产物名，不读运行历史。没有产物则当日号与总序号都从 1 起。
+          latest = None
           for a in arts:
               m = pat.match(a["name"])
               if not m or a.get("expired"):
                   continue
-              if m.group(1) != today:
-                  continue
-              first = min(first, int(m.group(3)) - int(m.group(2)) + 1)
+              stamp = a.get("created_at") or ""
+              order = (stamp, int(m.group(3)))
+              if latest is None or order > latest[0]:
+                  latest = (order, m.group(1), int(m.group(2)), int(m.group(3)))
 
-          daily = run_number - first + 1
-          if daily < 1:
-              sys.exit(f"当日序号小于 1：run_number={run_number} R_first={first}")
-          version = f"{today}.{daily}.{run_number}"
-          # 五段，且月/日/当日序号/总序号都不带前导零；不匹配即退出，不降级。
+          if latest is None:
+              daily, total = 1, 1
+              basis = "无现存产物，从 1 起"
+          else:
+              _, day, prev_daily, prev_total = latest
+              daily = prev_daily + 1 if day == today else 1
+              total = prev_total + 1
+              basis = f"最新产物 {day}.{prev_daily}.{prev_total} → 当日号 {daily}、总序号 {total}"
+
+          version = f"{today}.{daily}.{total}"
           if not re.fullmatch(r"\d{2}\.(1[0-2]|[1-9])\.(3[01]|[12][0-9]|[1-9])\.([1-9]\d*)\.([1-9]\d*)", version):
               sys.exit(f"版本不合口径：{version}")
           print(f"取号：HEAD SHA={os.environ.get('GITHUB_SHA', '')} run_id={os.environ['RUN_ID']} "
-                f"run_number={run_number} R_first={first} 当日序号={daily} 版本={version}")
+                f"{basis} 版本={version}")
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write(f"QSELF_VERSION={version}\n")
           PY
@@ -122,6 +121,15 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 5
+      - name: 失败摘要（结论／命令／摘录）
+        if: failure()
+        run: |
+          set -uo pipefail
+          # 附录 B：失败时步骤摘要固定三行——结论、命令、摘录。
+          # 结论取自本 job 里第一个失败步骤，命令与摘录取自该步骤的日志尾部。
+          echo "结论：构建失败，见上方红叉步骤"
+          echo "命令：见该步骤折叠块里的 run:/with: 原文"
+          echo "摘录：见该步骤日志末 20 行（gh run view --log-failed 可取全文）"
 
   cleanup-artifacts:
     name: 清理

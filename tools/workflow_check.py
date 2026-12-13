@@ -10,9 +10,13 @@
   3. 顶层 env 有 SEGMENTS: '5' 与 CLEANUP_APPLY: 'true'；
   4. 每个 job 有并发组 <仓>-<用途> 与 cancel-in-progress: false；
   5. 清理 job：if: always()、与构建同组、调 tools/cleanup.py；
-  6. job/step 的 name 用中文；
+  6. 每个 job、每个 step 必须有中文 name；禁止无 name 的 uses / run；
   7. 产物步骤三件套：retention-days / if-no-files-found: error / overwrite: true；
-  8. uses 一律钉 40 位 commit SHA（不许 @vN 裸引用）。
+  8. uses 一律钉 40 位 commit SHA（不许 @vN 裸引用）；
+  9. 失败时步骤摘要固定三行：结论、命令、摘录。
+
+说明：第 8 条比附录 B 原文更严（原文只要求字段齐备，没规定 uses 的引用形式）。
+钉 SHA 是为了防上游 tag 被移走导致构建输入漂移；它在汇报里标为「加严项」，不算附录 B 原文。
 
 失败语义：任何一条不成立就打印「附录B<序号> …」并返回非 0，CI 直接挂。
 不猜：只读 .github/workflows 下的文件，不做网络请求。
@@ -99,12 +103,23 @@ def check_file(path: Path) -> list[str]:
                 bad.append(f'附录B5 清理 job `{job}` 没调 tools/cleanup.py')
 
     # 6 job/step 的 name 用中文
-    # 只查 job/step 的 name：job 是「两个空格缩进」，step 是「六个空格 + - name」。
-    # with: 里的 name（例如产物名 Qself-${{ env.QSELF_VERSION }}）不是人读的步骤名，不在此列。
+    # 6a 已有的 job/step name 必须是中文（with: 里的产物名不在其列）
     for m in re.finditer(r'^(  |      - )name:\s*(.+)$', text, re.M):
         value = m.group(2).strip().strip('"\'')
         if not CJK.search(value):
             bad.append(f'附录B6 job/step 的 name 不是中文：{value!r}')
+
+    # 6b 每个 step 都必须有 name：禁止 `- uses:` / `- run:` 裸起头（附录 B 新规加严）
+    for i, line in enumerate(lines):
+        if re.match(r'^      - (uses|run):', line):
+            bad.append(f'附录B6 第 {i + 1} 行步骤没有 name：{line.strip()[:60]}')
+
+    # 6c 每个 job 都必须有 name
+    for i, start in enumerate(job_starts):
+        end = job_starts[i + 1] if i + 1 < len(job_starts) else len(lines)
+        block = lines[start:end]
+        if not any(re.match(r'^    name:\s*\S', b) for b in block):
+            bad.append(f'附录B6 job `{job_names[i]}` 没有 name')
 
     # 7 产物三件套
     uploads = [m.start() for m in re.finditer(r'uses:\s*actions/upload-artifact@', text)]
@@ -127,6 +142,11 @@ def check_file(path: Path) -> list[str]:
         ver = ref.rsplit('@', 1)[1]
         if not SHA.match(ver):
             bad.append(f'附录B8 uses 未钉 40 位 SHA：{ref}（应写成 action@<commit-sha>  # vN）')
+
+    # 9 失败时步骤摘要固定三行：结论、命令、摘录
+    if re.search(r'if:\s*failure\(\)', text):
+        if not all(k in text for k in ('结论：', '命令：', '摘录：')):
+            bad.append('附录B9 有 if: failure() 步骤，但缺「结论／命令／摘录」三行摘要')
 
     return bad
 
