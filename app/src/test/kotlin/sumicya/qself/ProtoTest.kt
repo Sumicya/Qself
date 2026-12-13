@@ -291,6 +291,32 @@ class ProtoTest {
         assertEquals(1500f - 40f, floatingRunAvatarTop(1400f, 1500f, 0f, 2000f, 40f, 8f))
     }
 
+    @Test fun avatarCornerOnlyUsUpToTheFullMark() {
+        // 满档＝正圆，让 QQ 原生圆形路径画；0..49 才是我们的圆角裁剪。
+        assertTrue(avatarCornerActive(0))
+        assertTrue(avatarCornerActive(34))
+        assertTrue(avatarCornerActive(49))
+        assertFalse(avatarCornerActive(AVATAR_RADIUS_FULL))
+        assertFalse(avatarCornerActive(51))
+        // 裁剪值本身仍按百分比算，满档是短边一半（正圆）。
+        assertEquals(0, avatarCorner(40, 0))
+        assertEquals(13, avatarCorner(40, 34))
+        assertEquals(20, avatarCorner(40, AVATAR_RADIUS_FULL))
+    }
+
+    @Test fun qqEchoingOurOwnHideIsNotANativeVisibility() {
+        // 我们占着隐藏 + 视图上就是隐藏 + QQ 回报隐藏 = 回声，不许记成原生值。
+        assertTrue(isEchoOfOurHide(android.view.View.INVISIBLE, android.view.View.INVISIBLE, android.view.View.INVISIBLE))
+        // 我们没占隐藏：QQ 说隐藏就是它自己的决定。
+        assertFalse(isEchoOfOurHide(null, android.view.View.INVISIBLE, android.view.View.INVISIBLE))
+        // 视图已经可见：QQ 这次是在真的改状态。
+        assertFalse(isEchoOfOurHide(android.view.View.INVISIBLE, android.view.View.VISIBLE, android.view.View.VISIBLE))
+        // 视图还没有（未 attach）：按 QQ 说的记，不猜。
+        assertFalse(isEchoOfOurHide(android.view.View.INVISIBLE, null, android.view.View.INVISIBLE))
+        // 非隐藏值永远不是回声。
+        assertFalse(isEchoOfOurHide(android.view.View.INVISIBLE, android.view.View.INVISIBLE, android.view.View.GONE))
+    }
+
     @Test fun visibilityWeWroteOurselvesIsNotNativeHidden() {
         // releasedRunVisibility 的口径：复用行把我们自己写的 INVISIBLE(4) 带回来时按可见(0)处理；
         // 真·原生 GONE(8) 是 QQ 自己的决定，原样保留，不许被我们点亮。

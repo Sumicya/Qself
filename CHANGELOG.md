@@ -1,3 +1,36 @@
+## 26.12.11（第十三版：头像状态机根治——自查出八条，全部从真码坐实）
+
+主人：「头像一堆bug 其他自查」。不问症状，从真码逐行判读，八条全部定位到具体调用链：
+
+1. **全组头像一起冒（头号）**：`capture()` 每轮重绑都 `run.layout?.dispose()`，而 `dispose()` 里调
+   `restore()` → `apply(false,false)` → 所有头像 `restore()` 写成 **VISIBLE**；新 `RunVisibility`
+   随即把这个伪造值读成 `native`。于是每个续条行原生头像被点亮，浮绘再叠一颗。
+   修：`dispose()` 改为**拆账不动视图**（新增 `release()`），真还原另开 `releaseToNative()`。
+2. **`releasedRunVisibility` 洗毒**：`apply(null)` 无条件 `native = releasedRunVisibility(native)`，
+   凡 INVISIBLE 一律洗成 VISIBLE。修：只在「我们确实占着 + 最后一次是我们写的」时才洗。
+3. **QQ 回声被当原生值**：`receive()` 把 QQ 传回的隐藏原样记进 `native`——那值往往就是我们刚写下去的。
+   修：新增纯函数 `isEchoOfOurHide()`，回声不改 `native`，五条断言钉住。
+4. **拆账记录丢失**：`release()` 摘表后下一轮读不到 `lastWritten`，分不清谁写的 INVISIBLE。
+   修：新增 `releasedVisibilities`（弱键 + 仅在我们占着隐藏时留），构造时继承。
+5. **重复还原**：`capture()` 里 `unbind` 已 restore 过，紧跟的 `dispose` 又还原一遍，
+   气泡保存值被二次覆盖。修：先摘账再判 `holds()`，只在无人挂时补 dispose。
+6. **源闪断→组首头像闪**：浮绘源只取组尾行，取不到就空一帧而 `merged` 分支又只 restore 组首。
+   修：按「组尾→离组尾最近」兜底取源（位置只由组边界定，换行不跳）；`image.visibility == GONE` 才跳过。
+7. **兜底面画了别人的头像**：`dropped()` 把已复用行的面存进 `lastFaces`，下一帧兜底就把**别人的头像**
+   画到本组底部。修：新增 `Face.groupIsStillCurrent()`，只留仍属本组的。
+8. **三处 `restore()` 误用**：`refresh()` 失效行、`regroup()` 无效行、`RunAvatars.dispose()` 都走还原。
+   修：分别为 `releaseToNative()`（真还原）与 `dispose()`（拆账）；`RunLayout.restore()` 整个删除，
+   杜绝再被当成「重置」乱调。
+
+顺带：
+- `RunFloat.draw()` 每帧每头像扫全表判活（O(行×头像)）→ 采样时一次性标 `alive`，绘制只读标记。
+- `drawable` 为空不再 fallback 到 `view.draw()`（注释自己写着那是叠影源）。
+- 气泡圆角双默认值真正统一：删掉我上一版误加的 `Miuix.BUBBLE_CORNER_DP(17)`，
+  回到测试钉住的 `Miuix.CARD_DP(18)`（既有断言写明「17 无依据」）。
+- 头像圆角满档 50 的名分：新增 `AVATAR_RADIUS_FULL` 与 `avatarCornerActive()`，替掉六处裸 `< 50`。
+
+测试 102→104（新增居底判据、回声判定、满档语义）。`check.sh` 104 passed；deadcode 问题 0 处。
+
 ## 26.12.11（第十二版：拍板落地——头像三症状修复 + 气泡四层归一）
 
 主人答复：「可以 免你全部检讨 做吧」——设计稿拍板、172 篇检讨**全免**（欠史留档不抹，账面记 0）。

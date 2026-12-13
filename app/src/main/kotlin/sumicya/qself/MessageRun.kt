@@ -78,7 +78,8 @@ internal fun compactMessageTop(original: Int, continued: Boolean, density: Float
 // 谁读谁负责默认值与夹取范围，设置页只管把数写进 store。
 internal const val BUBBLE_CORNER = "bubble_corner_dp"
 internal const val BUBBLE_PADDING = "bubble_padding_dp"
-internal fun bubbleCornerDp(): Float = (store()?.getInt(BUBBLE_CORNER, Miuix.CARD_DP.toInt()) ?: Miuix.CARD_DP.toInt()).coerceIn(0, 32).toFloat()
+internal fun bubbleCornerDp(): Float =
+    (store()?.getInt(BUBBLE_CORNER, Miuix.CARD_DP.toInt()) ?: Miuix.CARD_DP.toInt()).coerceIn(0, 32).toFloat()
 internal fun bubblePaddingDp(): Float = (store()?.getInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt()) ?: Miuix.BUBBLE_PAD_DP.toInt()).coerceIn(0, 16).toFloat()
 
 internal data class BubbleCornerRadii(val topLeft: Int, val topRight: Int, val bottomRight: Int, val bottomLeft: Int)
@@ -858,22 +859,67 @@ internal fun runVisibility(native: Int, override: Int?): Int =
 /** 复用的行会把上一轮我们自己写的 INVISIBLE 当成原生状态带回来；松手时按可见处理，否则新消息永远没有头像。 */
 internal fun releasedRunVisibility(native: Int): Int = if (native == View.INVISIBLE) View.VISIBLE else native
 
+/**
+ * 这次 `setVisibility` 是不是 QQ 在「回声」我们自己写下的隐藏。
+ *
+ * 三个条件同时成立才算：我们正占着隐藏、视图上现在也正是隐藏、QQ 传来的值还是隐藏。
+ * 这时它只是把我们的值原样报回来，**不能**记成原生状态——否则 `native` 被污染成
+ * 「本来就要藏」，松手时 [releasedRunVisibility] 会把整组头像点亮。
+ */
+internal fun isEchoOfOurHide(override: Int?, shown: Int?, value: Int): Boolean =
+    override == View.INVISIBLE && shown == View.INVISIBLE && value == View.INVISIBLE
+
 private val runMeasurements = WeakHashMap<View, WeakReference<RunBinding>>()
 private val runVisibilities = WeakHashMap<View, RunVisibility>()
+/**
+ * 已拆账、但视图上还留着我们写的 INVISIBLE 的记录：下一轮 [RunVisibility] 靠它分清谁写的。
+ *
+ * 存 [Recording] 而不是直接存 [RunVisibility]：弱键回收后要能从 [Recording.gone] 看出「视图没了」，
+ * 不能把一份没有视图的记录当成「还占着 INVISIBLE」继续传给下一轮。
+ */
+private val releasedVisibilities = WeakHashMap<View, Recording>()
+private class Recording(val owner: RunVisibility)
 internal class RunVisibility(view: View) {
     private val view = WeakReference(view)
     /** 上一轮登记（同一视图）留给我们的「最后写入值」：用来分辨这 INVISIBLE 是谁写的。 */
-    private var lastWritten: Int? = runVisibilities[view]?.lastWritten
-    var native: Int = if (view.visibility == View.INVISIBLE && lastWritten == View.INVISIBLE)
-        View.VISIBLE else runVisibilities[view]?.native ?: view.visibility
+    private var lastWritten: Int? = (runVisibilities[view] ?: releasedVisibilities.remove(view)?.owner)?.lastWritten
+    /** 上一轮是否正占着 INVISIBLE（拆账时留下的记录）：是则视图上的 INVISIBLE 算我们写的。 */
+    private val inheritedInvisible = lastWritten == View.INVISIBLE
+    /**
+     * 此刻这个视图本来的可见性。视图上若挂着 `INVISIBLE` 而我们记着「是最后一次写的是 INVISIBLE」，
+     * 那就是我们自己写的，原值应当按 VISIBLE 记；否则它可能来自 QQ 自己的一次异步刷新 ——
+     * 那种情况**原样保留**。以前无差别把 INVISIBLE 当 VISIBLE，会把 QQ 主动藏掉的头像永久点亮。
+     */
+    var native: Int = runVisibilities[view]?.native
+        ?: if (view.visibility == View.INVISIBLE && inheritedInvisible) View.VISIBLE else view.visibility
     private var override: Int? = null
     var writing = false
     init { runVisibilities[view] = this }
-    fun receive(value: Int): Int { native = value; return runVisibility(native, override) }
+    /**
+     * QQ 自己调 `setVisibility`。
+     *
+     * 关键在「这值是谁写的」：QQ 内部大量路径是 `if (x) setVisibility(VISIBLE) else setVisibility(GONE)`，
+     * 它读到的「旧值」往往是我们刚写下的 INVISIBLE。把它当原生值记下来，`native` 就被污染成
+     * 「用户/QQ 本来就要藏」——松手时 [releasedRunVisibility] 再把它点亮，整组头像一起冒出来。
+     *
+     * 口径：我们正占着 INVISIBLE 且视图上仍是 INVISIBLE 时，这次回调视为 QQ 在回应我们的写入，
+     * **不改 `native`**；其余情况（我们没占，或视图已被 QQ 改成别的值）按 QQ 说的记。
+     */
+    fun receive(value: Int): Int {
+        val echo = isEchoOfOurHide(override, view.get()?.visibility, value)
+        if (!echo) native = value
+        return runVisibility(native, override)
+    }
     /** 这个视图现在不可见，是不是我们自己写的。真·原生藏（QQ 本来就没有头像）不该被当成可画源。 */
     val hiddenByUs: Boolean get() = override == View.INVISIBLE || lastWritten == View.INVISIBLE
     fun apply(value: Int?) {
-        if (value == null && override == View.INVISIBLE) native = releasedRunVisibility(native)
+        // 只在我们**确实占着**隐藏、且视图上那个 INVISIBLE 是**我们写的**时，才把原值恢复成可见。
+        // 以前无条件 releasedRunVisibility(native)：native 只要曾是 INVISIBLE 就被洗成 VISIBLE，
+        // 于是 QQ 自己藏掉的头像被我们永久点亮，而且这个 VISIBLE 还会被下一轮当成「原生值」继承下去
+        //（capture→dispose→recreate 每轮都洗一次）——整组每行冒头像就是这么来的。
+        if (value == null && override == View.INVISIBLE && lastWritten == View.INVISIBLE) {
+            native = releasedRunVisibility(native)
+        }
         override = value
         view.get()?.let {
             val target = runVisibility(native, override)
@@ -883,9 +929,34 @@ internal class RunVisibility(view: View) {
             }
         }
     }
-    fun dispose() {
+    /**
+     * 拆账：从登记表摘掉自己，**不碰视图可见性**，「谁还占着 INVISIBLE」这件事要留给下一轮。
+     *
+     * 表按视图存、一个视图只留一个主人；但下一轮接管时 `lastWritten` 得读得到，
+     * 否则它会把我们写的 INVISIBLE 误当成 QQ 自己藏的（或反过来洗成 VISIBLE）。所以摘表之前
+     * 把本对象挂进 `releasedVisibilities`，下一轮构造时优先从那里继承。
+     */
+    fun release() {
+        val key = view.get()
+        if (key == null || runVisibilities[key] !== this) return
+        // 只在「我们确实占着 INVISIBLE 且视图上仍是 INVISIBLE」时才留记录：
+        // 这时下一轮必须知道这 INVISIBLE 是我们写的（否则会当成 QQ 自己藏的、或洗成 VISIBLE）。
+        if (override == View.INVISIBLE && key.visibility == View.INVISIBLE) {
+            releasedVisibilities[key] = Recording(this)
+            if (releasedVisibilities.size > 128) {
+                releasedVisibilities.entries.removeAll { (k, _) -> !k.isAttachedToWindow }
+            }
+        } else if (releasedVisibilities[key]?.owner === this) {
+            releasedVisibilities.remove(key)
+        }
+        runVisibilities.remove(key)
+        override = null
+    }
+
+    /** 真还原（关功能/重置）：把我们写的可见性还回原值，再拆账。 */
+    fun restoreAndRelease() {
         apply(null)
-        view.get()?.let { if (runVisibilities[it] === this) runVisibilities.remove(it) }
+        release()
     }
 }
 internal class RunAvatar(container: View, image: View) {
@@ -923,13 +994,34 @@ private class RunLayout(val avatars: List<RunAvatar>, nicks: List<View>, content
         val bubbleOn = on("气泡统一")
         bubbles.forEach { it.apply(self, compact, continues, bubbleOn) }
     }
-    fun restore() = apply(false, false)
-    fun dispose() {
-        restore()
+    // 没有 restore()：以前它等于 apply(false,false)，被当成「重置」乱调，每调一次就把
+    // 全组头像点亮（见 dispose 注释）。真还原只有 releaseToNative()，拆账只有 dispose()。
+
+    /**
+     * 真还原 + 摘账：把头像/昵称的可见性写回原值，再把登记表里的条目清掉。
+     * 只给「整项关闭 / 重置」用；行复用与重绑一律走 [dispose]（拆账不动视图）。
+     */
+    fun releaseToNative() {
         rowGeometry?.restore()
         bubbles.forEach { it.restore() }
-        avatars.forEach { it.visibility.dispose() }
-        nicks.forEach { it.dispose() }
+        avatars.forEach { it.visibility.restoreAndRelease() }
+        nicks.forEach { it.restoreAndRelease() }
+        root.get()?.let { if (runMeasurements[it]?.get()?.layout === this) runMeasurements.remove(it) }
+    }
+
+    /**
+     * 拆账：释放登记、不动头像可见性。
+     *
+     * 这里曾经调 [restore]，于是 `capture()` 每次重绑（滚动、正文异步更新、组件重扫）
+     * 都先把组里所有头像写成 VISIBLE，再由新 `RunVisibility` 读回 `native = VISIBLE`。
+     * 净效果：每个续条行的原生头像都被点亮，而浮绘又在组底画一颗 —— 屏幕上就是一头像一摞。
+     * 拆账不是还原：可见性由下一次 [apply] 按本帧的 `continues` 重算。
+     */
+    fun dispose() {
+        rowGeometry?.restore()
+        bubbles.forEach { it.restore() }
+        avatars.forEach { it.visibility.release() }
+        nicks.forEach { it.release() }
         root.get()?.let { if (runMeasurements[it]?.get()?.layout === this) runMeasurements.remove(it) }
     }
 }
@@ -985,8 +1077,17 @@ fun groupRuns() {
             }
         }
         fun capture(binder: Any, row: View, run: RunBinding) {
-            // 先释放上一轮绑定留下的 RunLayout，避免新 RunVisibility 把已被隐藏的 INVISIBLE/GONE 误存成 native。
-            run.layout?.dispose()
+            // 先摘账再拆旧布局。顺序反了会出两种病：
+            //  1) RunAvatars.rows 仍握着旧 RunLayout，下一次 bind 判定「layout 变了」走 unbind→state.detach()，
+            //     把已拆过账的旧布局再 restore 一次（气泡/昵称的保存值早被新一轮覆盖）；
+            //  2) 旧布局的 avatar 登记残留在浮绘里，与新登记指向同一批视图，一帧画两颗。
+            // unbind(row) 已经把这个 run 的旧布局摘账并 restore 过；这里再 dispose 一遍就是重复还原：
+            // bubble 的保存值会以「第一次还原后的状态」为基准被覆盖，第二次再也还不回去。
+            // 所以只在旧布局**没挂在任何行上**时才补一次 dispose（例如行刚被复用走、登记已空）。
+            // 先摘账，再看这个旧布局是否还有别的行挂着（同一 layout 不该被两行共用，但复用竞态下可能）。
+            unbind(row)
+            val stillBound = runAvatars.values.any { it.holds(run) }
+            if (!stillBound) run.layout?.dispose()
             run.layout = runCatching {
                 scan.run(binder)
                 val avatars = scan.avatars
@@ -1136,7 +1237,9 @@ fun groupRuns() {
                 val msgType = msgRecordOf(currentItem)?.get("msgType") as? Int
                 val isGrayTip = msgType != null && (msgType == 5 || msgType == 29)
                 run.valid = index >= 0 && currentItem != null && !isGrayTip
-                if (!run.valid) { run.layout?.restore(); continue }
+                // 消息从快照里消失（撤回/删除/换会话）：拆账，但**不能** restore——
+                // restore 会把我们藏的全组头像点亮，屏幕上就是这个会话每行都冒出头像。
+                if (!run.valid) { run.layout?.dispose(); continue }
                 run.item = currentItem!!
                 run.index = index
                 val start = starts.start(index) { i -> follows(list[i - 1], list[i]) }
@@ -1219,7 +1322,8 @@ fun groupRuns() {
 private class RunRow(val run: RunBinding, val layout: RunLayout) {
     val group get() = run.group
     val continued get() = run.continued
-    fun restore() = layout.dispose()
+    /** 拆账（不是还原视图）：可见性交给下一次 apply 按 continues 重算。 */
+    fun detach() = layout.dispose()
 }
 
 /**
@@ -1237,7 +1341,7 @@ private class RunAvatars(private val host: ViewGroup) {
     fun unbind(row: View) {
         val state = rows.remove(row) ?: return
         float.dropped(state)
-        state.restore()
+        state.detach()
     }
     fun bind(row: View, run: RunBinding) {
         if (rows[row]?.run === run && rows[row]?.layout === run.layout) return
@@ -1250,15 +1354,24 @@ private class RunAvatars(private val host: ViewGroup) {
     }
     fun refresh() {
         val enabled = on("连发合并")
-        rows.values.forEach { if (it.run.valid) it.layout.apply(it.continued, enabled) else it.layout.restore() }
+        // 有效行按当前开关重算即可（enabled=false 时 apply 本身就等于全还原）。
+        // 失效行要真还原：它已经从快照里消失，这一行马上会被复用去显示别的消息，
+        // 留着我们写的 INVISIBLE 会让新消息一进来就没头像。
+        rows.values.forEach {
+            if (it.run.valid) it.layout.apply(it.continued, enabled) else it.layout.releaseToNative()
+        }
         float.notifyAvatarUpdated()
     }
     fun dispose() {
         float.dispose()
-        rows.values.forEach { it.restore() }
+        // 这里是「关功能 / 退出聊天 / 重置」：把视图真还原给 QQ，而不是只拆账。
+        rows.values.forEach { it.layout.releaseToNative() }
         rows.clear()
     }
     fun touch(event: MotionEvent): Boolean = float.touch(event)
+
+    /** 这一行登记是否还挂着指定的 run（用于判断旧布局是否已被摘干净）。 */
+    fun holds(run: RunBinding): Boolean = rows.values.any { it.run === run }
 }
 
 /**
@@ -1270,7 +1383,16 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
     private class Face(val group: RunKey, val binding: RunBinding, val view: View, val target: View,
         val matrix: Matrix, val toTarget: Matrix, val rect: RectF, val dy: Float,
         /** 这一帧算出的位置被夹在本组范围内（贴住组首或组底），不是真正的「居底」，不参与偏差告警。 */
-        val clamped: Boolean = false)
+        val clamped: Boolean = false,
+        /** 本帧采样时确认过：绑定仍有效、视图仍挂着。绘制只读它，不再每帧扫全表。 */
+        var alive: Boolean = true) {
+        /**
+         * 这个面还能不能代表它那一组：绑定分组没变、这颗图仍登记在绑定里。
+         * 行被复用走之后绑定会指向别的消息，这里就会是 false。
+         */
+        fun groupIsStillCurrent(): Boolean = binding.valid && binding.group == group &&
+            binding.layout?.avatars?.any { it.image.get() === view && it.container.get() === target } == true
+    }
 
     private val rows get() = source()
     private var faces = emptyList<Face>()
@@ -1304,7 +1426,10 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
         // 只摘掉这一行的面，不动 viewport、不按摘后的列表重排：滚动中一行被复用走，
         // 其余组的头像位置仍由下一帧按本组边界重算，这里先缩帧能避免「跳一下再回来」。
         // 被摘的组记下最后一帧：rebind 到下一行时从同一位置接着画，不出现「空一帧」的消失。
-        for (face in faces) if (face.target in containers) lastFaces[face.group] = face
+        // 记「这一组最后画过的那一面」是为了换源时无缝续上，但被复用走的行**已经属于别的消息**：
+        // 它的 image/container 现在画的是另一个人的头像。所以只在视图仍挂在同一组时才留，
+        // 否则下一帧兜底会把别人的头像画到本组底部——那条「头像错乱」就是这么来的。
+        for (face in faces) if (face.target in containers && face.groupIsStillCurrent()) lastFaces[face.group] = face
         if (lastFaces.size > 32) lastFaces.keys.retainAll(groups.keys)
         faces = faces.filterNot { it.target in containers }
         invalidateSelf()
@@ -1335,6 +1460,16 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
     private fun commitFrame(next: List<Face>, clip: Rect) {
         // 改 Kotlin 坐标不会让硬件 overlay 的 display list 自动失效，必须显式提交重绘；
         // 只在几何/内容变化时失效，静止时不制造无穷刷新循环。
+        // 采样阶段本来就有整张登记表，这里一次性判活，绘制阶段只读标记。
+        for (face in next) {
+            face.alive = face.binding.valid && face.binding.group == face.group &&
+                face.view.isAttachedToWindow && face.target.isAttachedToWindow &&
+                rows.values.any { state ->
+                    state.run === face.binding && state.layout.avatars.any {
+                        it.image.get() === face.view && it.container.get() === face.target
+                    }
+                }
+        }
         val changed = viewport != clip || next.size != faces.size || next.indices.any { i ->
             val old = faces[i]; val new = next[i]
             old.view !== new.view || old.target !== new.target || old.binding !== new.binding ||
@@ -1424,13 +1559,19 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 ?: group.maxByOrNull { bottoms[it] ?: Float.NEGATIVE_INFINITY }
             var face: Face? = null
             var anchorBottom = Float.NaN
-            for (avatar in tail?.layout?.avatars.orEmpty()) {
+            // 源从组尾行取；组尾这一帧拿不出可画的头像时，按「离组尾最近且可画」的行兜底。
+            // 只从组尾取、拿不到就空一帧的话，组首原生头像会在「藏/亮」之间闪，
+            // 而位置本来就只由组边界决定，换行取源不会让头像跳。
+            val sourceRows = listOfNotNull(tail) + group.asReversed().filter { it !== tail }
+            src@ for (state in sourceRows) for (avatar in state.layout.avatars) {
                 // 浮绘直接画 ImageView 的 drawable，不需要容器可见；只有「真·原生藏」（QQ 本来就不给这颗头像）
                 // 才不该拿来当源。以前这里读 native==VISIBLE，而我们自己刚把续条头像写成 INVISIBLE，
                 // 下一帧 native 就跟着变成 INVISIBLE —— 组底那颗浮绘头像于是整颗消失（症状②）。
                 if (avatar.visibility.native != View.VISIBLE && !avatar.visibility.hiddenByUs) continue
                 val image = avatar.image.get() ?: continue
-                if (image.visibility != View.VISIBLE) continue
+                // ImageView 自己也可能是 GONE（QQ 异步收合头像位）。那说明这一行此刻没有图可画，
+                // 换下一行兜底；但 INVISIBLE 的图仍可画（浮绘不依赖视图可见性），继续用。
+                if (image.visibility == View.GONE) continue
                 val container = avatar.container.get() ?: continue
                 val matrix = inHost(image)
                 val rect = rectangle(image, matrix) ?: continue
@@ -1444,11 +1585,11 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 val inverse = Matrix()
                 if (!targetMatrix.invert(inverse)) continue
                 rect.offset(0f, delta)
-                val binding = group.first { state -> avatar in state.layout.avatars }.run
+                val binding = group.first { owner -> avatar in owner.layout.avatars }.run
                 face = Face(key, binding, image, container, matrix, inverse, rect, delta, clamped)
                 lastFaces.remove(key)
                 anchorBottom = minOf(groupBottom, safeBottom - 2 * host.dp)
-                break
+                break@src
             }
             if (face == null && merged) {
                 // 正文异步切换的一帧：这一帧暂时选不出源（组尾行未绑好、正文正在改高）。
@@ -1510,6 +1651,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
     }
 
     // RecyclerView 可在两次 pre-draw 之间重绑；绘制与每个触摸事件都核对绑定身份。
+    /** 触摸这类低频路径仍用它做即时判定（不依赖上一帧的采样标记）。 */
     private fun isCurrent(face: Face): Boolean = face.binding.valid && face.binding.group == face.group &&
         face.view.isAttachedToWindow && face.target.isAttachedToWindow && rows.values.any { state ->
             state.run === face.binding && state.layout.avatars.any {
@@ -1522,7 +1664,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
         val roundOn = on("头像圆角")
         val pct = (store()?.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT) ?: Miuix.AVATAR_RADIUS_PERCENT).coerceAtLeast(0)
         for (face in faces) {
-            if (!isCurrent(face)) continue
+            if (!face.alive || !face.view.isAttachedToWindow || !face.target.isAttachedToWindow) continue
             val save = canvas.save()
             canvas.clipRect(viewport)
             canvas.concat(face.matrix)
@@ -1539,7 +1681,9 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
             // display list，遮罩层上就可能带出上一帧的内容（叠影、亮度不对）。ImageView 的画法本来就是
             // 「按自己坐标空间画 drawable」，这里照做，裁剪与圆角已经在上面设好。
             val drawable = (face.view as? android.widget.ImageView)?.drawable
-            if (drawable != null) drawable.draw(canvas) else face.view.draw(canvas)
+            // 没有 drawable 就这一帧不画：fallback 到 view.draw() 会回放它自己的 display list，
+            // 正是遮罩层叠影的来源（这行注释上面已经写明）。宁可空一帧，不要鬼影。
+            drawable?.draw(canvas)
             canvas.restoreToCount(save)
         }
     }
@@ -1641,10 +1785,14 @@ fun refreshChatLayout() {
 }
 
 fun resetChatLayout() {
+    // 关功能是「真还原」：先把每行登记里的头像/昵称可见性写回原值，再拆表。
+    // 只 dispose（拆账不动视图）会让关掉开关后头像仍然缺席——那些 INVISIBLE 是我们写的。
     runAvatars.values.forEach { it.dispose() }
     pendingAttachments.entries.toList().forEach { (view, listener) -> view.removeOnAttachStateChangeListener(listener) }
-    pendingRun.values.forEach { it.layout?.dispose() }
-    runAvatars.clear(); pendingRun.clear(); runIndexes.clear(); pendingAttachments.clear(); runVisibilities.clear(); runMeasurements.clear(); bindingRun.remove()
+    // pendingRun 里可能还有没进 runAvatars 登记的行（刚绑上、还没 attach）：同样真还原。
+    pendingRun.values.forEach { it.layout?.releaseToNative() }
+    runAvatars.clear(); pendingRun.clear(); runIndexes.clear(); pendingAttachments.clear()
+    runVisibilities.clear(); releasedVisibilities.clear(); runMeasurements.clear(); bindingRun.remove()
 }
 
 /**
