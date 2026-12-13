@@ -1,3 +1,23 @@
+## 26.12.11（第十四版：附录 B 硬项归位——清理同组、uses 钉 SHA、字段自检上手）
+
+主人给六仓硬项表，Qself 有三处要处置。复核后**两处实况比表上更好、一处是真缺口**：
+
+- **盲区 json**（表记「缺」）：实测**在**——`tools/blindspots.json`，三类键齐全
+  （excluded 3／deferred 2／open_questions 7），`deadcode.py` 里校验三栏、非空、path 必须真存在，
+  已接本地 check.sh 与 CI。表上这条与仓内实况不符，按实况报。
+- **清理不在 tools**（表记「不在」）：实测**在**——`tools/cleanup.py`，CI 清理 job 就在调。
+- **8 个裸 uses**：实测 **6 条**（`grep -c 'uses:'`＝6），与表上 8 条不符，按实测报。
+  已全部钉 40 位 commit SHA（`gradle/actions` 的 `v6` 是 annotated tag，解引用到 `e8fca55…`）。
+- **真缺口（附录 B「清理 job：同组」）**：原为 `qself-build` + `qself-cleanup` 两个组。
+  不同组会在构建未结束时跑清理，把本次刚上传的产物当「过期」删掉。已并成 `qself-build`。
+- **补附录 B 其余字段**：两个 job 缺中文 `name`（现有「出包」「清理」）、6 个 uses 步骤补中文步骤名。
+
+**新增 `tools/workflow_check.py`**：把附录 B 十二条落成断言（name 同文件名／开头注释／SEGMENTS 与
+CLEANUP_APPLY／每 job 并发组与 cancel-in-progress／清理 job 三件／name 中文／产物三件套／uses 钉 SHA），
+接进 `tools/check.sh` 与 CI。**反向验证**：临时造一份违规工作流，12 处全被点名（不是空转）。
+
+`check.sh` 104 tests 通过、deadcode 问题 0 处、附录 B 自查通过。
+
 ## 26.12.11（第十三版：头像状态机根治——自查出八条，全部从真码坐实）
 
 主人：「头像一堆bug 其他自查」。不问症状，从真码逐行判读，八条全部定位到具体调用链：

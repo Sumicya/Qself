@@ -154,7 +154,10 @@ tools/symbols.txt    落点表：代码依赖的每一个名字
 tools/dexcheck.py    拿真 dex 逐条核落点，顺带 lint 源码里没登记的名字
 tools/ui_paths.py    真包字段读写与调用边；只做静态核对
 tools/dexq.py        最小反汇编器：按签名找落点（上游用 DexKit 在运行时搜，这里离线搜）
-tools/check.sh       无 SDK 时的类型检查 + 跑 ProtoTest
+tools/check.sh       无 SDK 时的类型检查 + 跑 ProtoTest，并串上下面几项静态检查
+tools/workflow_check.py  附录 B 工作流字段自检（name/注释/env/并发组/清理 job/中文名/三件套/uses 钉 SHA）
+tools/deadcode.py    标识符只出现一次、import 没人用、prefs 键单面、盲区清单格式
+tools/blindspots.json    盲区清单：excluded/deferred/open_questions 三类，path 必须真存在
 tools/check-shaders.sh + check_kernel_shaders.py   用 Skia 138 CPU 编译五份移植着色器（不是设备验收）
 ```
 

@@ -19,22 +19,27 @@ env:
 
 jobs:
   build:
+    name: 出包
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     concurrency:
       group: qself-build
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - name: 取代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: 装 JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v4
+      - name: 装 Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd  # v4
         with:
           packages: 'platform-tools'
       - run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v6
+      - name: 装 Gradle 缓存
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6
       - name: 拼出真 QQ 包
         run: |
           git clone -q --depth 1 https://github.com/Sumicya/qqapk qq
@@ -46,6 +51,7 @@ jobs:
           python3 tools/number_source.py --self-test
           python3 tools/dexcheck.py --apk qq.apk --lint app/src/main/kotlin --quiet
           python3 tools/ui_paths.py qq.apk
+          python3 tools/workflow_check.py
           python3 -m unittest discover -s app/src/test/python -p 'test_*.py'
       - name: Skia CPU 编译五份移植着色器（不是设备验收）
         run: bash tools/check-shaders.sh
@@ -108,7 +114,8 @@ jobs:
           for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
           if unzip -l "$APK" | grep -q 'assets/xposed_init'; then echo 'legacy entry packaged' >&2; exit 1; fi
           sha256sum "$APK"
-      - uses: actions/upload-artifact@v7
+      - name: 上传产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: Qself-${{ env.QSELF_VERSION }}
           path: app/build/outputs/apk/debug/Qself-${{ env.QSELF_VERSION }}.apk
@@ -117,19 +124,23 @@ jobs:
           retention-days: 5
 
   cleanup-artifacts:
+    name: 清理
     needs: build
     # 构建红了也照常清理：失败运行同样占号、同样计入保留上限。
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
-      group: qself-cleanup
+      # 附录 B：清理 job 与构建**同组**。不同组会在构建还没结束时就跑清理，
+      # 把本次刚上传的产物当成「过期」删掉；同组保证串行。
+      group: qself-build
       cancel-in-progress: false
     permissions:
       actions: write
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - name: 取代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - name: 按五条判据清理产物与运行记录
         env:
           GH_TOKEN: ${{ github.token }}

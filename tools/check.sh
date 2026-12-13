@@ -81,6 +81,9 @@ echo "compiled: $(find "$T/t/sumicya/qself" -type f -name '*.class' | wc -l) cla
 java -cp "$T/t:$T/kotlinc/lib/kotlin-stdlib.jar:$T/android.jar" RunKt
 # 残留扫描：声明没人用、import 没人提、prefs 键只有一面，一律当失败——这类东西编译器不报。
 python3 "$R/tools/deadcode.py"
+# 附录 B 工作流字段：name/注释/env/并发组/清理 job/中文名/产物三件套/uses 钉 SHA。
+# 这些字段漂了不影响编译，只影响出包与清理的正确性，所以必须单独查。
+python3 "$R/tools/workflow_check.py"
 # 数字来源检查的自检：四组造反例必须全部命中，证明它不是在空转。
 python3 "$R/tools/number_source.py" --self-test
 # 重写不变量：拿 HEAD 的源码当基准，比工作树。少了任何一个 QQ 名字/字段/键就红。
