@@ -63,47 +63,66 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          # §13：号源是产物内容不是运行次数。本仓的号只写进 versionName，不进任何源码或资源，
+          # 所以产物内容＝构建输入内容，用 tools/version_source.py 按固定顺序哈希。
+          SOURCE=$(python3 tools/version_source.py | tail -1)
+          echo "号源=$SOURCE"
           gh api "repos/$REPO/actions/artifacts?per_page=100" > arts.json
-          python3 - <<'PY'
-          import json, os, re, sys
+          SOURCE="$SOURCE" python3 - <<'PY'
+          import json, os, re, subprocess, sys, zipfile
           from datetime import datetime, timedelta, timezone
 
           TZ = timezone(timedelta(hours=8))
           repo = os.environ["REPO"]
+          source = os.environ["SOURCE"]
           arts = json.load(open("arts.json"))["artifacts"]
-
-          today = f"{datetime.now(TZ).year % 100}.{datetime.now(TZ).month}.{datetime.now(TZ).day}"
+          now = datetime.now(TZ)
+          today = f"{now.year % 100}.{now.month}.{now.day}"
           pat = re.compile(
               r"^" + re.escape(repo.split("/")[-1]) +
               r"-(\d{2}\.\d{1,2}\.\d{1,2})\.([1-9]\d*)\.([1-9]\d*)$"
           )
-          # §13：号源只看产物名，不读运行历史。没有产物则当日号与总序号都从 1 起。
-          latest = None
+          live = []
           for a in arts:
               m = pat.match(a["name"])
               if not m or a.get("expired"):
                   continue
-              stamp = a.get("created_at") or ""
-              order = (stamp, int(m.group(3)))
-              if latest is None or order > latest[0]:
-                  latest = (order, m.group(1), int(m.group(2)), int(m.group(3)))
+              live.append((m.group(1), int(m.group(2)), int(m.group(3)), a["id"]))
+          live.sort(key=lambda t: (t[0], t[1]))
 
-          if latest is None:
-              daily, total = 1, 1
-              basis = "无现存产物，从 1 起"
+          def prev_source(art_id: int) -> str:
+              """最新产物 zip 里的 source.txt 就是它当时的号源指纹；取不到就当空串。"""
+              try:
+                  raw = subprocess.run(
+                      ["gh", "api", f"repos/{repo}/actions/artifacts/{art_id}/zip"],
+                      capture_output=True, check=True).stdout
+                  with open("/tmp/prev.zip", "wb") as f:
+                      f.write(raw)
+                  with zipfile.ZipFile("/tmp/prev.zip") as z:
+                      for name in z.namelist():
+                          if name.endswith("source.txt"):
+                              return z.read(name).decode().strip()
+              except Exception as exc:
+                  print(f"读上一轮号源失败（按变了处理）：{exc}")
+              return ""
+
+          if not live:
+              version, basis = f"{today}.1.1", "无现存产物，从 1 起"
           else:
-              _, day, prev_daily, prev_total = latest
-              daily = prev_daily + 1 if day == today else 1
-              total = prev_total + 1
-              basis = f"最新产物 {day}.{prev_daily}.{prev_total} → 当日号 {daily}、总序号 {total}"
-
-          version = f"{today}.{daily}.{total}"
+              day, daily, total, art_id = live[-1]
+              prev = prev_source(art_id)
+              if prev and prev == source:
+                  version = f"{day}.{daily}.{total}"
+                  basis = f"号源未变（{source[:12]}…），重用 {version}，不涨号"
+              else:
+                  version = f"{today}.{daily + 1 if day == today else 1}.{total + 1}"
+                  basis = f"号源变了（{source[:12]}…），涨号到 {version}"
           if not re.fullmatch(r"\d{2}\.(1[0-2]|[1-9])\.(3[01]|[12][0-9]|[1-9])\.([1-9]\d*)\.([1-9]\d*)", version):
               sys.exit(f"版本不合口径：{version}")
-          print(f"取号：HEAD SHA={os.environ.get('GITHUB_SHA', '')} run_id={os.environ['RUN_ID']} "
-                f"{basis} 版本={version}")
+          print(f"取号：HEAD SHA={os.environ.get('GITHUB_SHA', '')} run_id={os.environ['RUN_ID']} 号源={source} {basis}")
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write(f"QSELF_VERSION={version}\n")
+              env.write(f"QSELF_SOURCE={source}\n")
           PY
       - name: 测试与出包
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
@@ -113,11 +132,19 @@ jobs:
           for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
           if unzip -l "$APK" | grep -q 'assets/xposed_init'; then echo 'legacy entry packaged' >&2; exit 1; fi
           sha256sum "$APK"
+      - name: 写号源指纹伴生文件
+        run: |
+          # 与 APK 一起归档，供下一轮比对「号源有没有变」（§13 去掉本轮写入的号之后的面貌）。
+          mkdir -p app/build/outputs/apk/debug
+          printf '%s\n' "${{ env.QSELF_SOURCE }}" > app/build/outputs/apk/debug/source.txt
+          cat app/build/outputs/apk/debug/source.txt
       - name: 上传产物
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: Qself-${{ env.QSELF_VERSION }}
-          path: app/build/outputs/apk/debug/Qself-${{ env.QSELF_VERSION }}.apk
+          path: |
+            app/build/outputs/apk/debug/Qself-${{ env.QSELF_VERSION }}.apk
+            app/build/outputs/apk/debug/source.txt
           if-no-files-found: error
           overwrite: true
           retention-days: 5
