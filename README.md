@@ -96,7 +96,8 @@
 当前仓库不保存签名私钥；debug APK 使用 Android 默认 debug 签名，正式签名需由仓库外的安全签名环境提供。
 失败日志以 GitHub Actions 原始日志为准。
 本地没有 Android SDK 时用 `tools/check.sh` 做类型检查 + 跑 ProtoTest（第一次会拉工具链到 `~/.cache/qself-tc`）。
-版本号 `yy.m.d.当日序号.总序号`，总序号直接取本次运行的 `run_number` 原值（不是提交数，也不是 artifact 数），当日序号由同日运行的 `run_number` 差算出，整段由 `build.yml` 在 CI 里算。
+去号哈希可本地复算：`python3 tools/version_source.py digest <apk>`（含号会退出非 0）。
+版本号 `yy.m.d.当日号.总序号`，号源按 §13 是**去掉本轮写入的号之后当场 `sha256sum`**：取 APK（去掉二进制清单里的 `versionName`/`versionCode`）算去号哈希，与最新产物的去号哈希相同就重用该号、不涨号不出新包，不同才涨号。总序号＝最新产物名的总序号＋1，不读运行历史；没有产物从 1 起。整段由 `tools/version_source.py` 在 CI 里算（`candidate` 出候选号，`settle` 定出不出新包）。
 
 ### 核落点
 

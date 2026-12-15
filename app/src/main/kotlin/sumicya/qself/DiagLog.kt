@@ -308,7 +308,7 @@ private fun maybeAutoFlush(ctx: Context?) {
 fun buildFullDiagnosticReport(ctx: Context?, includeLogcat: Boolean = true): String = buildString(131072) {
     append("================================================================================\n")
     append("QQ Diagnostic Report\n")
-    append("Version      : ").append(BuildConfig.VERSION_NAME).append('\n')
+    append("Version      : ").append(moduleVersion()).append('\n')
     append("Time         : ").append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())).append('\n')
     append("Device       : Android ").append(Build.VERSION.RELEASE).append(' ')
         .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
@@ -528,7 +528,7 @@ fun exportFullQqLog(ctx: Context, currentActivity: Activity? = null) {
             runCatching {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "QQ 诊断报告 (${BuildConfig.VERSION_NAME})")
+                    putExtra(Intent.EXTRA_SUBJECT, "QQ 诊断报告 (${moduleVersion()})")
                     putExtra(Intent.EXTRA_TEXT, clipText)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

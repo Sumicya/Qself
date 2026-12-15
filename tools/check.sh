@@ -9,11 +9,10 @@ mkdir -p "$T" && cd "$T"
 [ -x jdk4py/jdk4py/java-runtime/bin/java ] || { pip download --quiet --no-deps -d . jdk4py; mkdir -p jdk4py; (cd jdk4py && unzip -qo ../jdk4py-*.whl); chmod +x jdk4py/jdk4py/java-runtime/bin/*; }
 [ -f android.jar ] || gh api "repos/Sable/android-platforms/contents/android-36/android.jar" -H "Accept: application/vnd.github.raw" > android.jar
 [ -d libxposed-api ] || git clone -q --depth 1 https://github.com/Ahmoze/libxposed-api
-mkdir -p stubs/io/github/libxposed/annotation stubs/androidx/annotation bc/sumicya/qself kstub
+mkdir -p stubs/io/github/libxposed/annotation stubs/androidx/annotation kstub
 printf 'package io.github.libxposed.annotation;\npublic @interface InternalApi {}\n' > stubs/io/github/libxposed/annotation/InternalApi.java
 printf 'package io.github.libxposed.annotation;\npublic @interface SinceApi { int value(); }\n' > stubs/io/github/libxposed/annotation/SinceApi.java
 for a in NonNull Nullable; do printf 'package androidx.annotation;\npublic @interface %s {}\n' $a > stubs/androidx/annotation/$a.java; done
-printf 'package sumicya.qself;\npublic final class BuildConfig { public static final String VERSION_NAME = "dev"; }\n' > bc/sumicya/qself/BuildConfig.java
 cat > kstub/junit.kt <<'EOK'
 package org.junit
 @Retention(AnnotationRetention.RUNTIME) @Target(AnnotationTarget.FUNCTION)
@@ -74,7 +73,7 @@ EOK
 export JAVA_HOME=$T/jdk4py/jdk4py/java-runtime PATH=$T/jdk4py/jdk4py/java-runtime/bin:$PATH
 JAVA=$(find "$T/libxposed-api/api/src/main/java" "$T/stubs" -name "*.java")
 rm -rf "$T/t"
-kotlinc/bin/kotlinc -jvm-target 21 -cp android.jar -d "$T/t" "$R"/app/src/main/kotlin/sumicya/qself/*.kt "$R"/app/src/test/kotlin/sumicya/qself/*.kt kstub/junit.kt kstub/run.kt $JAVA bc/sumicya/qself/BuildConfig.java 2>&1 | tee "$T/compile-all.log"
+kotlinc/bin/kotlinc -jvm-target 21 -cp android.jar -d "$T/t" "$R"/app/src/main/kotlin/sumicya/qself/*.kt "$R"/app/src/test/kotlin/sumicya/qself/*.kt kstub/junit.kt kstub/run.kt $JAVA 2>&1 | tee "$T/compile-all.log"
 echo "compiled: $(find "$T/t/sumicya/qself" -type f -name '*.class' | wc -l) classes"
 # android.jar 必须进运行期 classpath：SwitchTest 的假 SharedPreferences 要真接口才能实现，
 # 少了它编译期能过、运行期 NoClassDefFoundError。

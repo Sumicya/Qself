@@ -1,4 +1,4 @@
-# Qself 出包：push 与手动触发都出 debug APK，产物名 Qself-五段版本。
+# Qself 出包：push 与手动触发都尝试构建 debug APK，去号内容有变化才上传，产物名 Qself-五段版本。
 name: build
 
 on:
@@ -56,74 +56,11 @@ jobs:
           python3 -m unittest discover -s app/src/test/python -p 'test_*.py'
       - name: Skia CPU 编译五份移植着色器（不是设备验收）
         run: bash tools/check-shaders.sh
-      - name: 算版本 yy.m.d.当日序号.总序号
+      - name: 算候选号 yy.m.d.当日号.总序号
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          # §13：号源是产物内容不是运行次数。本仓的号只写进 versionName，不进任何源码或资源，
-          # 所以产物内容＝构建输入内容，用 tools/version_source.py 按固定顺序哈希。
-          SOURCE=$(python3 tools/version_source.py | tail -1)
-          echo "号源=$SOURCE"
-          gh api "repos/$REPO/actions/artifacts?per_page=100" > arts.json
-          SOURCE="$SOURCE" python3 - <<'PY'
-          import json, os, re, subprocess, sys, zipfile
-          from datetime import datetime, timedelta, timezone
-
-          TZ = timezone(timedelta(hours=8))
-          repo = os.environ["REPO"]
-          source = os.environ["SOURCE"]
-          arts = json.load(open("arts.json"))["artifacts"]
-          now = datetime.now(TZ)
-          today = f"{now.year % 100}.{now.month}.{now.day}"
-          pat = re.compile(
-              r"^" + re.escape(repo.split("/")[-1]) +
-              r"-(\d{2}\.\d{1,2}\.\d{1,2})\.([1-9]\d*)\.([1-9]\d*)$"
-          )
-          live = []
-          for a in arts:
-              m = pat.match(a["name"])
-              if not m or a.get("expired"):
-                  continue
-              live.append((m.group(1), int(m.group(2)), int(m.group(3)), a["id"]))
-          live.sort(key=lambda t: (t[0], t[1]))
-
-          def prev_source(art_id: int) -> str:
-              """最新产物 zip 里的 source.txt 就是它当时的号源指纹；取不到就当空串。"""
-              try:
-                  raw = subprocess.run(
-                      ["gh", "api", f"repos/{repo}/actions/artifacts/{art_id}/zip"],
-                      capture_output=True, check=True).stdout
-                  with open("/tmp/prev.zip", "wb") as f:
-                      f.write(raw)
-                  with zipfile.ZipFile("/tmp/prev.zip") as z:
-                      for name in z.namelist():
-                          if name.endswith("source.txt"):
-                              return z.read(name).decode().strip()
-              except Exception as exc:
-                  print(f"读上一轮号源失败（按变了处理）：{exc}")
-              return ""
-
-          if not live:
-              version, basis = f"{today}.1.1", "无现存产物，从 1 起"
-          else:
-              day, daily, total, art_id = live[-1]
-              prev = prev_source(art_id)
-              if prev and prev == source:
-                  version = f"{day}.{daily}.{total}"
-                  basis = f"号源未变（{source[:12]}…），重用 {version}，不涨号"
-              else:
-                  version = f"{today}.{daily + 1 if day == today else 1}.{total + 1}"
-                  basis = f"号源变了（{source[:12]}…），涨号到 {version}"
-          if not re.fullmatch(r"\d{2}\.(1[0-2]|[1-9])\.(3[01]|[12][0-9]|[1-9])\.([1-9]\d*)\.([1-9]\d*)", version):
-              sys.exit(f"版本不合口径：{version}")
-          print(f"取号：HEAD SHA={os.environ.get('GITHUB_SHA', '')} run_id={os.environ['RUN_ID']} 号源={source} {basis}")
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"QSELF_VERSION={version}\n")
-              env.write(f"QSELF_SOURCE={source}\n")
-          PY
+        run: python3 tools/version_source.py candidate
       - name: 测试与出包
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: 核对模块入口
@@ -132,19 +69,20 @@ jobs:
           for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
           if unzip -l "$APK" | grep -q 'assets/xposed_init'; then echo 'legacy entry packaged' >&2; exit 1; fi
           sha256sum "$APK"
-      - name: 写号源指纹伴生文件
+      - name: 定号（去号哈希比对，定出不出新包）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          # 与 APK 一起归档，供下一轮比对「号源有没有变」（§13 去掉本轮写入的号之后的面貌）。
-          mkdir -p app/build/outputs/apk/debug
-          printf '%s\n' "${{ env.QSELF_SOURCE }}" > app/build/outputs/apk/debug/source.txt
-          cat app/build/outputs/apk/debug/source.txt
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
+          python3 tools/version_source.py settle "$APK"
       - name: 上传产物
+        if: env.QSELF_UPLOAD == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: Qself-${{ env.QSELF_VERSION }}
-          path: |
-            app/build/outputs/apk/debug/Qself-${{ env.QSELF_VERSION }}.apk
-            app/build/outputs/apk/debug/source.txt
+          path: app/build/outputs/apk/debug/Qself-${{ env.QSELF_VERSION }}.apk
           if-no-files-found: error
           overwrite: true
           retention-days: 5
@@ -161,7 +99,7 @@ jobs:
   cleanup-artifacts:
     name: 清理
     needs: build
-    # 构建红了也照常清理：失败运行同样占号、同样计入保留上限。
+    # 构建红了也照常清理：失败运行不占版本号，但计入运行记录保留上限。
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 20

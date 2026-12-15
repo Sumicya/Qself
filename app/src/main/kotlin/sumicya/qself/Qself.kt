@@ -19,7 +19,7 @@ class Feature(val name: String, val main: Boolean, val desc: String, val install
 
 val features = listOf(
     Feature("玻璃底栏", true, "底栏浮成一颗玻璃胶囊", {}),
-    Feature("壁纸取色", true, "玻璃的颜色跟壁纸走", {}),
+    Feature("壁纸取色", true, "模块配色使用系统壁纸角色色；关闭后用默认配色", {}),
     Feature("隐藏频道动态", true, "底栏藏掉频道/动态/小世界", {}),
     Feature("输入栏药丸", true, "原生输入框与发送按钮独立药丸化，保留全部按钮", ::inputLayout),
     Feature("输入区按导航栏留白", true, "快捷栏显示时输入区仍按导航栏留白；关掉则随 QQ 原始内边距（快捷栏没显示时两种一样）", {}),
@@ -156,7 +156,7 @@ internal fun installAll(processName: String, classLoader: ClassLoader, main: Boo
     // 这一行是唯一的区分点（进程名 + 主/子）。
     runCatching { recordQselfEvent("install 进程=$processName 主进程=$main") }
     failed.clear(); failures.clear()
-    val report = StringBuilder("init ${BuildConfig.VERSION_NAME}")
+    val report = StringBuilder("init ${moduleVersion()}")
     for (f in features) if (!f.main || main) report.append(installOne(f))
     feature = null // 视图扫描不归任何开关管，自带名字
     if (main) runCatching { installFeature(null, ::looks) }.onFailure { log("视图扫描安装失败", it) }

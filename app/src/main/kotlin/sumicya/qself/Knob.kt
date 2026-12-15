@@ -608,7 +608,7 @@ private fun aboutQself(ctx: android.content.Context) {
     val dp = ctx.resources.displayMetrics.density
     val body = TextView(ctx).apply {
         text = buildString {
-            append("v").append(BuildConfig.VERSION_NAME).append("\n\n")
+            append("v").append(moduleVersion()).append("\n\n")
             append("Copyright (C) 2026 Sumicya\n")
             append("许可：GNU General Public License 第 3 版或更高版本（GPL-3.0-or-later）\n\n")
             append("本程序按现状提供，不附带任何担保，包括但不限于适销性与特定用途适用性的担保。")
@@ -793,9 +793,9 @@ private fun sheet(anchor: View) {
         }
     }
     val heading = TextView(ctx).apply {
-        text = "v${BuildConfig.VERSION_NAME}"; textSize = Miuix.TEXT_L; gravity = Gravity.CENTER; setTextColor(ink)
+        text = "v${moduleVersion()}"; textSize = Miuix.TEXT_L; gravity = Gravity.START; setTextColor(ink)
         minimumHeight = (Miuix.ROW_S_DP * dp).toInt()
-        setPadding(0, 0, 0, (Miuix.GAP_S * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
     }
     card.addView(heading)
     card.addView(TextView(ctx).apply {
