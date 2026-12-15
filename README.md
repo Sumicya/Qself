@@ -91,7 +91,7 @@
 ## 构建
 
 本地不需要 SDK：push 之后 GitHub Actions（`.github/workflows/build.yml`）出 APK。
-从零复现一次构建：`gh workflow run build.yml -R Sumicya/Qself --ref arena/69cc5fd6-qself`，
+从零复现一次构建：`gh workflow run build.yml -R Sumicya/Qself --ref arena/0c27d027-qself`，
 跑完用「安装与使用」第 1 条那三条命令取包装机。
 当前仓库不保存签名私钥；debug APK 使用 Android 默认 debug 签名，正式签名需由仓库外的安全签名环境提供。
 失败日志以 GitHub Actions 原始日志为准。
