@@ -41,11 +41,22 @@ jobs:
         run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - name: 装 Gradle 缓存
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6
-      - name: 拼出真 QQ 包
+      - name: 拼出固定版本的真 QQ 包
+        env:
+          QQAPK_COMMIT: e55c1b754e90a56361b922a4ed0643d3a3eee6bc
         run: |
-          git clone -q --depth 1 https://github.com/Sumicya/qqapk qq
-          cat qq/qq.a* > qq.apk && rm -rf qq
+          set -euo pipefail
+          git init -q qq
+          git -C qq remote add origin https://github.com/Sumicya/apk
+          git -C qq fetch -q --depth=1 origin "$QQAPK_COMMIT"
+          git -C qq checkout -q --detach FETCH_HEAD
+          test "$(git -C qq rev-parse HEAD)" = "$QQAPK_COMMIT"
+          for part in aa ab ac ad ae; do test -s "qq/qq.$part"; done
+          test "$(find qq -maxdepth 1 -type f -name 'qq.a?' | wc -l)" -eq 5
+          cat qq/qq.a* > qq.apk
+          test "$(stat -c%s qq.apk)" -eq 389611416
           ls -l qq.apk
+          rm -rf qq
       - name: 逐个核落点
         run: |
           python3 tools/deadcode.py

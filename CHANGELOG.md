@@ -1,3 +1,20 @@
+## 可复现构建：固定 Qself 使用的 QQ 参考 APK（2026-12-16）
+
+### 原因与影响
+- 原工作流使用 `git clone --depth 1 https://github.com/Sumicya/qqapk`，每次构建都会跟随远端默认分支移动；该旧仓库地址当前重定向到 `Sumicya/apk`。参考 APK 变化会改变 `dexcheck.py` 的输入，使同一 Qself 提交得到不同检查结果。
+- 现在固定到 `Sumicya/apk@e55c1b754e90a56361b922a4ed0643d3a3eee6bc`，使用规范仓库地址按 SHA fetch，并验证 HEAD、五个连续分片 `qq.aa`–`qq.ae` 与拼接后 389,611,416 B 的总长度，再生成 `qq.apk`。
+- 影响仅限 CI 中用于 DEX/API 落点检查的参考 APK；不改 Qself 源码、模块入口、版本算法、应用包内容或发布流程。未来更新参考 APK 必须显式更新 SHA 和预期大小。
+
+### 测试与回滚
+- 已核对 apk 仓库 main 当前提交 SHA、五个分片文件名及各自大小；总大小为 389,611,416 B。
+- 推送后由现有 Qself Actions 重新执行分片拼接、DEX 检查、Python 单测、Gradle 测试与 APK 验收；结果待本轮 Actions 返回。
+- 回滚：`git revert <本提交 SHA>`，恢复原始 clone 行为；不需要强推。
+- 行数（`wc -l` 口径）：workflow 133 行（改前 122 行）；只替换一个步骤，新增 SHA 与分片/总长断言。
+
+### 规范读证
+- 当前生效规范：`Sumicya/selfs@c3d94e76fed4e4320cfb281b931ab994a878e97c`，`GLOBAL.md` blob `4e418701059ae1aaa7f663f4aaca1131bfb6faa2`（17,954 B；本轮已读取）。
+- 附录 A 十份上游读证沿用 Qself 2026-12-13 已记录的采样，本轮未声称重新读取：DietrichGebert/ponytail `c0e8ebd941`；elder-plinius/CL4R1T4S `93a5847654`；nagi-studio/skills `80c8cae1ff`；morluto/rea `5a98cfbe75`；storytold/craft-anything `a348fd398b`；Balanov/uncut `e9864e42ee`；Dodaios/ste80-humanizer `0d6f7994a5`（此前记录为未验证）；openai/codex-security `e038ad4fc4`；agentes-chat/agentes-chat `c790d27bf2`；EL4CTEO/shrink-anything `49383f36ca`。
+
 ## 26.12.15（第十八版：继承前分支 `arena/69cc5fd6-qself` 并删其远端分支）
 
 - 继承：前分支 `arena/69cc5fd6-qself`（头 `650074f`）整树进本分支 `arena/0c27d027-qself`——`27ce5b7` 是其祖先，
