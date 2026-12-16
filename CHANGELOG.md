@@ -7,7 +7,7 @@
 
 ### 测试与回滚
 - 已核对 apk 仓库 main 当前提交 SHA、五个分片文件名及各自大小；总大小为 389,611,416 B。
-- 推送后由现有 Qself Actions 重新执行分片拼接、DEX 检查、Python 单测、Gradle 测试与 APK 验收；结果待本轮 Actions 返回。
+- 实际验收：GitHub Actions [49764681141](https://github.com/Sumicya/Qself/actions/runs/49764681141) 构建与清理均成功。固定提交的五个分片成功拼接为 389,611,416 B；deadcode、DEX/API、UI 路径、工作流检查、Python 单测、Skia CPU 编译、Gradle 测试和模块入口检查均通过。去号 APK 内容哈希与既有产物相同，按既有规则重用版本 `26.12.15.1.480`，本轮未上传重复包。
 - 回滚：`git revert <本提交 SHA>`，恢复原始 clone 行为；不需要强推。
 - 行数（`wc -l` 口径）：workflow 133 行（改前 122 行）；只替换一个步骤，新增 SHA 与分片/总长断言。
 
