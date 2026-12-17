@@ -164,9 +164,6 @@ fun nativeMessageMenu() {
     }
 }
 
-/**
- * GPL-3 §5(d)：交互程序要有可点的「关于」入口，里面给出版权、无担保声明与许可全文入口。
-
 internal fun disposeNativeMenus() {
     nativeMenus.values.toList().forEach { it.dispose() }
     nativeMenus.clear()
