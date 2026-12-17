@@ -136,8 +136,11 @@ internal class Mark(private val dp: Float) : Drawable() {
     @Deprecated("Drawable opacity") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** 面板内只用轻量状态填色，不逐项重复采样玻璃或叠加水波纹/缩放；危险动作使用警示底色。 */
-
+/**
+ * 行的三段态：静止 = surfaceContainerLow 的实心卡，按下 = 角色色 12% 状态层，危险项用 error。
+ * 原来静止态是「什么都没画」，按下是写死的黑白蒙版；MD3 里静止与按下都该由角色推导，
+ * 所以这里不再出现任何 0xAARRGGBB 常量，只调 [tint]。
+ */
 internal fun menuPress(dp: Float, danger: Boolean = false, radii: FloatArray? = null) =
     android.graphics.drawable.StateListDrawable().apply {
         val roles = Palette.roles()

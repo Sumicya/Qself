@@ -150,7 +150,6 @@ fun knob(bar: View) {
     button.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(motionDuration(180)).setInterpolator(easing()).start()
 }
 
-/** 紧凑面板上限 360×520dp；屏幕/键盘边缘仍留出 16dp。 */
 
 fun resetMenus() {
     (sheets.toList() + knobs.toList()).forEach { view ->

@@ -3,6 +3,7 @@ package sumicya.qself
 
 import kotlin.math.min
 
+/** 紧凑面板上限 360×520dp；屏幕/键盘边缘仍留出 16dp。 */
 internal fun menuSize(width: Int, height: Int, density: Float): Pair<Int, Int> {
     val old = min((height * 0.62f).toInt().coerceAtLeast(0), (Miuix.SHEET_H_DP * density).toInt())
     return min((width - 2 * Miuix.GAP_L * density).toInt().coerceAtLeast(0), (Miuix.SHEET_W_DP * density).toInt()) to
@@ -33,6 +34,7 @@ internal fun menuPlacement(width: Int, height: Int, left: Int, top: Int, right: 
 
 /** 明确的三线菜单，替换 Android 自带的小扳手图标；支持深浅色自动取色与 setTintList。 */
 
+/** 面板内只用轻量状态填色，不逐项重复采样玻璃或叠加水波纹/缩放；危险动作使用警示底色。 */
 internal fun dangerousMenuItem(tag: String?, title: String?): Boolean =
     tag == "DelMenuItem" || tag == "RevokeMenuItem" || title == "删除" || title == "撤回" || title == "结束进程"
 
@@ -41,9 +43,3 @@ internal data class MenuItemBounds(val left: Float, val top: Float, val right: F
 internal fun hitMenuItemIndex(x: Float, y: Float, rects: List<MenuItemBounds>): Int =
     if (!x.isFinite() || !y.isFinite()) -1
     else rects.indexOfFirst { x >= it.left && x < it.right && y >= it.top && y < it.bottom }
-
-/**
- * 行的三段态：静止 = surfaceContainerLow 的实心卡，按下 = 角色色 12% 状态层，危险项用 error。
- * 原来静止态是「什么都没画」，按下是写死的黑白蒙版；MD3 里静止与按下都该由角色推导，
- * 所以这里不再出现任何 0xAARRGGBB 常量，只调 [tint]。
- */

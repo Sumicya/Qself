@@ -28,6 +28,8 @@ internal val sheets: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
 private fun safeTopText(shiftDp: Int) =
     "顶栏再下移：${shiftDp}dp（顶栏固定停在状态栏／摄像头下沿，这里只往下让，不会顶到 y=0）"
 
+ * 许可全文随包放在 assets（与仓根 LICENSE 逐字节相同的副本），不另外写一份摘要。
+ */
 private fun aboutQself(ctx: android.content.Context) {
     val dp = ctx.resources.displayMetrics.density
     val body = TextView(ctx).apply {
