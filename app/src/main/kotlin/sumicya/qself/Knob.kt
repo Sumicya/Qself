@@ -928,7 +928,7 @@ private fun sheet(anchor: View) {
             edit.putString(TIME_PATTERN, "HH:mm").putInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT).putInt(GLASS_BLUR, 1)
                 .putInt(BUBBLE_CORNER, Miuix.CARD_DP.toInt()).putInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt())
                 .putInt(SAFE_TOP_SHIFT, 0)
-            edit.apply(); format.setText("HH:mm"); radiusSeek.progress = 20; blurSeek.progress = 1
+            edit.apply(); format.setText("HH:mm"); radiusSeek.progress = Miuix.AVATAR_RADIUS_PERCENT; blurSeek.progress = 1
             bubbleCornerSeek.progress = Miuix.CARD_DP.toInt(); bubblePadSeek.progress = Miuix.BUBBLE_PAD_DP.toInt()
             safeShiftSeek.progress = 0
             safeShiftLabel.text = safeTopText(0)
