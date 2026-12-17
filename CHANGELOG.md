@@ -1,3 +1,17 @@
+## 26.12.17（撤回推送 protobuf 解码边界加固）
+
+### 问题与实现
+- `Chat.kt` 原解码器的 varint 循环没有长度上限，也没有检查输入剩余字节；固定宽度字段直接推进游标，长度字段直接转 Int 并切片。损坏或恶意推送数据可能触发越界访问、长度溢出或异常切片。
+- 重写 `ByteArray.pb()`：varint 最多 10 字节并检查第 10 字节有效位；字段号限定在 protobuf 合法范围；固定 64/32 位字段和 length-delimited 字段在读取前验证剩余长度；拒绝不支持的 wire type。合法字段的原始起止位置保持不变，`stripSyncRecall` 仍可按原始区间剔除字段 8。
+- 新增四组 JVM 反例：64 位边界与截断 varint、非法 tag/wire type、固定宽度及长度边界、合法字段值与原始区间连续性。
+
+### 验收
+- 提交：`6c39e6638f06dbd8456e9d47982723c0b4e81eb3`（直接提交 `main`）。
+- GitHub Actions [50064065975](https://github.com/Sumicya/Qself/actions/runs/50064065975)：出包与清理两个 job 均成功；DEX/API 落点、UI 路径、工作流检查、deadcode、数字来源自检、Python 单测（32 项）、四份 Skia 着色器 CPU 编译、Gradle 单元测试、模块入口检查均通过。CPU 着色器编译不代表 Android GPU 或真机验证。
+- APK：`Qself-26.12.17.4.4.apk`；versionName 按五段号源规则定为 `26.12.17.4.4`，Gradle 的总序号映射 `versionCode=4`。APK SHA-256：`4e1014c2c14965b9236b5beafbbaadf892b65d04016dead5ffe2d4c6750f04c6`；去号内容 SHA-256：`ff510acdf581c34501882ec369f02f2d83ea8a7a7f1e94d2efc6350fd9765cfc`。它与前一产物 `26.12.17.3.3` 的去号哈希不同，因此按 §13 涨号并上传；Artifact ID `17119694434`，归档大小 447,873 B。
+- 行数（`wc -l`）：`Chat.kt` 383→411（+28），`ProtoTest.kt` 1230→1280（+50）。新增行用于输入边界校验与能区分错误实现的反例，不减少既有测试。
+- 未验证：Android 真机、QQ 运行时推送路径和 GPU 绘制表现。
+
 ## 可复现构建：固定 Qself 使用的 QQ 参考 APK（2026-12-16）
 
 ### 原因与影响
