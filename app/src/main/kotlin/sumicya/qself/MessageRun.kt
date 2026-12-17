@@ -228,17 +228,10 @@ internal class BubbleSurface(
         if (!enabled) { restore(); return }
         active = true
         val dp = v.dp
-        val night = night()
-        // MD3：自己的气泡用 primaryContainer（关掉壁纸取色时是基线紫的容器色，不是 QQ 的蓝绿），
-        // 别人的用 surfaceContainerHigh——两者都在同一套角色里，换主题不会有一半留在旧配色。
-        val fill = if (self) {
-            monet(night, if (night) 0xFF else 0x38)?.let { tint(it, if (night) 0xFF else 0x38) }
-                ?: Palette.roles().primaryContainer
-        } else {
-            Palette.roles().surfaceContainerHigh
-        }
-        val fallback = (Miuix.BUBBLE_PAD_DP * dp).roundToInt()
-        val pad = if (store() != null) (bubblePaddingDp() * dp).roundToInt() else fallback
+        val roles = Palette.roles()
+        // QQ 原生消息内容保持原样，浅色容器避免用饱和强调色直接垫在正文下。
+        val fill = if (self) roles.primaryContainer else roles.surfaceContainerHigh
+        val pad = bubblePaddingPlan(dp, bubblePaddingDp()).outerPx
         val curDrawable = drawable
         if (curDrawable == null) {
             val created = NagramBubbleDrawable(fill, self, continued, continues, dp)

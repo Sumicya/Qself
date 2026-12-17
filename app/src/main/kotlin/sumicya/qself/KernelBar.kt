@@ -408,7 +408,7 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
             try {
                 cc.translate(pad.toFloat(),pad.toFloat()); cc.drawRenderNode(scene)
                 material(cc,tabSurface,RectF(0f,Miuix.GAP_XS*dp,w.toFloat(),Miuix.BAR_BAND_DP*dp),panel())
-                tint.colorFilter = PorterDuffColorFilter(monet(night(),0xFF) ?: Palette.roles().primary, PorterDuff.Mode.SRC_IN)
+                tint.colorFilter = PorterDuffColorFilter(Palette.roles().primary, PorterDuff.Mode.SRC_IN)
                 val layer = cc.saveLayer(null,tint)
                 try {
                     val factor = 1f + .2f * p

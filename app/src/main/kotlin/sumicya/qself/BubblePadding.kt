@@ -1,69 +1,115 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
+import android.content.res.Resources
 import kotlin.math.roundToInt
 
 /**
- * 「气泡统一」的间距归零。
+ * 气泡内边距的唯一策略。
  *
- * 三层各自都会加内边距：外层 BubbleSurface 四周 5dp、内层 skin.padding、富文本的
- * replyTextTop / quoteInnerPad。只压其中一层就会叠出双倍留白，所以这三层必须一起压，
- * 且各自挂在各自的计算入口上——分散在 groupRuns 里时漏掉一组不会有任何报错，
- * 只表现为某类气泡比别的高几 dp。
+ * QQ 把边距拆在外层视图、skin padding 与 rich-text padding 三条链上。
+ * 外层与富文本底部使用同一份用户配置；skin、回复文本顶部和引用内层归零，
+ * 避免默认值、滑杆值与 QQ 自身 padding 叠成三套真相。
  *
- * 关闭「气泡统一」时一律走 chain.proceed()，等于没装。
+ * 此对象只计算像素，不接触 Android View，能在 JVM 上用反例验证。
+ */
+internal data class BubblePaddingPlan(
+    val outerPx: Int,
+    val skinPx: Int,
+    val richBottomPx: Int,
+    val replyTextTopPx: Int,
+    val quoteInnerPx: Int,
+)
+
+internal fun bubblePaddingPlan(density: Float, paddingDp: Float): BubblePaddingPlan {
+    if (!density.isFinite() || density <= 0f) return BubblePaddingPlan(0, 0, 0, 0, 0)
+    val safeDp = if (paddingDp.isFinite()) paddingDp.coerceIn(0f, 16f) else Miuix.BUBBLE_PAD_DP
+    val edge = (safeDp * density).roundToInt().coerceAtLeast(0)
+    return BubblePaddingPlan(
+        outerPx = edge,
+        skinPx = 0,
+        richBottomPx = edge,
+        replyTextTopPx = 0,
+        quoteInnerPx = 0,
+    )
+}
+
+/** 每次进入钩子都读取最新偏好；滑杆变更后不缓存旧密度或旧 dp 值。 */
+private fun currentBubblePaddingPlan() = bubblePaddingPlan(
+    Resources.getSystem().displayMetrics.density,
+    bubblePaddingDp(),
+)
+
+/**
+ * 将 QQ 的多层 padding 收敛到 BubblePaddingPlan。
+ *
+ * 反射句柄由 GroupRunWiring 在装配阶段一次性解析；任一入口不存在时，
+ * 由 feature 安装层整体标记失败，不在单条消息绘制时重复查找方法。
  */
 internal class BubblePadding(private val w: GroupRunWiring) {
     fun install() {
         val skinBgInfoClass = cls("com.tencent.mobileqq.aio.msglist.holder.skin.AIOBubbleSkinInfo\$BackgroundImageInfo")
-        for (minGetter in listOf("f", "g")) {
-            hook(skinBgInfoClass.getDeclaredMethod(minGetter)) { chain ->
+
+        for (getter in listOf("f", "g")) {
+            hook(skinBgInfoClass.getDeclaredMethod(getter)) { chain ->
                 if (on("气泡统一")) 0 else chain.proceed()
             }
         }
-        for (getterName in listOf("a", "b", "c", "d")) {
-            hook(w.holderMarginClass.getDeclaredMethod(getterName)) { chain ->
+
+        for (getter in listOf("a", "b", "c", "d")) {
+            hook(w.holderMarginClass.getDeclaredMethod(getter)) { chain ->
                 if (on("连发合并") || on("气泡统一")) 0 else chain.proceed()
             }
         }
-        for (getterName in listOf("b", "c", "d", "e")) {
-            hook(w.paddingType.getDeclaredMethod(getterName)) { chain ->
-                if (on("气泡统一")) 0 else chain.proceed()
+
+        for (getter in listOf("b", "c", "d", "e")) {
+            hook(w.paddingType.getDeclaredMethod(getter)) { chain ->
+                if (on("气泡统一")) currentBubblePaddingPlan().skinPx else chain.proceed()
             }
         }
-        for (getterName in listOf("j", "k", "l", "n", "o")) {
-            hook(w.richPaddingType.getDeclaredMethod(getterName)) { chain ->
-                if (on("气泡统一")) 0 else chain.proceed()
+
+        for (getter in listOf("j", "k", "l", "n", "o")) {
+            hook(w.richPaddingType.getDeclaredMethod(getter)) { chain ->
+                if (!on("气泡统一")) chain.proceed()
+                else {
+                    val plan = currentBubblePaddingPlan()
+                    when (getter) {
+                        "n" -> plan.replyTextTopPx
+                        "o" -> plan.quoteInnerPx
+                        else -> 0
+                    }
+                }
             }
         }
+
+        // richPaddingType.m() 与字段 m 都代表富文本底部留白，必须共享同一份动态值。
         hook(w.richPaddingType.getDeclaredMethod("m")) { chain ->
-            if (on("气泡统一")) (4 * android.content.res.Resources.getSystem().displayMetrics.density).roundToInt() else chain.proceed()
+            if (on("气泡统一")) currentBubblePaddingPlan().richBottomPx else chain.proceed()
         }
-        fun compactBubblePadding(target: Any) {
+
+        fun clearSkinPadding(target: Any) {
             if (!on("气泡统一")) return
-            // 外层 BubbleSurface 已设置统一的四周 5dp 内边距，内层 skin.padding 必须置 0 防止双重叠加。
-            w.padLeft.setInt(target, 0)
-            w.padRight.setInt(target, 0)
-            w.padTop.setInt(target, 0)
-            w.padBottom.setInt(target, 0)
+            val plan = currentBubblePaddingPlan()
+            w.padLeft.setInt(target, plan.skinPx)
+            w.padRight.setInt(target, plan.skinPx)
+            w.padTop.setInt(target, plan.skinPx)
+            w.padBottom.setInt(target, plan.skinPx)
         }
+
         hook(w.paddingCalc) { chain ->
-            chain.proceed().also { compactBubblePadding(chain.thisObject) }
+            chain.proceed().also { clearSkinPadding(chain.thisObject) }
         }
+
         hook(w.richPaddingCalc) { chain ->
             chain.proceed().also {
-                compactBubblePadding(chain.thisObject)
                 if (!on("气泡统一")) return@also
-                val density = android.content.res.Resources.getSystem().displayMetrics.density
-                w.richPadLeft.setInt(chain.thisObject, 0)
-                w.richPadRight.setInt(chain.thisObject, 0)
-                w.richPadTop.setInt(chain.thisObject, 0)
-                // 富文本最后一行留白＝气泡内边距本身的底部（与外层 v.setPadding 同一语义）。
-                // 以前这里另取 GAP_XS(4) —— 外层 8、富文本 4，同类气泡高矮差一截，正是「气泡高度/间距」与
-                // 头像贴底错位的共同上游。三层从这一版起只认 [Miuix.BUBBLE_PAD_DP]。
-                w.richPadBottom.setInt(chain.thisObject, (Miuix.BUBBLE_PAD_DP * density).roundToInt())
-                w.richReplyTextTop.setInt(chain.thisObject, 0)
-                w.richQuoteInnerPad.setInt(chain.thisObject, 0)
+                val plan = currentBubblePaddingPlan()
+                w.richPadLeft.setInt(chain.thisObject, plan.skinPx)
+                w.richPadRight.setInt(chain.thisObject, plan.skinPx)
+                w.richPadTop.setInt(chain.thisObject, plan.skinPx)
+                w.richPadBottom.setInt(chain.thisObject, plan.richBottomPx)
+                w.richReplyTextTop.setInt(chain.thisObject, plan.replyTextTopPx)
+                w.richQuoteInnerPad.setInt(chain.thisObject, plan.quoteInnerPx)
             }
         }
     }

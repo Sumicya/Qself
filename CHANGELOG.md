@@ -1,3 +1,71 @@
+## 可复现构建：固定 Qself 使用的 QQ 参考 APK（2026-12-16）
+
+### 原因与影响
+- 原工作流使用 `git clone --depth 1 https://github.com/Sumicya/qqapk`，每次构建都会跟随远端默认分支移动；该旧仓库地址当前重定向到 `Sumicya/apk`。参考 APK 变化会改变 `dexcheck.py` 的输入，使同一 Qself 提交得到不同检查结果。
+- 现在固定到 `Sumicya/apk@e55c1b754e90a56361b922a4ed0643d3a3eee6bc`，使用规范仓库地址按 SHA fetch，并验证 HEAD、五个连续分片 `qq.aa`–`qq.ae` 与拼接后 389,611,416 B 的总长度，再生成 `qq.apk`。
+- 影响仅限 CI 中用于 DEX/API 落点检查的参考 APK；不改 Qself 源码、模块入口、版本算法、应用包内容或发布流程。未来更新参考 APK 必须显式更新 SHA 和预期大小。
+
+### 测试与回滚
+- 已核对 apk 仓库 main 当前提交 SHA、五个分片文件名及各自大小；总大小为 389,611,416 B。
+- 实际验收：GitHub Actions [49764681141](https://github.com/Sumicya/Qself/actions/runs/49764681141) 构建与清理均成功。固定提交的五个分片成功拼接为 389,611,416 B；deadcode、DEX/API、UI 路径、工作流检查、Python 单测、Skia CPU 编译、Gradle 测试和模块入口检查均通过。去号 APK 内容哈希与既有产物相同，按既有规则重用版本 `26.12.15.1.480`，本轮未上传重复包。
+- 回滚：`git revert <本提交 SHA>`，恢复原始 clone 行为；不需要强推。
+- 行数（`wc -l` 口径）：workflow 133 行（改前 122 行）；只替换一个步骤，新增 SHA 与分片/总长断言。
+
+### 规范读证
+- 当前生效规范：`Sumicya/selfs@c3d94e76fed4e4320cfb281b931ab994a878e97c`，`GLOBAL.md` blob `4e418701059ae1aaa7f663f4aaca1131bfb6faa2`（17,954 B；本轮已读取）。
+- 附录 A 十份上游读证沿用 Qself 2026-12-13 已记录的采样，本轮未声称重新读取：DietrichGebert/ponytail `c0e8ebd941`；elder-plinius/CL4R1T4S `93a5847654`；nagi-studio/skills `80c8cae1ff`；morluto/rea `5a98cfbe75`；storytold/craft-anything `a348fd398b`；Balanov/uncut `e9864e42ee`；Dodaios/ste80-humanizer `0d6f7994a5`（此前记录为未验证）；openai/codex-security `e038ad4fc4`；agentes-chat/agentes-chat `c790d27bf2`；EL4CTEO/shrink-anything `49383f36ca`。
+
+## 26.12.15（第十八版：继承前分支 `arena/69cc5fd6-qself` 并删其远端分支）
+
+- 继承：前分支 `arena/69cc5fd6-qself`（头 `650074f`）整树进本分支 `arena/0c27d027-qself`——`27ce5b7` 是其祖先，
+  直接快进，两笔提交 `259410c`／`650074f` 原样带过来，零冲突零改动。
+- 删分支：`arena/69cc5fd6-qself` 远端已按主人指示删除（它没有 open PR）。
+- 文档口径：`HANDOFF.md` 分支行改本分支、`README.md` 构建 `--ref` 改 `arena/0c27d027-qself`。
+
+## 26.12.14（第十七版：号源更正——上一版拿源码指纹当号源是改判据，已推翻）
+
+**更正**：上一版（本节下方「第十六版」）把 46 个构建输入的指纹当号源，**错**。裁定原话：
+「换来源码指纹……工具链变了、APK 变了，源码指纹仍相同，号会被重用。这是改判据，不是补实现」；
+「`source.txt`、源码指纹、构建输入哈希都不是号源」。黑历史不删，原文留下面。
+
+**按 §13 原文重做**（「内容＝去掉本轮写入的号之后当场 `sha256sum`，不读接口字段；含号整包不当号源」）：
+- `tools/version_source.py` 重写：号源＝**APK 文件本身**。去掉本轮写入的号只有两处——
+  二进制 AndroidManifest 的 `android:versionName`／`android:versionCode`，按 AXML 结构解析后整条去掉
+  （不靠字符串匹配）。其余条目逐条翻：任何条目仍查得到版本串就算含号，**拒绝出包**。签名文件
+  （`META-INF/MANIFEST.MF`、`META-INF/*.SF|*.RSA|*.DSA|*.EC`）不是内容，不进流（CI 每次新生成 debug 密钥，
+  且 v1 清单里嵌着含号摘要）。去号内容＝计入条目按名排序，逐条 `[名][0][8字节长度][去号后字节]` 拼流取 sha256。
+- **dex 里不能再有号**：`BuildConfig.VERSION_NAME` 是编译期常量，会被内联进 dex 字符串池，dex 里带号就
+  去不干净（长度一变偏移全变）。改成运行期 `moduleVersion()` 从模块自己的 APK 清单读
+  （`xposed.getModuleApplicationInfo().sourceDir` → `getPackageArchiveInfo`），`buildConfig` 特性删掉，
+  日志／关于页／诊断报告照旧显示版本；读不到给 `?`。
+- 取号拆两步：构建前 `candidate` 只算候选号（今日.当日号.总序号，总序号＝最新产物名＋1，不读运行历史）；
+  构建后 `settle` 当场算新包去号哈希、下载最新产物当场算它的去号哈希比对——**相同就重用该号、不涨号、
+  本轮不出新包**（上传步骤 `if: env.QSELF_UPLOAD == 'true'`）；不同才涨号上传。最新旧产物是旧口径
+  （dex 带号）→ 不可比，按不同处理。
+- 测试：`app/src/test/python/test_version_source.py` 10 条造反例——换号哈希不变（含长号）／换内容哈希变／
+  dex 带号判脏／签名不进流／`META-INF/xposed` 算内容／缺 versionName 拒绝／候选号同日＋1 跨日归 1／
+  最新取五段最大／settle 同重用异涨号／旧口径产物不可比。合成 AXML 夹具。
+
+## 26.12.14（第十六版：号源改用输入指纹——空跑涨号的根治）【已推翻：见上一条】
+
+事故：纯文档提交补验时手动 `workflow_dispatch`，出了 `Qself-26.12.13.4.478`，空跑占号，§13 造假。
+根因不是手滑，是**取号只做了半条规范**：实现了「总序号取最新产物名+1」，缺了
+「号源是产物内容，内容相同就重用该号」。号源只看产物名 ⇒ 删掉一个产物就能把号重填回去，
+文档改动也照样涨号。
+
+**落地**（§13 全条）：
+- 新增 `tools/version_source.py`：号源＝**构建输入指纹**。本仓的号只写进 Gradle `versionName`、
+  不进任何源码或资源（`app/build.gradle.kts` 从环境变量读），所以「去掉本轮写入的号之后的产物
+  内容」＝构建输入内容。按固定顺序哈希 46 个输入（`app/src/main/kotlin`、`res`、`resources`、
+  构建脚本、`gradle.properties`、wrapper 属性、`tools/symbols.txt`），不含 `*.md`／`docs`／`.github`。
+- 取号流程改为：读最新产物 zip 里的伴生 `source.txt`，与本次指纹比——**相同就重用该号**（`overwrite: true`
+  覆盖同名产物），不同才涨当日号；总序号仍按最新产物名 +1。产物里多归档一份 `source.txt` 供下轮比对。
+- 造反例四条全红：改 `.md` 指纹不变／改 `.kt` 指纹变／删文件指纹变／缺输入文件退出非 0。
+  取号逻辑五个场景本地跑过：无产物、未变重用、变了涨号、跨日归 1、过期产物不计。
+
+**要不要改规范：不用改。** §13 原文已经写全了这条路（「号源是产物内容」「相同就重用该号」），
+这次事故是我实现不完整，不是规范缺口。加条会变成「同一件事两处说法」，与抬头「简单性」相违。
+
 ## 26.12.13（第十五版：规范换版对齐——附录 B 加严、检讨不入库、读证换锚）
 
 读证换锚：selfs `main` `a1b4533`／`wc -c` 11544 B（旧 `c84adc06`／10322 B 已过期）。

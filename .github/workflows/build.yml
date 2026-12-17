@@ -1,4 +1,4 @@
-# Qself 出包：push 与手动触发都出 debug APK，产物名 Qself-五段版本。
+# Qself 出包：push 与手动触发都尝试构建 debug APK，去号内容有变化才上传，产物名 Qself-五段版本。
 name: build
 
 on:
@@ -16,6 +16,12 @@ permissions:
 env:
   SEGMENTS: '5'
   CLEANUP_APPLY: 'true'
+
+# 全流程锁覆盖 build 与 cleanup-artifacts 两个 job。只有 job 级并发锁时，
+# 前一轮 cleanup 会成为更新的 pending job，反过来取消后一轮尚未开始的 build。
+concurrency:
+  group: qself-workflow
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -41,11 +47,22 @@ jobs:
         run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - name: 装 Gradle 缓存
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6
-      - name: 拼出真 QQ 包
+      - name: 拼出固定版本的真 QQ 包
+        env:
+          QQAPK_COMMIT: e55c1b754e90a56361b922a4ed0643d3a3eee6bc
         run: |
-          git clone -q --depth 1 https://github.com/Sumicya/qqapk qq
-          cat qq/qq.a* > qq.apk && rm -rf qq
+          set -euo pipefail
+          git init -q qq
+          git -C qq remote add origin https://github.com/Sumicya/apk
+          git -C qq fetch -q --depth=1 origin "$QQAPK_COMMIT"
+          git -C qq checkout -q --detach FETCH_HEAD
+          test "$(git -C qq rev-parse HEAD)" = "$QQAPK_COMMIT"
+          for part in aa ab ac ad ae; do test -s "qq/qq.$part"; done
+          test "$(find qq -maxdepth 1 -type f -name 'qq.a?' | wc -l)" -eq 5
+          cat qq/qq.a* > qq.apk
+          test "$(stat -c%s qq.apk)" -eq 389611416
           ls -l qq.apk
+          rm -rf qq
       - name: 逐个核落点
         run: |
           python3 tools/deadcode.py
@@ -56,55 +73,11 @@ jobs:
           python3 -m unittest discover -s app/src/test/python -p 'test_*.py'
       - name: Skia CPU 编译五份移植着色器（不是设备验收）
         run: bash tools/check-shaders.sh
-      - name: 算版本 yy.m.d.当日序号.总序号
+      - name: 算候选号 yy.m.d.当日号.总序号
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$REPO/actions/artifacts?per_page=100" > arts.json
-          python3 - <<'PY'
-          import json, os, re, sys
-          from datetime import datetime, timedelta, timezone
-
-          TZ = timezone(timedelta(hours=8))
-          repo = os.environ["REPO"]
-          arts = json.load(open("arts.json"))["artifacts"]
-
-          today = f"{datetime.now(TZ).year % 100}.{datetime.now(TZ).month}.{datetime.now(TZ).day}"
-          pat = re.compile(
-              r"^" + re.escape(repo.split("/")[-1]) +
-              r"-(\d{2}\.\d{1,2}\.\d{1,2})\.([1-9]\d*)\.([1-9]\d*)$"
-          )
-          # §13：号源只看产物名，不读运行历史。没有产物则当日号与总序号都从 1 起。
-          latest = None
-          for a in arts:
-              m = pat.match(a["name"])
-              if not m or a.get("expired"):
-                  continue
-              stamp = a.get("created_at") or ""
-              order = (stamp, int(m.group(3)))
-              if latest is None or order > latest[0]:
-                  latest = (order, m.group(1), int(m.group(2)), int(m.group(3)))
-
-          if latest is None:
-              daily, total = 1, 1
-              basis = "无现存产物，从 1 起"
-          else:
-              _, day, prev_daily, prev_total = latest
-              daily = prev_daily + 1 if day == today else 1
-              total = prev_total + 1
-              basis = f"最新产物 {day}.{prev_daily}.{prev_total} → 当日号 {daily}、总序号 {total}"
-
-          version = f"{today}.{daily}.{total}"
-          if not re.fullmatch(r"\d{2}\.(1[0-2]|[1-9])\.(3[01]|[12][0-9]|[1-9])\.([1-9]\d*)\.([1-9]\d*)", version):
-              sys.exit(f"版本不合口径：{version}")
-          print(f"取号：HEAD SHA={os.environ.get('GITHUB_SHA', '')} run_id={os.environ['RUN_ID']} "
-                f"{basis} 版本={version}")
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"QSELF_VERSION={version}\n")
-          PY
+        run: python3 tools/version_source.py candidate
       - name: 测试与出包
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: 核对模块入口
@@ -113,7 +86,16 @@ jobs:
           for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
           if unzip -l "$APK" | grep -q 'assets/xposed_init'; then echo 'legacy entry packaged' >&2; exit 1; fi
           sha256sum "$APK"
+      - name: 定号（去号哈希比对，定出不出新包）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
+          python3 tools/version_source.py settle "$APK"
       - name: 上传产物
+        if: env.QSELF_UPLOAD == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: Qself-${{ env.QSELF_VERSION }}
@@ -134,7 +116,7 @@ jobs:
   cleanup-artifacts:
     name: 清理
     needs: build
-    # 构建红了也照常清理：失败运行同样占号、同样计入保留上限。
+    # 构建红了也照常清理：失败运行不占版本号，但计入运行记录保留上限。
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 20

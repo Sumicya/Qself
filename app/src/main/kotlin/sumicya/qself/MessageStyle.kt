@@ -151,7 +151,7 @@ private class ExternalStamp(host: android.view.ViewGroup) {
             }
         }
         // MD3 的次要文字只有两个来源：onSurfaceVariant 与它的低透明度；不再写灰。
-        val textColor = tint(Palette.roles().onSurfaceVariant, if (night()) 0xCC else 0xCC)
+        val textColor = tint(Palette.roles().onSurfaceVariant, 0xCC)
         if (labelView.text?.toString() != text) labelView.text = text
         if (labelView.currentTextColor != textColor) labelView.setTextColor(textColor)
         if (labelView.gravity != align) labelView.gravity = align

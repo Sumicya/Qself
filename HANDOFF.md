@@ -1,7 +1,6 @@
 # 交接：本分支现状与坑（给下一个会话）
 
-分支 `arena/69cc5fd6-qself`（自 `main` `2cd6e0fe` 开出）。**没有合并、没有发版、没有打 tag。**
-前分支 `arena/b08370a2-qself` 已全树继承进本分支（无关历史合并，17 处冲突一律取前分支），远端分支已删，PR #12 随之关闭。
+分支 `refactor/2026-12-16`，基于 `main` `27ce5b7`；当前工作分支尚未合并、未发版、未打 tag。历史分支继承记录见 CHANGELOG。
 
 ## 一、用户明确要求（不可推翻）
 
@@ -34,6 +33,9 @@
   QQ 侧帧按真包（Sumicya/qqapk，apk sha256 `34bdea66…`）经 `tools/dexq.py`／`ui_paths.py`／`symbols.txt` 核过。
 - **判定一行语义未动**：`glassMayRecordBackdrop`、`begin/end` 配对、`floatingRunAvatarTop` 原样；动的只是两处接线。
 - `tools/check.sh`：100 tests passed，deadcode 问题 0，python 22 tests OK。
+- 气泡边距：将分散的外层／skin／富文本边距收敛为纯函数 `bubblePaddingPlan`，外层与富文本底部读取同一动态滑杆值，skin／回复顶部／引用内层归零；`MessageRun.kt` 改用同一策略，新增密度、上下界与非法输入反例。
+- 恢复默认：头像圆角滑杆显示值改为与实际写入的 `Miuix.AVATAR_RADIUS_PERCENT` 一致，避免偏好已恢复但滑杆仍停在旧值。
+- 上述代码已推送到 `refactor/2026-12-16`；最新构建尚待完整验收，不把已完成静态检查等同于构建通过。
 
 ## 二之二、证据时间线（观测）
 
@@ -74,15 +76,14 @@
 
 ## 五、已知不合规（如实挂账，本轮没修）
 
-- 号源：现行规范 §13 要求「总序号取最新产物名里的总序号＋1，不读运行历史」，`build.yml` 的算版本步骤仍在读 `runs.json`＋`run_number`。README「构建」节与代码同口径，改要一起改。
-- 规范基准：selfs `GLOBAL.md` 生效提交 `1c66e16098120e59a1e80a7103d200874143fe8f`（11697 字节，
-  2026-12-13T22:31:13+08:00 采样，无 open 规范 PR）。中间两次提交：`a1b4533`（11544 B，生效提交不退回 main）、
-  `1c66e160`（11697 B，§14 加「主人批了快进主干：`git push origin HEAD:main`，不切分支、不走 PR、不强推；
-  能快进却用「不能切分支」挡，按检讨计」）。
-  上一锚 `c84adc06`／10322 B 已过期，两版是**换版**不是小修：`16 验收` 上提到宽泛集、
-  「宽泛集／具体集」两分、附录 B 加严（每个 job 与 step 必带中文 `name`、禁无 name 的 `uses`／`run`、
-  失败摘要固定三行）、§13 号源改按「去号后 sha256」、§17 检讨不得入库（入库当篇作废并加罚）、
-  §15 新增写法条款、§2 生效提交不再退回 `main`。
+- **号源（§13）**：`tools/version_source.py` 算**去号哈希**——APK 里去掉本轮写入的号
+  （二进制 AndroidManifest 的 `versionName`／`versionCode`）之后当场 sha256sum；`settle` 下载最新产物
+  当场算它的去号哈希比对：相同重用该号、不涨号、不出新包，不同才涨号上传。总序号＝最新产物名总序号＋1，
+  不读运行历史。**源码指纹／树指纹／构建输入哈希都不是号源**（2026-12-14 第十六版那个 46 输入指纹
+  被裁定为改判据：工具链变了 APK 变了指纹不变，号会被错误重用；`source.txt` 伴生文件已撤）。
+  dex 里不能有号：`BuildConfig.VERSION_NAME` 编译期常量会被内联，改成运行期 `moduleVersion()`
+  从模块 APK 清单读（`Hook.kt`）。
+- 规范基准：`Sumicya/selfs` 当前唯一分支 `main`，无 open 规范 PR；生效提交 `2386e8e82c24a3e39f2c4225a5f950a2413c24d2`，`GLOBAL.md` blob `e9cb261d964362e61de09e1241b045808295aa1f`，18,603 B（GitHub blob 原始字节数；提交时间 `2026-12-16T18:01:27+08:00`；本轮读取全文）。此前 `a51b94b8b97ca818e83967fd4884bfb24c172fda` 等历史读证已过期，不再作为现行基准。
 - 附录 A 读证：9/10 已采样（均未读全文），`Dodaios/ste80-humanizer` 整仓 404 取不到，卡在仓库不可达。
 
 ## 六、下一个人该先做什么

@@ -1198,4 +1198,32 @@ class ProtoTest {
         // 截断后仍是同一条记录：再合并一次不产生增量
         assertEquals(0, reportDeltaRecords(m, mergeDiagnosticReports(m, rep)))
     }
+    @Test fun bubblePaddingPlanUsesOneConfiguredEdgeAcrossOuterAndRichTextLayers() {
+        for ((density, dp, expected) in listOf(
+            Triple(1f, 8f, 8),
+            Triple(1.5f, 8f, 12),
+            Triple(3f, 8f, 24),
+            Triple(3f, 16f, 48),
+            Triple(3f, -4f, 0),
+            Triple(3f, 40f, 48),
+        )) {
+            val plan = bubblePaddingPlan(density, dp)
+            assertEquals(expected, plan.outerPx)
+            assertEquals(expected, plan.richBottomPx)
+            assertEquals(0, plan.skinPx)
+            assertEquals(0, plan.replyTextTopPx)
+            assertEquals(0, plan.quoteInnerPx)
+        }
+    }
+
+    @Test fun bubblePaddingPlanRejectsInvalidDensityAndNormalizesNonFinitePreference() {
+        assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(0f, 8f))
+        assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(-1f, 8f))
+        assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(Float.NaN, 8f))
+        assertEquals(16,
+            bubblePaddingPlan(2f, Float.NaN).outerPx)
+        assertEquals(16,
+            bubblePaddingPlan(2f, Float.POSITIVE_INFINITY).richBottomPx)
+    }
+
 }

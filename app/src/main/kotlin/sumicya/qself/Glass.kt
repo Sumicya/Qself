@@ -307,7 +307,7 @@ class Glass(
                 paint.shader = null
                 // 0xB8 = 184/255，昼/夜同透明度；取不到壁纸色时用 surfaceContainer 的角色色，
                 // 与设置面板、气泡同一套源色，不再各写各的中性灰。
-                paint.color = monet(night, 0xB8) ?: tint(Palette.roles().surfaceContainer, 0xB8)
+                paint.color = tint(Palette.roles(night).surfaceContainer, 0xB8)
                 canvas.drawRoundRect(rect, r, r, paint)
             }
             pill(canvas, night)
@@ -334,8 +334,7 @@ class Glass(
         try {
             val w = b.width() + 2 * pad
             val h = b.height() + 2 * pad
-            // Monet 关了或者系统没给动态色时，accent 就等于着色器里那套中性色，混进去等于没混。
-            val accent = monet(night, 0xFF) ?: Palette.roles().surfaceContainerLowest
+            val accent = Palette.roles(night).surfaceContainerLowest
             val k = (w.toLong() shl 40) or (h.toLong() shl 8) or (if (night) 1L else 0L)
             if (k != key || accent != keyAccent) { node.setRenderEffect(effect(w, h, night, accent)); key = k; keyAccent = accent; recordValid = false }
             node.setPosition(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
@@ -554,8 +553,8 @@ class Glass(
         val inset = Miuix.GAP_XS * dp
         // 圆贴着页签钮：直径取页签宽和栏高里小的那个，减一圈留白；窄页签不会溢到邻座
         val d = min(t.width.toFloat(), bounds.height().toFloat()) - 2 * inset
-        // 上亮下暗一点，像一块有厚度的玻璃；白高光里混一点 Monet 强调色，跟玻璃罩色一个份量。
-        val accent = monet(night, 0xFF)
+        // 光学高光保留透明度，色相跟随选中项容器。
+        val accent = Palette.roles(night).primaryContainer
         val top = wash(Palette.glassTop(night), accent)
         val bottom = wash(Palette.glassBottom(night), accent)
         paint.color = -1
@@ -642,13 +641,6 @@ internal fun wash(c: Int, accent: Int?): Int {
     fun rgb(x: Int, y: Int) = (mix(channel(x, 16), channel(y, 16)) shl 16) or (mix(channel(x, 8), channel(y, 8)) shl 8) or mix(channel(x, 0), channel(y, 0))
     return (c and 0xFF000000.toInt()) or rgb(c, accent)
 }
-
-/**
- * 玻璃用的强调色。开关关着返回 null，调用方退回自己的中性色；
- * 开着就取 MD3 的 primary 角色——与设置面板同一套角色色，不再是「玻璃一个色、面板一个色」。
- */
-fun monet(night: Boolean, alpha: Int): Int? =
-        if (!on("壁纸取色")) null else tint(Palette.roles().primary, alpha)
 
 /** QQ 自己的夜间模式；拿不到就看系统。 */
 fun night(): Boolean = runCatching { isNight?.invoke(null) as? Boolean }.getOrNull() ?: (Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)

@@ -720,8 +720,6 @@ fun exactCount() {
     val badgeCenter = FloatArray(2)
     // 底栏数字的画笔与颜色：onDraw 每次绘制都要用，按夜/昼缓存。
     val badgePaint = Paint()
-    var badgeDark: Boolean? = null
-    var badgeColor = 0
     hook(badge.getDeclaredMethod("onLayout", Boolean::class.javaPrimitiveType,
         Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE), gated = false) { chain ->
         // 真包 onLayout 会更新 mDelegateRect；先校正位置，再让原生更新触摸区域。
@@ -766,17 +764,10 @@ fun exactCount() {
         val label = text.get(view) as? String ?: return@hook chain.proceed()
         if (bottomTab(view) == null || !bottomNumericBadge(label, viewType.getInt(view))) chain.proceed()
         else {
-            // 这是一次绘制会走到的路：night() 要反射查 QQ 主题，monet() 还要读开关与系统资源。
-            // 两者都只取决于「夜/昼」，按这个缓存，昼夜里各算一次。
-            val dark = night()
-            if (badgeDark != dark) {
-                badgeDark = dark
-                badgeColor = monet(dark, 0xFF) ?: Palette.roles().error
-            }
             val p = badgePaint
             p.set(paint.get(view) as Paint)
             p.textAlign = Paint.Align.CENTER
-            p.color = badgeColor
+            p.color = Palette.roles().error
             val metrics = p.fontMetrics
             (chain.getArg(0) as android.graphics.Canvas).drawText(label, view.width / 2f,
                 view.height / 2f - (metrics.ascent + metrics.descent) / 2f, p)

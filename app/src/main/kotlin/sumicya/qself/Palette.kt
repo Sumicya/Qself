@@ -6,7 +6,7 @@ import android.content.res.Resources
 /**
  * Material Design 3 的取色与角色色（含 Expressive 的 5 级容器阶梯）。
  *
- * 原来取色只管一个强调色：[monet] 返回 system_accent1 的一个色，[wash] 按 22% 混进
+ * 原来取色只管一个强调色：旧 Monet 路径返回 system_accent1 的一个色，[wash] 按 22% 混进
  * 玻璃；面板里的标题、副标题、卡片、分隔线、按压反馈仍是写死的 0xFF1C1C1E /
  * 0xFF6E6E73。结果是「壁纸取色」打开后只有玻璃胶囊变色，设置面板看着还是旧样子。
  *
@@ -25,8 +25,8 @@ import android.content.res.Resources
  */
 internal object Palette {
     /** 按主题缓存：除非切主题，这些色不变，而它们每次 draw 都会被读到。 */
-    private var cachedNight: Boolean? = null
-    private var cached: Roles? = null
+    private data class Snapshot(val dark: Boolean, val wallpaper: Boolean, val roles: Roles)
+    @Volatile private var cached: Snapshot? = null
 
     /**
      * MD3 角色色。字段名照 MD3 的 role 写，不改成语义名——
@@ -62,19 +62,17 @@ internal object Palette {
     )
 
     /** 当前主题的角色色。没开「壁纸取色」就给 MD3 baseline，仍是同一套角色。 */
-    fun roles(): Roles {
-        val dark = night()
-        cached?.let { if (cachedNight == dark) return it }
-        val r = (if (on("壁纸取色")) dynamic(dark) else null) ?: neutral(dark)
-        cached = r
-        cachedNight = dark
+    fun roles(dark: Boolean = night()): Roles {
+        val wallpaper = on("壁纸取色")
+        cached?.let { if (it.dark == dark && it.wallpaper == wallpaper) return it.roles }
+        val r = (if (wallpaper) dynamic(dark) else null) ?: neutral(dark)
+        cached = Snapshot(dark, wallpaper, r)
         return r
     }
 
     /** 主题可能变了：面板每次打开前调一次，别拿旧主题的缓存画新主题。 */
     fun invalidate() {
         cached = null
-        cachedNight = null
     }
 
     /**
