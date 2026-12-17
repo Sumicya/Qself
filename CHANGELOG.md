@@ -1,3 +1,15 @@
+## 26.12.17（第十九版：菜单模块拆分、气泡边距策略统一与构建队列收口）
+
+- 气泡边距：新增纯函数 `bubblePaddingPlan`，外层与富文本底部使用同一动态配置；skin、回复顶部与引用内层归零。外层布局在 `MessageRun.kt` 复用同一策略；补密度、边界、非法输入测试。
+- 默认状态：恢复设置时，头像圆角滑杆显示值与实际写入的 `Miuix.AVATAR_RADIUS_PERCENT` 同源。
+- 菜单架构：把原本约 1,000 行的 `Knob.kt` 分解为按钮/生命周期、菜单几何、绘制、触摸跟踪、原生 QQ 菜单、设置面板六个职责文件；`resetMenus()` 统一释放跟踪器。
+- 工作流：增加 workflow 级并发锁，保留 build/cleanup job 同组；`workflow_check.py` 将全流程锁列为可执行断言，避免清理 job 抢占下一轮构建。
+- 文档：README 收敛为「是什么／下载／安装／卸载」四部分，下载命令改为跟随 `main` 最新成功构建；HANDOFF 同步真实分支与待验收项。
+- 集成：PR #14（head `f8c99bba`）于 2026-12-17T04:57:59Z 合入 `main`，merge commit `46bdf4af`。本轮未创建新 PR、未发 Release、未打 tag。
+- 验收：GitHub Actions [#49979801836](https://github.com/Sumicya/Qself/actions/runs/49979801836) 构建与清理成功；`:app:testDebugUnitTest`、`:app:assembleDebug` 成功；Python 32 tests；deadcode 问题 0；DEX/API、UI 路径、工作流、Skia CPU 编译、模块入口检查通过。
+- 产物：`Qself-26.12.17.1.1.apk`；APK SHA-256 `44220b36cd72426a2b0b83de16f5bf9eb556187702d30e804198e18e931bdfa1`；Actions artifact ID `17082388197`。仅为短期 Actions artifact，不是 Release。
+- 未宣称设备验收：重影与合并头像仍遵守「先读真实导出日志，不猜」；气泡四层钩子尚未完成单层化，见 HANDOFF。
+
 ## 可复现构建：固定 Qself 使用的 QQ 参考 APK（2026-12-16）
 
 ### 原因与影响
