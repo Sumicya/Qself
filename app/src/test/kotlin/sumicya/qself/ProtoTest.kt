@@ -1226,4 +1226,54 @@ class ProtoTest {
             bubblePaddingPlan(2f, Float.POSITIVE_INFINITY).richBottomPx)
     }
 
+
+    private fun assertMalformedProtobuf(bytes: ByteArray) {
+        var rejected = false
+        try {
+            bytes.pb()
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue("malformed protobuf must be rejected: ${bytes.joinToString { (it.toInt() and 0xff).toString(16) }}", rejected)
+    }
+
+    @Test fun protobufVarintsAreBoundedToTenBytesAndSixtyFourBits() {
+        val maxUnsigned = byteArrayOf(0x08) + ByteArray(9) { 0xff.toByte() } + byteArrayOf(0x01)
+        assertEquals(-1L, maxUnsigned.pb().long(1))
+        assertMalformedProtobuf(byteArrayOf(0x08, 0x80.toByte()))
+        assertMalformedProtobuf(byteArrayOf(0x08) + ByteArray(9) { 0x80.toByte() } + byteArrayOf(0x02))
+        assertMalformedProtobuf(byteArrayOf(0x08) + ByteArray(10) { 0x80.toByte() })
+    }
+
+    @Test fun protobufRejectsInvalidTagsAndUnsupportedWireTypes() {
+        assertMalformedProtobuf(byteArrayOf(0x00))
+        assertMalformedProtobuf(varint(0x20000000L shl 3))
+        for (wire in listOf(3, 4, 6, 7)) {
+            assertMalformedProtobuf(varint((1 shl 3 or wire).toLong()))
+        }
+    }
+
+    @Test fun protobufChecksFixedWidthAndLengthDelimitedBounds() {
+        assertMalformedProtobuf(byteArrayOf(0x09) + ByteArray(7))
+        assertMalformedProtobuf(byteArrayOf(0x0d) + ByteArray(3))
+        assertMalformedProtobuf(byteArrayOf(0x0a, 0x05, 0x01, 0x02))
+        assertMalformedProtobuf(byteArrayOf(0x0a) + ByteArray(9) { 0x80.toByte() } + byteArrayOf(0x01))
+    }
+
+    @Test fun protobufPreservesValidFieldNumbersValuesAndSourceRanges() {
+        val fixed64 = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        val fixed32 = byteArrayOf(9, 10, 11, 12)
+        val encoded = field(1, 300L) +
+            varint((2 shl 3 or 1).toLong()) + fixed64 +
+            field(3, byteArrayOf(13, 14, 15)) +
+            varint((4 shl 3 or 5).toLong()) + fixed32
+        val fields = encoded.pb()
+        assertEquals(listOf(1, 2, 3, 4), fields.map { it.num })
+        assertEquals(300L, fields[0].value)
+        assertEquals(0L, fields[1].value)
+        assertArrayEquals(byteArrayOf(13, 14, 15), fields[2].value as ByteArray)
+        assertEquals(0L, fields[3].value)
+        assertEquals(encoded.size, fields.last().end)
+        assertEquals(encoded.size, fields.sumOf { it.end - it.start })
+    }
 }

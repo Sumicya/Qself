@@ -153,32 +153,60 @@ private fun proxy(iface: String, body: (Array<*>?) -> Any?): Any {
 /** 一条 protobuf 字段：编号、在原 buffer 里的起止、值（varint→Long，bytes→ByteArray）。 */
 class Pb(val num: Int, val start: Int, val end: Int, val value: Any)
 
-/** 极简 protobuf 解码，只读一层；坏数据直接抛，钩子就按没装处理。 */
+/**
+ * 有界 protobuf 解码，只读一层并保留原始字段区间。
+ *
+ * 输入来自 QQ 推送字节，不可信；每次读取都先验证剩余长度，varint 最多十字节，
+ * tag 必须落在 protobuf 的合法字段号范围。损坏输入抛 IllegalArgumentException，
+ * 由上层钩子按未识别消息处理，不能越界读或把溢出长度交给 copyOfRange。
+ */
 fun ByteArray.pb(): List<Pb> {
     val out = ArrayList<Pb>()
     var i = 0
+
     fun varint(): Long {
-        var v = 0L
-        var shift = 0
-        while (true) {
-            val b = this[i++].toInt()
-            v = v or ((b and 0x7f).toLong() shl shift)
-            if (b and 0x80 == 0) return v
-            shift += 7
+        var value = 0L
+        for (index in 0 until 10) {
+            if (i >= size) throw IllegalArgumentException("truncated varint at $i")
+            val byte = this[i++].toInt() and 0xff
+            if (index == 9 && byte > 1) {
+                throw IllegalArgumentException("varint exceeds 64 bits at ${i - 1}")
+            }
+            value = value or ((byte and 0x7f).toLong() shl (index * 7))
+            if (byte and 0x80 == 0) return value
+        }
+        throw IllegalArgumentException("varint exceeds ten bytes at $i")
+    }
+
+    fun requireRemaining(count: Int, fieldStart: Int) {
+        if (count < 0 || count > size - i) {
+            throw IllegalArgumentException("truncated protobuf field at $fieldStart")
         }
     }
+
     while (i < size) {
         val start = i
         val key = varint()
-        val num = (key ushr 3).toInt()
-        val value: Any = when ((key and 7).toInt()) {
-            0 -> varint()
-            1 -> { i += 8; 0L }
-            5 -> { i += 4; 0L }
-            2 -> { val n = varint().toInt(); copyOfRange(i, i + n).also { i += n } }
-            else -> throw IllegalArgumentException("wire type ${key and 7}")
+        val number = key ushr 3
+        if (number !in 1L..0x1fffffffL) {
+            throw IllegalArgumentException("invalid protobuf field number $number at $start")
         }
-        out += Pb(num, start, i, value)
+        val wire = (key and 7L).toInt()
+        val value: Any = when (wire) {
+            0 -> varint()
+            1 -> { requireRemaining(8, start); i += 8; 0L }
+            2 -> {
+                val length = varint()
+                if (length < 0L || length > (size - i).toLong()) {
+                    throw IllegalArgumentException("invalid protobuf length $length at $start")
+                }
+                val end = i + length.toInt()
+                copyOfRange(i, end).also { i = end }
+            }
+            5 -> { requireRemaining(4, start); i += 4; 0L }
+            else -> throw IllegalArgumentException("unsupported protobuf wire type $wire at $start")
+        }
+        out += Pb(number.toInt(), start, i, value)
     }
     return out
 }
