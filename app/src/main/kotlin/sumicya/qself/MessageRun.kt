@@ -202,7 +202,7 @@ internal class RunLayout(val avatars: List<RunAvatar>, nicks: List<View>, conten
     val avatarSlots = avatarSlots.map { WeakReference(it) }
     private var compact = false
     private val spacing = slots.map(::RunSpacing)
-    private val nicks = nicks.map(::RunVisibility)
+    val nicks = nicks.map(::RunVisibility)
     val contents = contents.map { WeakReference(it) }
     val contentSlots = slots.map { WeakReference(it) }
     fun apply(continued: Boolean, enabled: Boolean) {
