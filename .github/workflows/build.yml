@@ -17,6 +17,12 @@ env:
   SEGMENTS: '5'
   CLEANUP_APPLY: 'true'
 
+# 全流程锁覆盖 build 与 cleanup-artifacts 两个 job。只有 job 级并发锁时，
+# 前一轮 cleanup 会成为更新的 pending job，反过来取消后一轮尚未开始的 build。
+concurrency:
+  group: qself-workflow
+  cancel-in-progress: false
+
 jobs:
   build:
     name: 出包

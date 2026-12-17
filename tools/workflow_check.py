@@ -14,6 +14,7 @@
   7. 产物步骤三件套：retention-days / if-no-files-found: error / overwrite: true；
   8. uses 一律钉 40 位 commit SHA（不许 @vN 裸引用）；
   9. 失败时步骤摘要固定三行：结论、命令、摘录。
+  10. workflow 级锁覆盖完整 build+cleanup 周期，避免 cleanup 替换下一轮 pending build。
 
 说明：第 8 条比附录 B 原文更严（原文只要求字段齐备，没规定 uses 的引用形式）。
 钉 SHA 是为了防上游 tag 被移走导致构建输入漂移；它在汇报里标为「加严项」，不算附录 B 原文。
@@ -53,6 +54,11 @@ def check_file(path: Path) -> list[str]:
         bad.append("附录B3 顶层 env 缺 SEGMENTS: '5'")
     if not re.search(r"^\s+CLEANUP_APPLY:\s*'true'\s*$", text, re.M):
         bad.append("附录B3 顶层 env 缺 CLEANUP_APPLY: 'true'")
+
+    # 3a job 级锁只覆盖单个 job；workflow 级锁必须覆盖 build 与 cleanup 的完整周期。
+    top_level = text.split("\\njobs:", 1)[0]
+    if not re.search(r"^concurrency:\\s*\\n\\s+group:\\s*\\S+\\s*\\n\\s+cancel-in-progress:\\s*false\\s*$", top_level, re.M):
+        bad.append("附录B3a workflow 缺全流程并发锁（build + cleanup）")
 
     # 4 每个 job 都要有并发组与 cancel-in-progress: false
     # 只在 jobs: 段落里找 job —— on: 下的 push/workflow_dispatch 不是 job。
