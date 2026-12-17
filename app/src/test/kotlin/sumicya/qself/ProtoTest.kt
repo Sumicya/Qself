@@ -1220,9 +1220,9 @@ class ProtoTest {
         assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(0f, 8f))
         assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(-1f, 8f))
         assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(Float.NaN, 8f))
-        assertEquals((Miuix.BUBBLE_PAD_DP * 2f).roundToInt(),
+        assertEquals(16,
             bubblePaddingPlan(2f, Float.NaN).outerPx)
-        assertEquals((Miuix.BUBBLE_PAD_DP * 2f).roundToInt(),
+        assertEquals(16,
             bubblePaddingPlan(2f, Float.POSITIVE_INFINITY).richBottomPx)
     }
 

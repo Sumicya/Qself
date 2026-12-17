@@ -104,10 +104,6 @@ internal class BubblePadding(private val w: GroupRunWiring) {
             chain.proceed().also {
                 if (!on("气泡统一")) return@also
                 val plan = currentBubblePaddingPlan()
-                w.padLeft.setInt(chain.thisObject, plan.skinPx)
-                w.padRight.setInt(chain.thisObject, plan.skinPx)
-                w.padTop.setInt(chain.thisObject, plan.skinPx)
-                w.padBottom.setInt(chain.thisObject, plan.skinPx)
                 w.richPadLeft.setInt(chain.thisObject, plan.skinPx)
                 w.richPadRight.setInt(chain.thisObject, plan.skinPx)
                 w.richPadTop.setInt(chain.thisObject, plan.skinPx)
