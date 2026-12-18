@@ -2,10 +2,10 @@
 
 ## 当前状态（2026-12-18；以 main 当前提交和对应 Actions run 为准）
 
-- 开发分支：`main`；run 495（workflow run_number 495）因 deadcode 闸门失败，没有进入出包步骤，也没有产生新 APK。
-- 失败证据：`Miuix.kt` 两个无引用令牌，以及 `SettingsSheet.kt` 的宿主可见 `Qself` 字面量。已在下一提交删除/改正，不添加白名单。
-- 版本规则按 selfs `GLOBAL.md` §6：五段 `yy.m.d.当日号.总序号`，第五段与 versionCode 必须等于本次 workflow 的 `github.run_number`；第四段由去号 APK 内容哈希决定。
-- 设置面板采用右侧 HyperOS 药丸开关与分组卡片；玻璃材质改为 8dp 默认磨砂模糊并降低过强色调。所有新增尺寸在 `Miuix.kt`。
+- 开发分支：`main`。run 495 因 deadcode 闸门失败：两个无引用尺寸令牌及一个宿主可见品牌字面量；已删除死令牌并改为通用「外观设置」，未扩大白名单。
+- run 496 的静态闸门、着色器 CPU 编译和 Python 测试通过；Gradle 测试因默认模糊值由 1dp 改为 8dp 后，旧测试仍断言 1dp 而失败。已修正测试，run 496 没有产出 APK。
+- 已发现并移除设置面板第二份重复功能列表；消息、玻璃、顶栏和时间格式控件按分组卡片呈现。版本号末段与 versionCode 取本次 workflow `github.run_number`。
+- selfs 规范来源：main `36f7f46a8cd48729b891dec320ab52d2f51aeadf`；`GLOBAL.md` blob `097ad329bb51fe96c6b1522962a1aaf410ea419b`（19,021 bytes）。
 - 尚未验证：Android GPU 真机效果、实际帧耗、QQ 推送路径与完整运行时交互。
 
 ## 历史交接快照（截至 2026-12-16；下文提到的旧分支状态不代表当前状态）
@@ -85,16 +85,10 @@
 - 改动令牌导致测试红是对的（它钉着旧值），但**改测试时必须说明理由**，不能为了让检查过而改。
 - 导出文件名是 `qq-diag.txt`（`qself-full-log` 只是 legacy 前缀，导出时会被清理）。README 曾写旧名，本轮已改。
 
-## 五、已知不合规（如实挂账，本轮没修）
+## 五、已知不合规（本轮已修正版本号源）
 
-- **号源（§13）**：`tools/version_source.py` 算**去号哈希**——APK 里去掉本轮写入的号
-  （二进制 AndroidManifest 的 `versionName`／`versionCode`）之后当场 sha256sum；`settle` 下载最新产物
-  当场算它的去号哈希比对：相同重用该号、不涨号、不出新包，不同才涨号上传。总序号＝最新产物名总序号＋1，
-  不读运行历史。**源码指纹／树指纹／构建输入哈希都不是号源**（2026-12-14 第十六版那个 46 输入指纹
-  被裁定为改判据：工具链变了 APK 变了指纹不变，号会被错误重用；`source.txt` 伴生文件已撤）。
-  dex 里不能有号：`BuildConfig.VERSION_NAME` 编译期常量会被内联，改成运行期 `moduleVersion()`
-  从模块 APK 清单读（`Hook.kt`）。
-- 规范基准：`Sumicya/selfs` 当前唯一分支 `main`，无 open 规范 PR；生效提交 `2386e8e82c24a3e39f2c4225a5f950a2413c24d2`，`GLOBAL.md` blob `e9cb261d964362e61de09e1241b045808295aa1f`，18,603 B（GitHub blob 原始字节数；提交时间 `2026-12-16T18:01:27+08:00`；本轮读取全文）。此前 `a51b94b8b97ca818e83967fd4884bfb24c172fda` 等历史读证已过期，不再作为现行基准。
+- **号源（§13）**：第四段由 APK 去掉 versionName/versionCode 后的内容哈希决定；第五段必须等于本次 GitHub Actions `github.run_number`，Gradle `versionCode` 同样取第五段。相同去号哈希只复用上一有效产物的日期与第四段，不复用旧 run_number，也不上传重复 APK；内容变化才递增当日号并上传。失败 run 留空档，不补号、不刷号。候选号和定号均从 `GITHUB_RUN_NUMBER` 读取，缺失或不一致即拒绝。
+- 规范基准：`Sumicya/selfs` 当前 main commit `36f7f46a8cd48729b891dec320ab52d2f51aeadf`；`GLOBAL.md` blob `097ad329bb51fe96c6b1522962a1aaf410ea419b`，19,021 B。当前实现以此提交为准，旧快照中的「最新产物名总序号＋1」已失效。
 - 附录 A 读证：9/10 已采样（均未读全文），`Dodaios/ste80-humanizer` 整仓 404 取不到，卡在仓库不可达。
 
 ## 六、下一个人该先做什么

@@ -56,12 +56,13 @@ internal class Mark : Drawable() {
     private var animator: ValueAnimator? = null
 
     fun state(on: Boolean, broken: Boolean) {
-        if (initialized && checked == on && this.broken == broken) return
-        animator?.cancel()
         val roles = Palette.roles()
         val targetProgress = if (on || broken) 1f else 0f
         val targetTrack = when { broken -> roles.error; on -> roles.primary; else -> roles.surfaceContainerHighest }
         val targetThumb = when { broken -> roles.onError; on -> roles.onPrimary; else -> roles.surface }
+        if (initialized && checked == on && this.broken == broken &&
+            trackColor == targetTrack && thumbColor == targetThumb) return
+        animator?.cancel()
         val fromProgress = progress
         val fromTrack = trackColor
         val fromThumb = thumbColor

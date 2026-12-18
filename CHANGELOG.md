@@ -1,3 +1,11 @@
+## 26.12.18 — 去重设置行与控件分组
+
+- run 496 的静态检查、Skia CPU 着色器编译与 Python 33 项测试通过；Gradle JVM 测试因旧断言仍要求默认模糊 1dp 而失败。默认值现为 8dp，已将断言改为读取 `Miuix.GLASS_BLUR_DEFAULT_DP`。该 run 未产生 APK。
+- 复查界面结构发现上一轮设置重构遗留了第二个旧开关循环：全部功能组被渲染两次。删除重复循环，保留单份分组卡片；消息外观、玻璃、顶栏和时间格式控件分别收纳进同一 surface 卡片，修正消息与玻璃分组的显示顺序。
+- `Mark.state` 现在在主题角色色变化时重新计算轨道与滑块颜色，不再只比较开关布尔值；清理恢复默认时重复写入玻璃模糊值的旧代码。
+- 规范依据留档：`Sumicya/selfs` 当前 main commit `36f7f46a8cd48729b891dec320ab52d2f51aeadf`；`GLOBAL.md` blob `097ad329bb51fe96c6b1522962a1aaf410ea419b`，19,021 bytes。按 §6 第五段/Gradle versionCode 必须等于本次 workflow `run_number`；第四段由 APK 去号内容哈希变化决定。
+- 下一轮验收须重跑完整静态闸门、Python/JVM 测试、着色器 CPU 编译和 APK 构建；GPU 设备表现仍需真机验证。
+
 ## 26.12.18 — CI 残留闸门修正与 HyperOS 材质校准
 
 - 本轮 run 495 在 `tools/deadcode.py` 失败：删除开关勾形后 `Miuix.STROKE_MARK_DP` 无引用，标题替换后 `Miuix.ROW_S_DP` 无引用，面板品牌字面量 `Qself` 违反宿主字符串指纹规则。已删除死令牌并将标题改为「外观设置」，不扩大白名单。

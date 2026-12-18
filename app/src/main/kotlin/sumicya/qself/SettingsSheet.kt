@@ -97,7 +97,7 @@ internal fun settingsSheet(anchor: View) {
     val sub = roles.onSurfaceVariant
     val dim = FrameLayout(ctx).apply {
         tag = SHEET; alpha = 0f
-        // MD3 的 scrim：32% 的角色色遮罩。原来这里没有底色，面板外面点哪都还看得见聊天。
+        // 角色色 scrim：32% 遮罩，避免面板外的聊天内容抢夺视觉焦点。
         setBackgroundColor(tint(roles.onSurface, Palette.SCRIM_ALPHA))
     }
     // 面板只提供玻璃材质；按压反馈由各项自己的状态背景负责，不能驱动整卡高亮。
@@ -209,7 +209,7 @@ internal fun settingsSheet(anchor: View) {
         label.text = text(initial)
         return android.widget.SeekBar(ctx).apply {
             this.max = max; progress = initial.coerceIn(0, max)
-            // MD3：滑块与已选轨道用 primary。系统 SeekBar 默认跟 accent，主题换了会跳出这套色。
+            // 轨道与滑块统一使用主题 primary 角色色，避免系统 accent 与面板脱节。
             progressTintList = ColorStateList.valueOf(roles.primary)
             progressBackgroundTintList = ColorStateList.valueOf(roles.surfaceContainerHighest)
             thumbTintList = ColorStateList.valueOf(roles.primary)
@@ -277,14 +277,6 @@ internal fun settingsSheet(anchor: View) {
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((Miuix.GAP_S * dp).toInt(), ((if (top) Miuix.GAP_XL else Miuix.GAP_L) * dp).toInt(), 0, ((if (top) Miuix.GAP_S else Miuix.GAP_XS) * dp).toInt())
     }
-    for ((group, list) in featuresByGroup()) {
-        grid.addView(groupHeading(group))
-        list.forEach {
-            grid.addView(cell(it).also(sheetTracker::track),
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                    .apply { topMargin = (Miuix.GAP_HAIR * dp).toInt(); bottomMargin = (Miuix.GAP_HAIR * dp).toInt() })
-        }
-    }
     val heading = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         setPadding((Miuix.GAP_S * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_M * dp).toInt())
@@ -317,10 +309,7 @@ internal fun settingsSheet(anchor: View) {
     })
     card.addView(ScrollView(ctx).apply { isFillViewport = false; addView(grid) },
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-    /**
-     * MD3 的按钮形态：危险动作走 error 文字、其余走 primary 文字，
-     * 而不是给每颗按钮套一块不透明的按压底色——原来叫「按钮」，看着像一排灰块。
-     */
+    /** Miuix 文字按钮：危险动作使用 error 角色色，其余使用 primary 角色色。 */
     fun button(label: String, body: () -> Unit) = TextView(ctx).apply {
         val danger = dangerousMenuItem(null, label)
         text = label; textSize = Miuix.TEXT_M; gravity = Gravity.CENTER
@@ -331,6 +320,27 @@ internal fun settingsSheet(anchor: View) {
         setOnClickListener { body() }
         sheetTracker.track(this)
     }
+    /** 控件分组卡片：用同一 surface 层级和细分隔线收纳标签、滑杆与输入项。 */
+    fun controlCard(vararg children: View) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable().apply {
+            cornerRadius = Miuix.CARD_DP * dp
+            setColor(roles.surfaceContainerLow)
+        }
+        outlineProvider = capsule(Miuix.CARD_DP * dp)
+        clipToOutline = true
+        children.forEachIndexed { index, child ->
+            addView(child)
+            if (index < children.lastIndex) {
+                addView(View(ctx).apply { setBackgroundColor(tint(roles.outlineVariant, 0x38)) },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        (Miuix.DIVIDER_DP * dp).toInt()).apply {
+                        leftMargin = (Miuix.GAP_M * dp).toInt()
+                        rightMargin = (Miuix.GAP_M * dp).toInt()
+                    })
+            }
+        }
+    }
     grid.addView(section("消息外观", top = true))
     val cornerLabel = TextView(ctx).apply {
         textSize = Miuix.TEXT_S; setTextColor(ink)
@@ -339,52 +349,51 @@ internal fun settingsSheet(anchor: View) {
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
     grid.addView(section("消息（头像 / 气泡）"))
-    grid.addView(cornerLabel)
     val radiusSeek = slider(cornerLabel, 50, prefs.getInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT),
         { "头像圆角：$it%（0% 为直角，50% 为圆形）" }) {
         prefs.edit().putInt(AVATAR_RADIUS, it).apply(); refreshMessageStyle()
     }.apply { contentDescription = "头像圆角百分比" }
-    grid.addView(radiusSeek)
     val blurLabel = TextView(ctx).apply {
         textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
-    grid.addView(section("玻璃"))
-    grid.addView(blurLabel)
     val blurSeek = slider(blurLabel, Miuix.GLASS_BLUR_MAX_DP.toInt(), prefs.getInt(GLASS_BLUR, Miuix.GLASS_BLUR_DEFAULT_DP.toInt()),
         { "玻璃模糊：${it}dp（默认 ${Miuix.GLASS_BLUR_DEFAULT_DP.toInt()}dp）" }) {
         prefs.edit().putInt(GLASS_BLUR, it).apply()
         refreshLooks(); card.invalidate()
     }.apply { contentDescription = "玻璃模糊半径" }
-    grid.addView(blurSeek)
+
     val bubbleCornerLabel = TextView(ctx).apply {
         textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
-    grid.addView(bubbleCornerLabel)
     val bubbleCornerSeek = slider(bubbleCornerLabel, 32, prefs.getInt(BUBBLE_CORNER, Miuix.CARD_DP.toInt()),
         { "气泡圆角：${it}dp（默认 ${Miuix.CARD_DP.toInt()}dp）" }) {
         prefs.edit().putInt(BUBBLE_CORNER, it).apply()
         refreshChatLayout()
     }.apply { contentDescription = "气泡圆角半径" }
-    grid.addView(bubbleCornerSeek)
     val bubblePadLabel = TextView(ctx).apply {
         textSize = Miuix.TEXT_S; setTextColor(ink)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
-    grid.addView(bubblePadLabel)
     val bubblePadSeek = slider(bubblePadLabel, 16, prefs.getInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt()),
         { "气泡边距：${it}dp（默认 ${Miuix.BUBBLE_PAD_DP.toInt()}dp）" }) {
         prefs.edit().putInt(BUBBLE_PADDING, it).apply()
         refreshChatLayout()
     }.apply { contentDescription = "气泡四周内边距" }
-    grid.addView(bubblePadSeek)
+    grid.addView(controlCard(cornerLabel, radiusSeek, bubbleCornerLabel, bubbleCornerSeek, bubblePadLabel, bubblePadSeek),
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { bottomMargin = (Miuix.GAP_M * dp).toInt() })
+    grid.addView(section("玻璃"))
+    grid.addView(controlCard(blurLabel, blurSeek),
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { bottomMargin = (Miuix.GAP_M * dp).toInt() })
     grid.addView(section("顶栏"))
     val safeShiftLabel = TextView(ctx).apply {
         textSize = Miuix.TEXT_S; setTextColor(ink)
@@ -392,12 +401,13 @@ internal fun settingsSheet(anchor: View) {
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt())
     }
-    grid.addView(safeShiftLabel)
     val safeShiftSeek = slider(safeShiftLabel, 48, prefs.getInt(SAFE_TOP_SHIFT, 0), ::safeTopText) {
         prefs.edit().putInt(SAFE_TOP_SHIFT, it).apply()
         refreshLooks(); card.invalidate()
     }.apply { contentDescription = "顶栏再下移" }
-    grid.addView(safeShiftSeek)
+    grid.addView(controlCard(safeShiftLabel, safeShiftSeek),
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { bottomMargin = (Miuix.GAP_M * dp).toInt() })
     grid.addView(section("时间格式"))
     val format = android.widget.EditText(ctx).apply {
         setText(prefs.getString(TIME_PATTERN, "HH:mm")); textSize = Miuix.TEXT_M; setTextColor(ink)
@@ -407,19 +417,21 @@ internal fun settingsSheet(anchor: View) {
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
         contentDescription = "消息时间格式"
     }
-    grid.addView(format)
-    grid.addView(TextView(ctx).apply {
+    val timeGuide = TextView(ctx).apply {
         text = TIME_FORMAT_GUIDE
         textSize = Miuix.TEXT_XXS; setTextColor(sub)
         gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_HAIR * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
-    })
-    grid.addView(button("保存时间格式") {
+    }
+    val saveTimeButton = button("保存时间格式") {
         val value = format.text.toString()
         if (!validTimePattern(value)) format.error = "格式无效，例如 HH:mm 或 MM-dd HH:mm:ss"
         else { prefs.edit().putString(TIME_PATTERN, value).apply(); refreshMessageStyle(); format.error = null }
-    })
+    }
+    grid.addView(controlCard(format, timeGuide, saveTimeButton),
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { bottomMargin = (Miuix.GAP_M * dp).toInt() })
     val activity = generateSequence(ctx) { (it as? ContextWrapper)?.baseContext?.takeIf { base -> base !== it } }
         .filterIsInstance<Activity>().firstOrNull()
     grid.addView(LinearLayout(ctx).apply {
@@ -437,7 +449,7 @@ internal fun settingsSheet(anchor: View) {
         addView(button("恢复默认") {
             val edit = prefs.edit()
             features.forEach { edit.putBoolean(it.name, it.default) }
-            edit.putString(TIME_PATTERN, "HH:mm").putInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT).putInt(GLASS_BLUR, 1)
+            edit.putString(TIME_PATTERN, "HH:mm").putInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT)
                 .putInt(BUBBLE_CORNER, Miuix.CARD_DP.toInt()).putInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt())
                 .putInt(GLASS_BLUR, Miuix.GLASS_BLUR_DEFAULT_DP.toInt()).putInt(SAFE_TOP_SHIFT, 0)
             edit.apply(); format.setText("HH:mm"); radiusSeek.progress = Miuix.AVATAR_RADIUS_PERCENT; blurSeek.progress = Miuix.GLASS_BLUR_DEFAULT_DP.toInt()

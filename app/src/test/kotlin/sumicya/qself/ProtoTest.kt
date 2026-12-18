@@ -788,7 +788,7 @@ class ProtoTest {
         assertEquals(Miuix.CARD_DP, bubbleCornerDp())
         assertEquals(Miuix.BUBBLE_PAD_DP, bubblePaddingDp())
         assertTrue(continuesMessageRun("a", "a", 3600, 1000, 2, 2, maxGapSeconds = Long.MAX_VALUE))
-        assertEquals(1f, glassBlurDp())
+        assertEquals(Miuix.GLASS_BLUR_DEFAULT_DP, glassBlurDp())
 
         val noRight = nagramHeaderLayout(1272, 94, 1.953125f, unreadWidth = 0, rightCount = 0, titleWidth = 97, subtitleWidth = 0, hasAvatar = false)
         assertEquals(636, noRight.centerPill.centerX())
