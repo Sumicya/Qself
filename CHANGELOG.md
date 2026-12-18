@@ -1,3 +1,11 @@
+## 26.12.18 — main 验收通过与 APK 交付
+
+- 代码提交：`c46dfeb34da71f63fe8e0ac0a563646014fba50e`；GitHub Actions [run 497](https://github.com/Sumicya/Qself/actions/runs/50295120202) 两个 job 均成功。
+- 版本：`26.12.18.1.497`；Gradle `versionName=26.12.18.1.497`，`versionCode=497`。末段 497 取真实 `github.run_number`，不是手工递增。
+- APK：`Qself-26.12.18.1.497.apk`；SHA-256 `e631b678d7bec79d62b4ebf4d633a0731ea5837029bf233c07ed4b005b9ad8df`；去号内容 SHA-256 `19630b0934674efd0b2e0d43390d05bae861ce1992933b3036e7cefe0d724669`。与上一有效产物 `26.12.17.4.4` 的去号哈希不同，按规范产生新版本。Artifact ID `17226252098`，450,522 bytes，保留期 5 天。
+- 验收：deadcode 残留/指纹检查问题 0；Python 33 项通过；Skia CPU 编译 4 份移植着色器通过；Gradle JVM 单测与 `assembleDebug` 成功；模块入口核对和产物清理 job 成功。
+- UI：设置功能重复渲染已移除；设置项改为单份分组卡片与右侧药丸开关；消息、玻璃、顶栏、时间格式控件分组；玻璃默认模糊 8dp，降低过强色调。真机 GPU、帧耗和 QQ 运行时效果未验证，不能用 CPU shader 编译代替设备验收。
+
 ## 26.12.18 — 去重设置行与控件分组
 
 - run 496 的静态检查、Skia CPU 着色器编译与 Python 33 项测试通过；Gradle JVM 测试因旧断言仍要求默认模糊 1dp 而失败。默认值现为 8dp，已将断言改为读取 `Miuix.GLASS_BLUR_DEFAULT_DP`。该 run 未产生 APK。
