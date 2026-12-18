@@ -35,6 +35,14 @@ internal fun menuPlacement(width: Int, height: Int, left: Int, top: Int, right: 
 /** 明确的三线菜单，替换 Android 自带的小扳手图标；支持深浅色自动取色与 setTintList。 */
 
 /** 面板内只用轻量状态填色，不逐项重复采样玻璃或叠加水波纹/缩放；危险动作使用警示底色。 */
+/** 开关胶囊内的滑块中心；进度 0..1 从左端连续移动到右端。 */
+internal fun switchThumbCenterX(left: Float, width: Float, height: Float, progress: Float): Float {
+    val inset = height * 0.08f
+    val radius = (height - inset * 2f) / 2f
+    val travel = (width - inset * 2f - radius * 2f).coerceAtLeast(0f)
+    return left + inset + radius + travel * progress.coerceIn(0f, 1f)
+}
+
 internal fun dangerousMenuItem(tag: String?, title: String?): Boolean =
     tag == "DelMenuItem" || tag == "RevokeMenuItem" || title == "删除" || title == "撤回" || title == "结束进程"
 

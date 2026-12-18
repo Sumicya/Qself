@@ -638,6 +638,20 @@ class ProtoTest {
         assertEquals(emptyList<MentionRange>(), mentionRanges("plain", listOf(Triple("@甲", 12L, ""))))
     }
 
+    @Test fun settingsSwitchThumbMovesSymmetricallyInsideItsTrack() {
+        val left = 10f
+        val width = Miuix.SWITCH_W_DP
+        val height = Miuix.SWITCH_H_DP
+        val off = switchThumbCenterX(left, width, height, 0f)
+        val middle = switchThumbCenterX(left, width, height, 0.5f)
+        val on = switchThumbCenterX(left, width, height, 1f)
+        assertTrue(on > off)
+        assertEquals(left * 2f + width, off + on, 0.001f)
+        assertEquals((off + on) / 2f, middle, 0.001f)
+        assertEquals(off, switchThumbCenterX(left, width, height, -1f), 0.001f)
+        assertEquals(on, switchThumbCenterX(left, width, height, 2f), 0.001f)
+    }
+
     @Test fun menuTouchHitAndDangerClassificationFollowSingleItemAndOutsideCancel() {
         val cells = listOf(
             MenuItemBounds(0f, 0f, 60f, 56f),

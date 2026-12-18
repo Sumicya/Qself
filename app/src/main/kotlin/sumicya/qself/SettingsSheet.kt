@@ -5,8 +5,12 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ContextWrapper
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -107,7 +111,7 @@ internal fun settingsSheet(anchor: View) {
         // miuix 的深度来自分层（遮罩 32% + glass + 卡面色阶），不靠投影；elevation 归零后
         // 面板边缘由 scrim 的对比托出来，圆角处也不会再出现一圈灰边。
         elevation = 0f
-        setPadding((Miuix.GAP_L * dp).toInt(), (Miuix.GAP_L * dp).toInt(), (Miuix.GAP_L * dp).toInt(), (Miuix.GAP_S * dp).toInt())
+        setPadding((Miuix.GAP_XL * dp).toInt(), (Miuix.GAP_XL * dp).toInt(), (Miuix.GAP_XL * dp).toInt(), (Miuix.GAP_S * dp).toInt())
         scaleX = 0.94f; scaleY = 0.94f
     }
     var closing = false
@@ -126,34 +130,60 @@ internal fun settingsSheet(anchor: View) {
     dim.setTag(TAG_SHEET_CLOSE, ::close)
     val paints = ArrayList<() -> Unit>()
     fun cell(feature: Feature): View {
-        val mark = Mark(dp)
-        val title = TextView(ctx).apply { text = feature.name; textSize = Miuix.TEXT_M; maxLines = 2 }
-        val desc = TextView(ctx).apply { textSize = Miuix.TEXT_XS; setTextColor(sub) }
-        val cell = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = (Miuix.ROW_TALL_DP * dp).toInt()
-            setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
-            contentDescription = feature.name + "，" + feature.desc
-            addView(View(ctx).apply { background = mark }, LinearLayout.LayoutParams((Miuix.ICON_S_DP * dp).toInt(), (Miuix.ICON_S_DP * dp).toInt()).apply {
-                marginEnd = (Miuix.GAP_S * dp).toInt()
+        val mark = Mark()
+        val title = TextView(ctx).apply {
+            text = feature.name
+            textSize = Miuix.TEXT_M
+            maxLines = 1
+            includeFontPadding = false
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
+        val desc = TextView(ctx).apply {
+            textSize = Miuix.TEXT_XS
+            setTextColor(sub)
+            includeFontPadding = false
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        val rowBackground = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
+                cornerRadius = Miuix.MENU_R_DP * dp
+                setColor(tint(roles.primary, 0x18))
             })
+            addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+        }
+        val cell = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = (Miuix.ROW_TALL_DP * dp).toInt()
+            setPadding((Miuix.GAP_M * dp).toInt(), (Miuix.GAP_S * dp).toInt(),
+                (Miuix.GAP_M * dp).toInt(), (Miuix.GAP_S * dp).toInt())
+            contentDescription = feature.name + "，" + feature.desc
+            background = rowBackground
             addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL; addView(title); addView(desc)
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(title)
+                addView(desc, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = (Miuix.GAP_XS * dp).toInt() })
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            background = menuPress(dp)
+            addView(View(ctx).apply { background = mark },
+                LinearLayout.LayoutParams((Miuix.SWITCH_W_DP * dp).toInt(), (Miuix.SWITCH_H_DP * dp).toInt())
+                    .apply { marginStart = (Miuix.GAP_M * dp).toInt() })
         }
         val paint: () -> Unit = {
             val broken = feature.name in failed
             val enabled = prefs.getBoolean(feature.name, feature.default)
             mark.state(!broken && enabled, broken)
             val state = if (broken) "安装失败，点按查看原因" else if (enabled) "配置已开启" else "配置已关闭"
-            desc.text = feature.desc + "\n" + state
+            desc.text = feature.desc
             cell.contentDescription = feature.name + "，" + feature.desc + "，" + state
             cell.isActivated = enabled && !broken
             title.setTextColor(if (broken) sub else ink)
-            cell.isSelected = !broken && prefs.getBoolean(feature.name, feature.default)
+            cell.isSelected = !broken && enabled
         }
-        paints.add(paint); paint()
+        paints.add(paint)
+        paint()
         cell.setOnClickListener {
             if (feature.name in failed) {
                 AlertDialog.Builder(ctx).setTitle(feature.name + "：安装失败")
@@ -161,7 +191,9 @@ internal fun settingsSheet(anchor: View) {
                     .setPositiveButton("好", null).show()
             } else {
                 prefs.edit().putBoolean(feature.name, !prefs.getBoolean(feature.name, feature.default)).apply()
-                paints.forEach { it() }; refreshLooks(); card.invalidate()
+                paints.forEach { it() }
+                refreshLooks()
+                card.invalidate()
             }
         }
         return cell
@@ -192,11 +224,44 @@ internal fun settingsSheet(anchor: View) {
     }
     val grid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     val sheetTracker = MenuTouchTracker(grid) { true }
-    // 开关按分组摆：30 个开关平铺一列等于没有顺序，找不着也记不住。
+    // 分组卡片承载同类开关；行内只保留标题、说明和原生语义的药丸开关。
     fun groupHeading(text: String) = TextView(ctx).apply {
-        this.text = text; textSize = Miuix.TEXT_L; setTextColor(ink); gravity = Gravity.START
+        this.text = text
+        textSize = Miuix.TEXT_S
+        setTextColor(sub)
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        letterSpacing = 0.02f
+        gravity = Gravity.START
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_L * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt())
+        setPadding((Miuix.GAP_S * dp).toInt(), (Miuix.GAP_L * dp).toInt(),
+            (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
+    }
+    for ((group, list) in featuresByGroup()) {
+        grid.addView(groupHeading(group))
+        val groupCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = Miuix.CARD_DP * dp
+                setColor(roles.surfaceContainerLow)
+            }
+            outlineProvider = capsule(Miuix.CARD_DP * dp)
+            clipToOutline = true
+        }
+        list.forEachIndexed { index, feature ->
+            groupCard.addView(cell(feature).also(sheetTracker::track),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            if (index < list.lastIndex) {
+                groupCard.addView(View(ctx).apply {
+                    setBackgroundColor(tint(roles.outlineVariant, 0x38))
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    (Miuix.DIVIDER_DP * dp).toInt()).apply {
+                    leftMargin = (Miuix.GAP_M * dp).toInt()
+                    rightMargin = (Miuix.GAP_M * dp).toInt()
+                })
+            }
+        }
+        grid.addView(groupCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (Miuix.GAP_M * dp).toInt() })
     }
 
     /**
@@ -220,16 +285,35 @@ internal fun settingsSheet(anchor: View) {
                     .apply { topMargin = (Miuix.GAP_HAIR * dp).toInt(); bottomMargin = (Miuix.GAP_HAIR * dp).toInt() })
         }
     }
-    val heading = TextView(ctx).apply {
-        text = "v${moduleVersion()}"; textSize = Miuix.TEXT_L; gravity = Gravity.START; setTextColor(ink)
-        minimumHeight = (Miuix.ROW_S_DP * dp).toInt()
-        setPadding((Miuix.GAP_S * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
+    val heading = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding((Miuix.GAP_S * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_M * dp).toInt())
+        addView(TextView(ctx).apply {
+            text = "Qself"
+            textSize = Miuix.TEXT_TITLE
+            setTextColor(ink)
+            includeFontPadding = false
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        })
+        addView(TextView(ctx).apply {
+            text = "外观与功能 · v${moduleVersion()}"
+            textSize = Miuix.TEXT_XS
+            setTextColor(sub)
+            includeFontPadding = false
+            setPadding(0, (Miuix.GAP_XS * dp).toInt(), 0, 0)
+        })
     }
     card.addView(heading)
     card.addView(TextView(ctx).apply {
-        text = "勾选仅表示配置开启，不代表效果已验证。部分功能需重进页面或重启 QQ（结束进程只结束当前进程）；恢复默认也遵循此规则。"
-        textSize = Miuix.TEXT_XS; setTextColor(sub)
-        setPadding((Miuix.GAP_S * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_S * dp).toInt())
+        text = "开关状态仅代表配置已保存；部分功能需重进页面或重启 QQ 才会生效。"
+        textSize = Miuix.TEXT_XS
+        setTextColor(sub)
+        background = GradientDrawable().apply {
+            cornerRadius = Miuix.MENU_R_DP * dp
+            setColor(roles.surfaceContainerHigh)
+        }
+        setPadding((Miuix.GAP_M * dp).toInt(), (Miuix.GAP_S * dp).toInt(),
+            (Miuix.GAP_M * dp).toInt(), (Miuix.GAP_S * dp).toInt())
     })
     card.addView(ScrollView(ctx).apply { isFillViewport = false; addView(grid) },
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))

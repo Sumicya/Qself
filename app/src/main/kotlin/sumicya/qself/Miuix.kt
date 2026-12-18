@@ -55,6 +55,13 @@ internal object Miuix {
     const val ICON_DP = 24f
     /** 小图标/勾选块边长。 */
     const val ICON_S_DP = 20f
+    /** HyperOS 风格开关轨道尺寸；所有设置项共用这一档。 */
+    const val SWITCH_W_DP = 44f
+    const val SWITCH_H_DP = 26f
+    /** 分组卡片内的细分隔线。 */
+    const val DIVIDER_DP = 1f
+    /** 面板品牌标题。 */
+    const val TEXT_TITLE = 20f
     /** 标题/副标题行最小高度。 */
     const val TEXT_MIN_H_DP = 20f
     /** 描边笔画（书写感线条）。 */

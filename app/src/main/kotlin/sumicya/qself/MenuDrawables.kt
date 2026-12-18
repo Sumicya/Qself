@@ -7,8 +7,6 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PathMeasure
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -44,95 +42,71 @@ internal class MenuGlyph(dp: Float) : Drawable() {
     @Deprecated("Drawable opacity") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-internal class Mark(private val dp: Float) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = Miuix.STROKE_MARK_DP * dp
-        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
-    private val path = Path()
-    private val segment = Path()
-    private val measure = PathMeasure()
-    private var on = false
+internal class Mark : Drawable() {
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val thumb = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var checked = false
     private var broken = false
     private var initialized = false
-    private var progress = 1f
-    /** 底色与勾色随主题变，不写死 iOS 那套绿/红/灰。 */
-    private var color = Palette.roles().outline
-    private var fill = Palette.roles().primary
+    private var progress = 0f
+    private var trackColor = Palette.roles().surfaceContainerHighest
+    private var thumbColor = Palette.roles().surface
     private var animator: ValueAnimator? = null
+
     fun state(on: Boolean, broken: Boolean) {
-        if (initialized && this.on == on && this.broken == broken) return
+        if (initialized && checked == on && this.broken == broken) return
         animator?.cancel()
-        this.on = on; this.broken = broken
         val roles = Palette.roles()
-        // MD3：选中用 primary 实心 + onPrimary 勾；未选用 outline 描边；
-        // 装不上用 error。原来用 iOS 的绿/红/灰，和整套主题对不上。
-        fill = when { broken -> roles.error; on -> roles.primary; else -> 0 }
-        val target = when {
-            broken -> roles.onError
-            on -> roles.onPrimary
-            else -> roles.outline
-        }
-        val fromColor = color
-        val fromFill = fill
-        val toFill = fill
+        val targetProgress = if (on || broken) 1f else 0f
+        val targetTrack = when { broken -> roles.error; on -> roles.primary; else -> roles.surfaceContainerHighest }
+        val targetThumb = when { broken -> roles.onError; on -> roles.onPrimary; else -> roles.surface }
+        val fromProgress = progress
+        val fromTrack = trackColor
+        val fromThumb = thumbColor
+        checked = on
+        this.broken = broken
         if (initialized && ValueAnimator.areAnimatorsEnabled()) {
             animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 160; interpolator = easing()
+                duration = 160
+                interpolator = easing()
                 addUpdateListener {
-                    progress = it.animatedValue as Float
-                    color = ArgbEvaluator().evaluate(progress, fromColor, target) as Int
-                    // 底色和勾色一起过渡，否则中途会看到旧底色配新勾色。
-                    fill = ArgbEvaluator().evaluate(progress, fromFill, toFill) as Int
+                    val t = it.animatedValue as Float
+                    progress = fromProgress + (targetProgress - fromProgress) * t
+                    trackColor = ArgbEvaluator().evaluate(t, fromTrack, targetTrack) as Int
+                    thumbColor = ArgbEvaluator().evaluate(t, fromThumb, targetThumb) as Int
                     invalidateSelf()
                 }
                 start()
             }
-        } else { color = target; progress = 1f; invalidateSelf() }
+        } else {
+            progress = targetProgress
+            trackColor = targetTrack
+            thumbColor = targetThumb
+            invalidateSelf()
+        }
         initialized = true
     }
+
     override fun draw(canvas: Canvas) {
-        val cx = bounds.exactCenterX(); val cy = bounds.exactCenterY()
-        val radius = min(bounds.width(), bounds.height()) * 0.42f
-        val unit = radius * 0.52f
-        path.reset(); segment.reset()
-        // MD3 的选择指示：开 = primary 实心圆 + onPrimary 勾；关 = outline 描边圆；
-        // 装不上 = error 实心 + 叉。原来是三种笔形裸画，没有容器，看着像上个版本的图标。
-        paint.style = Paint.Style.FILL
-        if (on || broken) {
-            paint.color = if (progress >= 1f) fill
-                else ArgbEvaluator().evaluate(progress, 0, fill) as Int
-            canvas.drawCircle(cx, cy, radius, paint)
-        } else {
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = radius * 0.16f
-            paint.color = color
-            canvas.drawCircle(cx, cy, radius - paint.strokeWidth / 2, paint)
-            paint.style = Paint.Style.FILL
-        }
-        paint.strokeWidth = radius * 0.18f
-        when {
-            broken -> {
-                path.moveTo(cx - unit, cy - unit); path.lineTo(cx + unit, cy + unit)
-                path.moveTo(cx + unit, cy - unit); path.lineTo(cx - unit, cy + unit)
-            }
-            on -> {
-                path.moveTo(cx - unit, cy + unit * 0.05f)
-                path.lineTo(cx - unit * 0.2f, cy + unit * 0.75f)
-                path.lineTo(cx + unit, cy - unit * 0.65f)
-            }
-            else -> return
-        }
-        paint.color = color
-        if (broken || progress >= 1f) canvas.drawPath(path, paint)
-        else {
-            measure.setPath(path, false)
-            measure.getSegment(0f, measure.length * progress, segment, true)
-            canvas.drawPath(segment, paint)
-        }
+        val b = bounds
+        val height = b.height().toFloat()
+        if (b.isEmpty || height <= 0f) return
+        val inset = height * 0.08f
+        val left = b.left + inset
+        val top = b.top + inset
+        val right = b.right - inset
+        val bottom = b.bottom - inset
+        val radius = (bottom - top) / 2f
+        track.color = trackColor
+        canvas.drawRoundRect(left, top, right, bottom, radius, radius, track)
+        val thumbRadius = radius * 0.72f
+        val cx = switchThumbCenterX(left, right - left, bottom - top, progress)
+        thumb.color = thumbColor
+        canvas.drawCircle(cx, (top + bottom) / 2f, thumbRadius, thumb)
     }
-    override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
-    override fun setColorFilter(filter: ColorFilter?) { paint.colorFilter = filter; invalidateSelf() }
+
+    override fun setAlpha(alpha: Int) { track.alpha = alpha; thumb.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(filter: ColorFilter?) { track.colorFilter = filter; thumb.colorFilter = filter; invalidateSelf() }
     @Deprecated("Drawable opacity") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 

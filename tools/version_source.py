@@ -28,9 +28,9 @@
 
 子命令：
   digest <apk>   当场算这枚 APK 的去号哈希（含号就报出来，退出 1）
-  candidate      写候选号：今日.当日号（同日＋1，跨日归 1）.总序号（最新产物名＋1）
+  candidate      写候选号：今日.当日号（同日＋1，跨日归 1）.GITHUB_RUN_NUMBER
   settle <apk>   新包去号哈希 vs 最新产物（下载后当场算）去号哈希，写 QSELF_UPLOAD：
-                 相同 → false（重用该号，不涨号，本轮不出新包）
+                 相同 → false（重用日期和当日号，末段仍用本次 run_number，不上传）
                  不同 → true（出新包，号＝候选号）
 """
 import hashlib
@@ -175,13 +175,15 @@ def latest(rows: list[tuple[str, int]]):
     return best
 
 
-def next_version(prev: str | None, today: str) -> str:
-    """候选号：无产物 today.1.1；否则总序号＝prev＋1，当日号同日＋1、跨日归 1。"""
+def next_version(prev: str | None, today: str, run_number: int) -> str:
+    """候选号：第四段按日期递增；第五段严格使用本次 workflow run_number。"""
+    if not isinstance(run_number, int) or not 1 <= run_number <= 2_147_483_647:
+        raise ValueError(f'非法 GITHUB_RUN_NUMBER：{run_number!r}')
     if prev is None:
-        return f'{today}.1.1'
+        return f'{today}.1.{run_number}'
     parts = prev.split('.')
     daily = int(parts[3]) + 1 if '.'.join(parts[:3]) == today else 1
-    return f'{today}.{daily}.{int(parts[4]) + 1}'
+    return f'{today}.{daily}.{run_number}'
 
 
 def previous_apk(repo: str, rid: int) -> bytes:
@@ -197,8 +199,13 @@ def previous_apk(repo: str, rid: int) -> bytes:
         return z.read(apks[0])
 
 
-def settle_decision(repo: str, version: str, apk: bytes) -> tuple[bool, str, str]:
-    """返回 (是否出新包, 最终版本号, 判定说明)。"""
+def settle_decision(repo: str, version: str, apk: bytes, run_number: int) -> tuple[bool, str, str]:
+    """返回 (是否出新包, 最终版本号, 判定说明)；总序号始终是本次 run_number。"""
+    if not isinstance(run_number, int) or not 1 <= run_number <= 2_147_483_647:
+        sys.exit(f'非法 GITHUB_RUN_NUMBER：{run_number!r}')
+    parts = version.split('.')
+    if len(parts) != 5 or not parts[-1].isdigit() or int(parts[-1]) != run_number:
+        sys.exit(f'候选号末段必须等于本次 GITHUB_RUN_NUMBER={run_number}：{version}')
     _, cur, dirty = de_numbered_digest(apk)
     if dirty:
         left = '、'.join(dirty)
@@ -211,8 +218,10 @@ def settle_decision(repo: str, version: str, apk: bytes) -> tuple[bool, str, str
     if prev is None:
         return True, version, f'最新产物 {prev_version} 含号（旧口径的包），去号哈希不可算 → 不可比，出新包'
     if prev == cur:
-        return False, prev_version, f'去号哈希与最新产物 {prev_version} 相同（{cur}）→ 重用该号，不涨号，本轮不出新包'
-    return True, version, f'去号哈希 本轮 {cur} ≠ 最新产物 {prev_version} {prev} → 涨号，出新包 {version}'
+        previous_parts = prev_version.split('.')
+        reused = '.'.join(previous_parts[:4] + [str(run_number)])
+        return False, reused, f'去号哈希与最新产物 {prev_version} 相同（{cur}）→ 重用日期和当日号；末段取本次 run_number={run_number}，不上传'
+    return True, version, f'去号哈希 本轮 {cur} ≠ 最新产物 {prev_version} {prev} → 内容变化，出新包 {version}'
 
 
 def write_env(values: dict[str, str]) -> None:
@@ -239,12 +248,14 @@ def main() -> int:
         today = f'{now.year % 100}.{now.month}.{now.day}'
         best = latest(artifacts(os.environ['REPO']))
         prev = best[1] if best else None
-        version = next_version(prev, today)
+        run_number = int(os.environ.get('GITHUB_RUN_NUMBER', '0'))
+        version = next_version(prev, today, run_number)
         print(f'候选号：最新产物 {prev or "无"} → {version}')
         write_env({'QSELF_VERSION': version})
     elif cmd == 'settle':
         upload, version, why = settle_decision(
-            os.environ['REPO'], os.environ['QSELF_VERSION'], Path(sys.argv[2]).read_bytes())
+            os.environ['REPO'], os.environ['QSELF_VERSION'], Path(sys.argv[2]).read_bytes(),
+            int(os.environ.get('GITHUB_RUN_NUMBER', '0')))
         print('定号：' + why)
         write_env({'QSELF_UPLOAD': 'true' if upload else 'false', 'QSELF_VERSION': version})
     else:

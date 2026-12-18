@@ -100,10 +100,12 @@ class VersionSourceTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             vs.de_numbered_digest(apk(axml(version_name=None)))
 
-    def test_next_version_same_day_and_cross_day(self):
-        self.assertEqual("26.12.14.1.1", vs.next_version(None, "26.12.14"))
-        self.assertEqual("26.12.14.2.480", vs.next_version("26.12.14.1.479", "26.12.14"))
-        self.assertEqual("26.12.15.1.480", vs.next_version("26.12.14.3.479", "26.12.15"))
+    def test_next_version_uses_workflow_run_number_and_daily_content_sequence(self):
+        self.assertEqual("26.12.14.1.186", vs.next_version(None, "26.12.14", 186))
+        self.assertEqual("26.12.14.2.190", vs.next_version("26.12.14.1.189", "26.12.14", 190))
+        self.assertEqual("26.12.15.1.191", vs.next_version("26.12.14.3.190", "26.12.15", 191))
+        with self.assertRaises(ValueError):
+            vs.next_version(None, "26.12.14", 0)
 
     def test_latest_picks_highest_version_name(self):
         rows = [("Qself-26.12.13.4.478", 5), ("Qself-26.12.14.1.479", 7),
@@ -116,9 +118,9 @@ class VersionSourceTest(unittest.TestCase):
         changed = apk(axml("26.12.14.2.480", 480), {"classes.dex": b"dex\n035\x00changed"})
         with mock.patch.object(vs, "artifacts", return_value=[("Qself-26.12.14.1.479", 42)]), \
                 mock.patch.object(vs, "previous_apk", return_value=same):
-            upload, version, _ = vs.settle_decision("r/r", "26.12.14.2.480", newer)
-            self.assertEqual((False, "26.12.14.1.479"), (upload, version))
-            upload, version, _ = vs.settle_decision("r/r", "26.12.14.2.480", changed)
+            upload, version, _ = vs.settle_decision("r/r", "26.12.14.2.480", newer, 480)
+            self.assertEqual((False, "26.12.14.1.480"), (upload, version))
+            upload, version, _ = vs.settle_decision("r/r", "26.12.14.2.480", changed, 480)
             self.assertEqual((True, "26.12.14.2.480"), (upload, version))
 
     def test_settle_treats_numbered_old_artifact_as_different(self):
@@ -126,7 +128,7 @@ class VersionSourceTest(unittest.TestCase):
         new = apk(axml("26.12.14.1.480", 480))
         with mock.patch.object(vs, "artifacts", return_value=[("Qself-26.12.13.4.478", 42)]), \
                 mock.patch.object(vs, "previous_apk", return_value=old):
-            upload, version, _ = vs.settle_decision("r/r", "26.12.14.1.480", new)
+            upload, version, _ = vs.settle_decision("r/r", "26.12.14.1.480", new, 480)
             self.assertEqual((True, "26.12.14.1.480"), (upload, version))
 
 

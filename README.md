@@ -10,10 +10,10 @@ Qself 是给 NT QQ 使用的 LSPosed 模块，提供消息外观、连发合并�
 
 ## 下载
 
-在 Termux 安装并登录 GitHub CLI（`gh auth login`），下载 `main` 分支最近一次成功构建：
+在 Termux 安装并登录 GitHub CLI（`gh auth login`），下载当前重构分支最近一次成功构建：
 
 ```sh
-BRANCH=main
+BRANCH=refactor/2026-12-16
 RUN_ID=$(gh run list -R Sumicya/Qself --workflow build.yml --branch "$BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
 test -n "$RUN_ID"
 D=/storage/emulated/0/Download/Qself
@@ -23,7 +23,7 @@ gh run download "$RUN_ID" -R Sumicya/Qself -D "$D"
 find "$D" -type f -name '*.apk' -print
 ```
 
-也可以打开 [GitHub Actions 的 build 工作流](https://github.com/Sumicya/Qself/actions/workflows/build.yml)，选择 `main` 分支最近一次成功运行，在 Artifacts 中下载 APK。不要从全仓 artifact 列表猜测「最新」包。
+也可以打开 [GitHub Actions 的 build 工作流](https://github.com/Sumicya/Qself/actions/workflows/build.yml)，选择该分支最近一次成功运行，在 Artifacts 中下载 APK。不要从全仓 artifact 列表猜测「最新」包。
 
 ## 安装
 
