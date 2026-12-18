@@ -43,6 +43,8 @@ internal class MenuGlyph(dp: Float) : Drawable() {
 }
 
 internal class Mark : Drawable() {
+    private var drawableAlpha = 255
+    private var drawableColorFilter: ColorFilter? = null
     private val track = Paint(Paint.ANTI_ALIAS_FLAG)
     private val thumb = Paint(Paint.ANTI_ALIAS_FLAG)
     private var checked = false
@@ -67,7 +69,7 @@ internal class Mark : Drawable() {
         this.broken = broken
         if (initialized && ValueAnimator.areAnimatorsEnabled()) {
             animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 160
+                duration = Miuix.EXIT_MS.toLong()
                 interpolator = easing()
                 addUpdateListener {
                     val t = it.animatedValue as Float
@@ -98,15 +100,19 @@ internal class Mark : Drawable() {
         val bottom = b.bottom - inset
         val radius = (bottom - top) / 2f
         track.color = trackColor
+        track.alpha = drawableAlpha
+        track.colorFilter = drawableColorFilter
         canvas.drawRoundRect(left, top, right, bottom, radius, radius, track)
         val thumbRadius = radius * 0.72f
         val cx = switchThumbCenterX(left, right - left, bottom - top, progress)
         thumb.color = thumbColor
+        thumb.alpha = drawableAlpha
+        thumb.colorFilter = drawableColorFilter
         canvas.drawCircle(cx, (top + bottom) / 2f, thumbRadius, thumb)
     }
 
-    override fun setAlpha(alpha: Int) { track.alpha = alpha; thumb.alpha = alpha; invalidateSelf() }
-    override fun setColorFilter(filter: ColorFilter?) { track.colorFilter = filter; thumb.colorFilter = filter; invalidateSelf() }
+    override fun setAlpha(alpha: Int) { drawableAlpha = alpha.coerceIn(0, 255); invalidateSelf() }
+    override fun setColorFilter(filter: ColorFilter?) { drawableColorFilter = filter; invalidateSelf() }
     @Deprecated("Drawable opacity") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 

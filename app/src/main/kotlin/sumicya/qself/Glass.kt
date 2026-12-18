@@ -28,14 +28,14 @@ import kotlin.math.exp
 import kotlin.math.min
 
 /**
- * 液态玻璃（iOS 26 的「透明」款）：把宿主身后的东西（祖先背景 + 排在宿主前面的兄弟）录进一个 RenderNode，
- * 不模糊，过一遍 AGSL —— 整块把底下画面往外顶（凸透镜，中心轻边缘满）、提饱和、罩一层淡色。没有高光也没有描边；
- * 按下去透镜凹一点、整面浮一层柔光。全在 GPU 上，每帧只多录一遍身后的 display list。
+ * HyperOS 磨砂玻璃材质：把宿主身后的内容录进 RenderNode，先做可配置高斯模糊，再经 AGSL
+ * 做轻量折射、低饱和度校正与主题角色色罩层。材质层级依靠模糊后的背景、surface 透色和轻微
+ * 按压高光，不使用 iOS 式强色散或大幅凸透镜。
  *
- * 底栏、设置入口、菜单与输入区共享 KernelBar 的模糊/折射/罩色；面板保留自身圆角，不复制胶囊几何。
- * [radius] 圆角上限（默认全圆 = 胶囊 / 圆钮）；[selected] 给底栏用：返回当前选中页签，玻璃里就多一块滑过去的亮胶囊。
+ * 底栏、设置入口、菜单与输入区共享 KernelBar 的同一组模糊与角色色规则；面板保留自身圆角，
+ * 不复制胶囊几何。[radius] 是圆角上限；[selected] 给底栏同步选中页签的高光位置。
  *
- * 底图每 REFRESH_EVERY_FRAMES 帧才录一次。按帧数而不是按时间 —— 真机掉到 25ms 一帧时，按时间节流等于每帧都重录。
+ * 底图每 REFRESH_EVERY_FRAMES 帧才录一次。按帧数而不是按时间，避免低帧率时退化为每帧重录。
  */
 private const val REFRESH_EVERY_FRAMES = 2
 
@@ -335,8 +335,14 @@ class Glass(
             val w = b.width() + 2 * pad
             val h = b.height() + 2 * pad
             val accent = Palette.roles(night).surfaceContainerLowest
-            val k = (w.toLong() shl 40) or (h.toLong() shl 8) or (if (night) 1L else 0L)
-            if (k != key || accent != keyAccent) { node.setRenderEffect(effect(w, h, night, accent)); key = k; keyAccent = accent; recordValid = false }
+            val blurRadius = glassBlurDp() * dp
+            val blurKey = (blurRadius * 100f).toLong()
+            val k = (w.toLong() shl 32) or ((h.toLong() and 0xFFFFL) shl 16) or
+                ((blurKey and 0x7FFFL) shl 1) or (if (night) 1L else 0L)
+            if (k != key || accent != keyAccent) {
+                node.setRenderEffect(effect(w, h, night, accent, blurRadius))
+                key = k; keyAccent = accent; recordValid = false
+            }
             node.setPosition(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
             val rc = node.beginRecording(w, h)
             try {
@@ -354,14 +360,17 @@ class Glass(
         }
     }
 
-    private fun effect(w: Int, h: Int, night: Boolean, accent: Int): RenderEffect {
+    private fun effect(w: Int, h: Int, night: Boolean, accent: Int, blurRadius: Float): RenderEffect {
         lens.setFloatUniform("size", w.toFloat(), h.toFloat())
         lens.setFloatUniform("pad", pad.toFloat())
         lens.setFloatUniform("rad", radius)
         lens.setFloatUniform("bend", Miuix.GLASS_SAMPLE_DP * dp)
         lens.setFloatUniform("night", if (night) 1f else 0f)
         lens.setFloatUniform("accent", Color.red(accent) / 255f, Color.green(accent) / 255f, Color.blue(accent) / 255f)
-        return RenderEffect.createRuntimeShaderEffect(lens, "content")
+        val refracted = RenderEffect.createRuntimeShaderEffect(lens, "content")
+        val radius = blurRadius.coerceAtLeast(0.1f)
+        val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+        return RenderEffect.createChainEffect(refracted, blur)
     }
 
     private val levelsScratch = ArrayList<Pair<ViewGroup, View>>(8)
@@ -612,10 +621,10 @@ half4 main(float2 p) {
     // 按压变形：中心取样往外挪（凹进去），边缘不动
     half4 col = content.eval(p - n * bend * w * w + n * (press * bend * 0.9) * (1.0 - w));
     half l = dot(col.rgb, half3(0.299, 0.587, 0.114));
-    col.rgb = mix(half3(l), col.rgb, half(1.25));
+    col.rgb = mix(half3(l), col.rgb, half(1.12));
     half3 tint = mix(mix(half3(1.0), half3(0.18, 0.21, 0.27), half(night)), half3(accent), half(0.22));
-    col.rgb = mix(col.rgb, tint, mix(half(0.28), half(0.42), half(night))) + half3(0.03 * night);
-    col.rgb += half3(press * mix(0.14, 0.08, night) * (1.0 - 0.55 * w)); // 按压高光：整面柔光，中心最亮
+    col.rgb = mix(col.rgb, tint, mix(half(0.16), half(0.24), half(night))) + half3(0.015 * night);
+    col.rgb += half3(press * mix(0.09, 0.05, night) * (1.0 - 0.55 * w)); // 按压高光：整面柔光，中心最亮
     col.a = 1.0;
     return col;
 }
@@ -624,7 +633,8 @@ half4 main(float2 p) {
 }
 
 internal const val GLASS_BLUR = "glass_blur_dp"
-internal fun glassBlurDp(): Float = (store()?.getInt(GLASS_BLUR, 1) ?: 1).coerceAtLeast(0).toFloat()
+internal fun glassBlurDp(): Float = (store()?.getInt(GLASS_BLUR, Miuix.GLASS_BLUR_DEFAULT_DP.toInt())
+    ?: Miuix.GLASS_BLUR_DEFAULT_DP.toInt()).coerceIn(0, Miuix.GLASS_BLUR_MAX_DP.toInt()).toFloat()
 
 /** 圆角上限为 [max] 的胶囊轮廓（不传就是全圆），配合 clipToOutline 用。 */
 fun capsule(max: Float = Float.MAX_VALUE) = object : ViewOutlineProvider() {

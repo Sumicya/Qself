@@ -289,7 +289,7 @@ internal fun settingsSheet(anchor: View) {
         orientation = LinearLayout.VERTICAL
         setPadding((Miuix.GAP_S * dp).toInt(), 0, (Miuix.GAP_S * dp).toInt(), (Miuix.GAP_M * dp).toInt())
         addView(TextView(ctx).apply {
-            text = "Qself"
+            text = "外观设置"
             textSize = Miuix.TEXT_TITLE
             setTextColor(ink)
             includeFontPadding = false
@@ -353,8 +353,8 @@ internal fun settingsSheet(anchor: View) {
     }
     grid.addView(section("玻璃"))
     grid.addView(blurLabel)
-    val blurSeek = slider(blurLabel, 15, prefs.getInt(GLASS_BLUR, 1),
-        { "玻璃模糊：${it}dp（默认 1dp）" }) {
+    val blurSeek = slider(blurLabel, Miuix.GLASS_BLUR_MAX_DP.toInt(), prefs.getInt(GLASS_BLUR, Miuix.GLASS_BLUR_DEFAULT_DP.toInt()),
+        { "玻璃模糊：${it}dp（默认 ${Miuix.GLASS_BLUR_DEFAULT_DP.toInt()}dp）" }) {
         prefs.edit().putInt(GLASS_BLUR, it).apply()
         refreshLooks(); card.invalidate()
     }.apply { contentDescription = "玻璃模糊半径" }
@@ -439,8 +439,8 @@ internal fun settingsSheet(anchor: View) {
             features.forEach { edit.putBoolean(it.name, it.default) }
             edit.putString(TIME_PATTERN, "HH:mm").putInt(AVATAR_RADIUS, Miuix.AVATAR_RADIUS_PERCENT).putInt(GLASS_BLUR, 1)
                 .putInt(BUBBLE_CORNER, Miuix.CARD_DP.toInt()).putInt(BUBBLE_PADDING, Miuix.BUBBLE_PAD_DP.toInt())
-                .putInt(SAFE_TOP_SHIFT, 0)
-            edit.apply(); format.setText("HH:mm"); radiusSeek.progress = Miuix.AVATAR_RADIUS_PERCENT; blurSeek.progress = 1
+                .putInt(GLASS_BLUR, Miuix.GLASS_BLUR_DEFAULT_DP.toInt()).putInt(SAFE_TOP_SHIFT, 0)
+            edit.apply(); format.setText("HH:mm"); radiusSeek.progress = Miuix.AVATAR_RADIUS_PERCENT; blurSeek.progress = Miuix.GLASS_BLUR_DEFAULT_DP.toInt()
             bubbleCornerSeek.progress = Miuix.CARD_DP.toInt(); bubblePadSeek.progress = Miuix.BUBBLE_PAD_DP.toInt()
             safeShiftSeek.progress = 0
             safeShiftLabel.text = safeTopText(0)

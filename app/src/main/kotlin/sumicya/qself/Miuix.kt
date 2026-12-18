@@ -64,8 +64,6 @@ internal object Miuix {
     const val TEXT_TITLE = 20f
     /** 标题/副标题行最小高度。 */
     const val TEXT_MIN_H_DP = 20f
-    /** 描边笔画（书写感线条）。 */
-    const val STROKE_MARK_DP = 2.2f
     /** 底栏投影高度。 */
     const val ELEV_BAR_DP = 12f
     /** 角标顶部偏移。 */
@@ -80,6 +78,9 @@ internal object Miuix {
     const val BAR_BAND_DP = 60f
     /** 模糊采样垫：RenderEffect 表面外扩一圈。 */
     const val BLUR_PAD_DP = 40f
+    /** HyperOS 磨砂材质默认模糊；用户可在设置中调至 0..24dp。 */
+    const val GLASS_BLUR_DEFAULT_DP = 8f
+    const val GLASS_BLUR_MAX_DP = 24f
     /** 按压模糊半径（随按压量动画）。 */
     const val BLUR_R_DP = 8f
     /** 色散透镜内半径（随按压量动画）。 */
@@ -110,8 +111,6 @@ internal object Miuix {
     const val SHEET_ROOM_DP = 240f
     /** 设置行高（列表行）。 */
     const val ROW_H_DP = 48f
-    /** 小行高（版本行等）。 */
-    const val ROW_S_DP = 40f
     /** 菜单项小圆角。 */
     const val CARD_S_R_DP = 8f
     /** 菜单格最小宽。 */

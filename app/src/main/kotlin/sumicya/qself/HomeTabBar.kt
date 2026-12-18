@@ -189,7 +189,7 @@ private fun float(bar: ViewGroup) {
     bar.elevation = Miuix.ELEV_BAR_DP * dp
     bar.outlineAmbientShadowColor = Palette.shadow(night())
     bar.outlineSpotShadowColor = bar.outlineAmbientShadowColor
-    // 胶囊只包住页签、居中：iOS 那样不是通栏。
+    // 胶囊只包住页签并居中，不铺成通栏。
     bar.layoutParams?.let {
         it.width = ViewGroup.LayoutParams.WRAP_CONTENT
         it.height = (Miuix.ROW_TALL_DP * dp).toInt()
