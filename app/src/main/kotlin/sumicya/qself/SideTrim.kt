@@ -31,7 +31,6 @@ internal fun walk(v: View, inDrawer: Boolean) {
     if (v.parent == null && v is ViewGroup) {
         sideTrimOn = on("侧栏精简")
         onlineHideOn = on("隐藏在线状态")
-        syncWindowTopInset(v)
         syncStatusBarTintViews(v)
     }
     val name = v.javaClass.name
