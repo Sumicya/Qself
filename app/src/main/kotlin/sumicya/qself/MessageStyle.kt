@@ -237,6 +237,10 @@ fun messageTimestamps() {
     for (name in CONTENT_COMPONENTS) {
         val bind = cls(name).getDeclaredMethod("d1", Integer.TYPE, dataType, List::class.java)
         hook(bind, gated = false) { chain ->
+            val previousSlot = runCatching { slot.invoke(chain.thisObject) as? android.view.ViewGroup }.getOrNull()
+            // 先撤掉上一轮标签与布局覆盖，再让 QQ 重新绑定；这样原生更新不会被我们自己的
+            // WRAP_CONTENT / gravity / 时间标签兄弟节点污染。
+            previousSlot?.let { externalStamps[it]?.restore() }
             chain.proceed().also {
                 val slotView = runCatching { slot.invoke(chain.thisObject) as? android.view.ViewGroup }.getOrNull() ?: return@also
                 val item = chain.args.getOrNull(1) ?: runCatching { msgItem.invoke(chain.thisObject) }.getOrNull()
@@ -245,6 +249,11 @@ fun messageTimestamps() {
         }
     }
     hook(vb.method("k1"), gated = false) { chain ->
+        val beforeTemplate = runCatching { vbTemplate.get(chain.thisObject) }.getOrNull()
+        if (beforeTemplate != null && (tplReceiver.isInstance(beforeTemplate) || tplSender.isInstance(beforeTemplate))) {
+            runCatching { tplContent.invoke(beforeTemplate) as? android.view.ViewGroup }.getOrNull()
+                ?.let { externalStamps[it]?.restore() }
+        }
         chain.proceed().also {
             if (!vb.isInstance(chain.thisObject)) return@also
             val tpl = runCatching { vbTemplate.get(chain.thisObject) }.getOrNull() ?: return@also

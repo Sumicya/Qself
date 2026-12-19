@@ -545,9 +545,9 @@ class ProtoTest {
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
         // QQ 在标签启用期间主动改过布局，关闭标签不能把新值覆盖回旧值。
         val nativeUpdate = android.view.Gravity.CENTER_HORIZONTAL
-        assertEquals(nativeUpdate, restoreAppliedOverride(nativeUpdate, original, applied))
+        assertEquals(nativeUpdate, restoreAppliedGravity(nativeUpdate, original, applied))
         // 左右切换时仍保留第一次记录的原生值。
-        assertEquals(original, restoreAppliedOverride(applied, original, applied))
+        assertEquals(original, restoreAppliedGravity(applied, original, applied))
     }
 
     @Test fun avatarRadiusIsBoundedAndScalesWithTheRealImageSize() {
