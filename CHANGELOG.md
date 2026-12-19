@@ -11,22 +11,11 @@
 - 系统壁纸色可能在 QQ 退到后台期间变化；原缓存只按深浅主题和开关状态判定，开关不变时会继续使用旧角色色。
 - 在 Activity 恢复前台时清空 Palette 缓存，下一次绘制从系统重新读取 MD3 角色色；不在每帧读取资源。
 
-## 26.12.20 — 修正安全区 inset 读取路径说明
-
-- 复核发现现有 Looks watcher 已在每次根视图遍历前通过 noteTopInsets 更新 topInsetPx，并且有意在状态栏临时隐藏时保留上次有效值。移除额外的 syncWindowTopInset，避免把临时 0px 写回全局值。
-- 主页安全区仍按完整列表 paddingTop 计算共享 delta，使用现有 noteTopInsets 的真实状态栏/挖孔高度；显式 edgePx=0 的纯函数边界测试保留。
-
 ## 26.12.20 — 收敛玻璃高光，避免动态色被白色冲淡
 
 - 选中胶囊原先用日间 78% 白、55% 白两段渐变，再只混入 22% primaryContainer；动态壁纸色因此被白色高光压掉大半。
 - 改为直接使用 MD3 primaryContainer / secondaryContainer 角色色做渐变；底栏、消息菜单与设置面板共用的 KernelBar 罩色改用 surfaceContainerHigh，避免日间拿纯白 surfaceContainerLowest 覆盖背景。
 - 这是颜色路径修正，仍需设备截图核对明暗主题、不同壁纸下的对比度。
-
-## 26.12.20 — 修复主页安全区未读取系统 inset
-
-- 根因复核：上一提交只修正了共享高度的计算基准，但 topInsetPx 只有默认值 0，主页路径没有主动读取 rootWindowInsets。因而仍走未测量回退，上一条日志里按 141px 计算的 26px 位移并不能在实际主页路径稳定生效。
-- 修复：主页安全区计算使用 Looks 的 noteTopInsets 现有窗口 inset 采样结果；显式传入 0 的纯函数路径也作为有效测量值，不再误判为未测量。
-- 回归：补充显式 0px inset 的纯函数断言。Android 构建、单测及真机验收仍待实际执行。
 
 ## 26.12.19 — 修复主页安全区按错误高度计算导致完全不移动
 
