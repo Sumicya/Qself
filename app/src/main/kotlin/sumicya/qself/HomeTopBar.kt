@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import java.util.WeakHashMap
+import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
 /**
@@ -82,7 +83,11 @@ private val homeTopAppliedRootBgs = WeakHashMap<ViewGroup, android.graphics.draw
  * 三者用的是同一个安全区高度，所以只要把头像的 `topMargin` 与顶栏容器整体上移同样的 `delta`，
  * 再把会话列表 `paddingTop` 减掉 `delta`，主页顶栏安全区就真的没了；关掉开关时原样还原。
  */
-private class HomeSafeArea(val head: View, val container: View, val list: View) {
+private class HomeSafeArea(head: View, container: View, list: View) {
+    // rootView 是 WeakHashMap 的 key；值不能强持有其子 View，否则会经 parent 链反向保活整个窗口。
+    val head = WeakReference(head)
+    val container = WeakReference(container)
+    val list = WeakReference(list)
     val origHeadTop: Int = (head.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
     val origContainerTy: Float = container.translationY
     val origListPad: Int = list.paddingTop
@@ -107,21 +112,24 @@ private fun homeSafeArea(bar: ViewGroup) {
         made
     }
     if (state == null) return
+    val head = state.head.get() ?: return
+    val container = state.container.get() ?: return
+    val list = state.list.get() ?: return
     // 列表 paddingTop 才是整块共享的安全区高度（真包 167px）；头像 topMargin=68px 只是其中一段。
     // 先按完整高度算统一 delta，再把它同步扣到头像 margin、容器位移和列表 padding。
     val delta = if (on("玻璃底栏")) homeSafeAreaDelta(state.origListPad, bar.dp) else 0
     val targetHeadTop = (state.origHeadTop - delta).coerceAtLeast(0)
-    val lp = state.head.layoutParams as? ViewGroup.MarginLayoutParams
+    val lp = head.layoutParams as? ViewGroup.MarginLayoutParams
     if (lp != null && lp.topMargin != targetHeadTop) {
         lp.topMargin = targetHeadTop
-        state.head.layoutParams = lp
+        head.layoutParams = lp
         recordQselfEvent("homeSafeArea 共享顶部预留 ${state.origListPad}px，头像 margin ${state.origHeadTop}px -> ${targetHeadTop}px（delta=$delta，状态栏/挖孔=${topInsetPx()}px，下移=${safeTopShiftDp()}dp）")
     }
     val ty = state.origContainerTy - delta
-    if (state.container.translationY != ty) state.container.translationY = ty
+    if (container.translationY != ty) container.translationY = ty
     val pad = (state.origListPad - delta).coerceAtLeast(0)
-    if (state.list.paddingTop != pad) {
-        state.list.setPadding(state.list.paddingLeft, pad, state.list.paddingRight, state.list.paddingBottom)
+    if (list.paddingTop != pad) {
+        list.setPadding(list.paddingLeft, pad, list.paddingRight, list.paddingBottom)
     }
 }
 
@@ -239,12 +247,18 @@ internal fun resetHomeTopBars() {
     homeListClips.forEach { (g, old) -> g.clipChildren = old.first; g.clipToPadding = old.second }
     statusTintAlphas.forEach { (ch, origA) -> ch.alpha = origA }
     homeSafeAreas.values.toList().forEach { st ->
-        (st.head.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-            if (lp.topMargin != st.origHeadTop) { lp.topMargin = st.origHeadTop; st.head.layoutParams = lp }
+        st.head.get()?.let { head ->
+            (head.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                if (lp.topMargin != st.origHeadTop) { lp.topMargin = st.origHeadTop; head.layoutParams = lp }
+            }
         }
-        if (st.container.translationY != st.origContainerTy) st.container.translationY = st.origContainerTy
-        if (st.list.paddingTop != st.origListPad) {
-            st.list.setPadding(st.list.paddingLeft, st.origListPad, st.list.paddingRight, st.list.paddingBottom)
+        st.container.get()?.let { container ->
+            if (container.translationY != st.origContainerTy) container.translationY = st.origContainerTy
+        }
+        st.list.get()?.let { list ->
+            if (list.paddingTop != st.origListPad) {
+                list.setPadding(list.paddingLeft, st.origListPad, list.paddingRight, list.paddingBottom)
+            }
         }
     }
     homeSafeAreas.clear()
