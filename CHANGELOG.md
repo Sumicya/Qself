@@ -1,3 +1,9 @@
+## 26.12.19 — 拆出底栏手势几何策略
+
+- 将 `verticalBarDrag` 与 `barTouchOffset` 从 `HomeTabBar.kt` 移至 `BarTouchGeometry.kt`。两者只依赖输入数值，不访问 View、手势对象或全局状态；底栏触摸转发仍调用同一包内函数，签名与判定保持不变。
+- 既有 `ProtoTest.kt` 已覆盖拖动阈值、横纵方向判定、边界夹取、越界起点和连续位移；本次不改测试语义。
+- 本次为纯函数归位，不声称构建或测试通过；尚未在目标分支环境执行 `./tools/check.sh` 与 Android 构建。
+
 ## 26.12.19 — 拆出角标纯策略并消除热路径集合分配
 
 - 需求记录（四问）：顶尖实践是把可独立验证的纯策略与 Android View/Hook 生命周期分开；原始材料为 `HomeTabBar.kt` 中角标解析与布局调用点及 `ProtoTest.kt` 现有反例；方法是将五个无视图副作用的策略函数移入 `BadgeGeometry.kt`，保持包名与签名不变，并将两个热路径的 `setOf` 成员判断改为直接分支；外部判据为现有角标测试覆盖保持不变、主代码编译与全量 `tools/check.sh` 通过。
