@@ -4,6 +4,7 @@ package sumicya.qself
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.ImageView
 import java.util.WeakHashMap
@@ -91,6 +92,13 @@ private class HomeSafeArea(val head: View, val container: View, val list: View) 
 private val homeSafeAreas = WeakHashMap<View, HomeSafeArea>()
 
 private fun homeSafeArea(bar: ViewGroup) {
+    // topInsetPx 不能依赖诊断日志填充：全量日志关闭时也必须读取系统真实状态栏/挖孔 inset。
+    // rootWindowInsets 是当前窗口的已分发快照，不接管 QQ 的 insets listener。
+    val rootView = bar.rootView
+    rootView.rootWindowInsets?.let { insets ->
+        val top = insets.getInsets(WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top
+        if (topInsetPx != top) topInsetPx = top
+    }
     val state = if (homeSafeAreas.containsKey(bar)) homeSafeAreas[bar] else run {
         val root = bar.rootView as? ViewGroup
         val head = bar.takeIf { it.id == 0x7f0a3245 } ?: root?.findViewById(0x7f0a3245)
@@ -103,7 +111,7 @@ private fun homeSafeArea(bar: ViewGroup) {
     if (state == null) return
     // 列表 paddingTop 才是整块共享的安全区高度（真包 167px）；头像 topMargin=68px 只是其中一段。
     // 先按完整高度算统一 delta，再把它同步扣到头像 margin、容器位移和列表 padding。
-    val delta = if (on("玻璃底栏")) homeSafeAreaDelta(state.origListPad, bar.dp) else 0
+    val delta = if (on("玻璃底栏")) homeSafeAreaDelta(state.origListPad, bar.dp, edgePx = topInsetPx) else 0
     val targetHeadTop = (state.origHeadTop - delta).coerceAtLeast(0)
     val lp = state.head.layoutParams as? ViewGroup.MarginLayoutParams
     if (lp != null && lp.topMargin != targetHeadTop) {
