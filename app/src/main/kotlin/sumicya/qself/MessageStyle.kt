@@ -58,7 +58,6 @@ private val CONTENT_COMPONENTS = arrayOf(
 
 private val externalStamps = WeakHashMap<android.view.ViewGroup, ExternalStamp>()
 private val timestampSlots = WeakHashMap<View, Int>()
-private const val MATCH_PARENT_RESTORE_TAG = 0x51534D50
 
 /**
  * Ark 卡片的类名特征：`…msglist.holder.component.ark.*`、`ArkApp*`、`ArkView*`。
@@ -80,9 +79,15 @@ internal fun isArkCard(v: android.view.View): Boolean {
     return false
 }
 
+/** 只撤销本模块仍然持有的布局覆盖；QQ 后续改过的值必须保留。 */
+internal fun restoreAppliedOverride(current: Int, original: Int, applied: Int): Int =
+    if (current == applied) original else current
+
 /** 消息外独立时间标签：挂在 msgContent（BubbleLayoutCompatPress）底部，他人左对齐、自己右对齐，适配全部消息类型。 */
 private class ExternalStamp(host: android.view.ViewGroup) {
     private val host = WeakReference(host)
+    private val childGravities = WeakHashMap<View, Pair<Int, Int>>()
+    private val childWidths = WeakHashMap<View, Pair<Int, Int>>()
     private val labelView = TextView(host.context).apply {
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
         setSingleLine(true)
@@ -99,20 +104,29 @@ private class ExternalStamp(host: android.view.ViewGroup) {
      *  卡片按自己的宽度排版、却按量到的宽度裁剪，真机上右侧一列按钮和链接图标会被卡片底切掉。 */
     var keepWidth = false
     fun restore() {
-        val container = host.get()
-        if (container != null) {
-            for (i in 0 until container.childCount) {
-                val ch = container.getChildAt(i) ?: continue
-                if (ch === labelView) continue
-                if (ch.getTag(MATCH_PARENT_RESTORE_TAG) == true) {
-                    ch.setTag(MATCH_PARENT_RESTORE_TAG, null)
-                    ch.layoutParams?.let { lp ->
-                        lp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                        ch.layoutParams = lp
-                    }
+        // QQ 可能在两次 bind 之间移除/替换内容节点；遍历弱账本可同时还原已脱离容器的旧节点。
+        childWidths.forEach { (ch, saved) ->
+            val lp = ch.layoutParams
+            if (lp != null) {
+                val restored = restoreAppliedOverride(lp.width, saved.first, saved.second)
+                if (restored != lp.width) {
+                    lp.width = restored
+                    ch.layoutParams = lp
                 }
             }
         }
+        childWidths.clear()
+        childGravities.forEach { (ch, saved) ->
+            val lp = ch.layoutParams as? android.widget.LinearLayout.LayoutParams
+            if (lp != null) {
+                val restored = restoreAppliedOverride(lp.gravity, saved.first, saved.second)
+                if (restored != lp.gravity) {
+                    lp.gravity = restored
+                    ch.layoutParams = lp
+                }
+            }
+        }
+        childGravities.clear()
         (labelView.parent as? android.view.ViewGroup)?.removeView(labelView)
     }
     fun apply() {
@@ -139,11 +153,14 @@ private class ExternalStamp(host: android.view.ViewGroup) {
             if (chLp != null) {
                 var changed = false
                 if (!keepWidth && !isArkCard(ch) && chLp.width == android.view.ViewGroup.LayoutParams.MATCH_PARENT) {
-                    ch.setTag(MATCH_PARENT_RESTORE_TAG, true)
+                    val original = childWidths[ch]?.first ?: chLp.width
+                    childWidths[ch] = original to android.view.ViewGroup.LayoutParams.WRAP_CONTENT
                     chLp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
                     changed = true
                 }
                 if (chLp is android.widget.LinearLayout.LayoutParams && chLp.gravity != align) {
+                    val original = childGravities[ch]?.first ?: chLp.gravity
+                    childGravities[ch] = original to align
                     chLp.gravity = align
                     changed = true
                 }

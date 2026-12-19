@@ -535,7 +535,14 @@ class ProtoTest {
     @Test fun externalTimestampRestoresOnlyItsOwnGravityOverride() {
         val original = android.view.Gravity.START
         val applied = android.view.Gravity.END
-        assertEquals(original, restoreAppliedGravity(applied, original, applied))
+        assertEquals(original, restoreAppliedOverride(applied, original, applied))
+        assertEquals(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            restoreAppliedOverride(android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        assertEquals(120,
+            restoreAppliedOverride(120, android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
         // QQ 在标签启用期间主动改过布局，关闭标签不能把新值覆盖回旧值。
         val nativeUpdate = android.view.Gravity.CENTER_HORIZONTAL
         assertEquals(nativeUpdate, restoreAppliedGravity(nativeUpdate, original, applied))
