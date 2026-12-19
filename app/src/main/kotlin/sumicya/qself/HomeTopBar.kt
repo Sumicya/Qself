@@ -91,8 +91,10 @@ private class HomeSafeArea(val head: View, val container: View, val list: View) 
 private val homeSafeAreas = WeakHashMap<View, HomeSafeArea>()
 
 private fun homeSafeArea(bar: ViewGroup) {
-    val state = if (homeSafeAreas.containsKey(bar)) homeSafeAreas[bar] else run {
-        val root = bar.rootView as? ViewGroup
+    // 同一窗口会命中多个顶栏子 View；三件套必须只保存一份原始值，不能按每个命中 view 重复记账。
+    val rootView = bar.rootView
+    val state = homeSafeAreas[rootView] ?: run {
+        val root = rootView as? ViewGroup
         val head = bar.takeIf { it.id == 0x7f0a3245 } ?: root?.findViewById(0x7f0a3245)
         val container = root?.findViewById<View>(0x7f0a6cfa)
         val list = root?.findViewById<View>(0x7f0a0e96)
@@ -101,7 +103,7 @@ private fun homeSafeArea(bar: ViewGroup) {
         val ready = head?.isLaidOut == true && container?.isLaidOut == true &&
             list?.isLaidOut == true && list.height > 0 && list.paddingTop > 0
         val made = if (ready && head != null && container != null && list != null) HomeSafeArea(head, container, list) else null
-        if (made != null) homeSafeAreas[bar] = made
+        if (made != null) homeSafeAreas[rootView] = made
         made
     }
     if (state == null) return
@@ -185,7 +187,7 @@ internal fun homeTopBar(bar: ViewGroup) {
     }
     // 主页顶栏（Conversation r/i/e5p.xml / Contacts / Leba）：安全区由 homeSafeArea 按「顶栏安全区」滑条整体去掉，
     // 未命中 homeSafeArea 三件套的页面（Contacts / Leba）仍按旧的 4dp 微调，并对夜间模式图标统一提亮。
-    val shiftY = if (homeSafeAreas.containsKey(bar)) 0f else -Miuix.GAP_XS * bar.dp
+    val shiftY = if (homeSafeAreas.containsKey(bar.rootView)) 0f else -Miuix.GAP_XS * bar.dp
     val dark = night()
     for (id in intArrayOf(0x7f0a3245, 0x7f0a3d3f, 0x7f0a120a, 0x7f0a2ef9, 0x7f0a2ed1, 0x7f0a6bb6, 0x7f0a6bb7)) {
         scope.findViewById<View>(id)?.let { ch ->
