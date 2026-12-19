@@ -37,6 +37,8 @@ fun looks() {
         chain.proceed().also {
             val activity = chain.getArg(0) as Activity
             val decor = activity.window?.decorView ?: return@also
+            // 壁纸动态色资源可在 QQ 后台期间更新；回到前台时丢弃角色缓存，避免继续画旧壁纸色。
+            Palette.invalidate()
             watch(decor)
             noteTopInsets(decor)
             restoreStatusBar(activity)
