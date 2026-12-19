@@ -152,7 +152,13 @@ private class ExternalStamp(host: android.view.ViewGroup) {
             val chLp = ch.layoutParams
             if (chLp != null) {
                 var changed = false
-                if (!keepWidth && !isArkCard(ch) && chLp.width == android.view.ViewGroup.LayoutParams.MATCH_PARENT) {
+                if (keepWidth || isArkCard(ch)) {
+                    val saved = childWidths.remove(ch)
+                    if (saved != null && chLp.width == saved.second) {
+                        chLp.width = saved.first
+                        changed = true
+                    }
+                } else if (chLp.width == android.view.ViewGroup.LayoutParams.MATCH_PARENT) {
                     val original = childWidths[ch]?.first ?: chLp.width
                     childWidths[ch] = original to android.view.ViewGroup.LayoutParams.WRAP_CONTENT
                     chLp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
