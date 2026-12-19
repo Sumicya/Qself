@@ -825,6 +825,14 @@ class ProtoTest {
         assertEquals(0, reducedSafeTop(0, 1.953125f))
         assertEquals(331, reducedSafeTop(141, 1.9761429f, 400f, edgePx = 141))    // 夹紧到 141 + 96dp = 331px
 
+        // 主页三件套：头像 margin 68px 不是完整安全区；列表 paddingTop 167px 才是共同基准。
+        // 状态栏下沿 141px 时应统一上移 26px，而不是因 68px < 141px 算出 0。
+        assertEquals(26, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141))
+        assertEquals(42, (68 - homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141)).coerceAtLeast(0))
+        assertEquals(141, 167 - homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141))
+        assertEquals(0, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 200))
+        assertEquals(-5, homeSafeAreaDelta(167, 1.9761429f, 15.75f, edgePx = 141))
+
         assertEquals(-85.5f, centeredBarTranslationX(1272, 460, 1.953125f, rtl = false))
         assertEquals(85.5f, centeredBarTranslationX(1272, 460, 1.953125f, rtl = true))
         assertEquals(0f, centeredBarTranslationX(400, 460, 1.953125f, rtl = false))
