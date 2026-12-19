@@ -293,7 +293,11 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 // 位置仍按本帧算出的组边界定——以前搬上一帧的 dy，滚动中它会滞后，下一帧弹回组底，
                 // 看着就是头像「跳一下」；只有组边界这一帧都拿不到时，才退回旧偏移把它留在原地。
                 val old = faces.firstOrNull { it.group == key && isCurrent(it) }
-                    ?: lastFaces[key]?.takeIf { it.view.isAttachedToWindow && it.target.isAttachedToWindow }
+                    // lastFaces 是跨行复用的短暂兜底；View 仍 attached 不代表它还显示原消息。
+                    // 必须再次核对 binding/group/image/container 身份，禁止把复用后的新头像画进旧组。
+                    ?: lastFaces[key]?.takeIf {
+                        it.view.isAttachedToWindow && it.target.isAttachedToWindow && it.groupIsStillCurrent()
+                    }
                 if (old != null && old.view.isAttachedToWindow) {
                     val matrix = inHost(old.view)
                     val rect = rectangle(old.view, matrix)
