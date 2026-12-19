@@ -85,9 +85,9 @@ private val homeTopAppliedRootBgs = WeakHashMap<ViewGroup, android.graphics.draw
  */
 private class HomeSafeArea(head: View, container: View, list: View) {
     // rootView 是 WeakHashMap 的 key；值不能强持有其子 View，否则会经 parent 链反向保活整个窗口。
-    val head = WeakReference(head)
-    val container = WeakReference(container)
-    val list = WeakReference(list)
+    val headRef = WeakReference(head)
+    val containerRef = WeakReference(container)
+    val listRef = WeakReference(list)
     val origHeadTop: Int = (head.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
     val origContainerTy: Float = container.translationY
     val origListPad: Int = list.paddingTop
@@ -112,9 +112,9 @@ private fun homeSafeArea(bar: ViewGroup) {
         made
     }
     if (state == null) return
-    val head = state.head.get() ?: return
-    val container = state.container.get() ?: return
-    val list = state.list.get() ?: return
+    val head = state.headRef.get() ?: return
+    val container = state.containerRef.get() ?: return
+    val list = state.listRef.get() ?: return
     // 列表 paddingTop 才是整块共享的安全区高度（真包 167px）；头像 topMargin=68px 只是其中一段。
     // 先按完整高度算统一 delta，再把它同步扣到头像 margin、容器位移和列表 padding。
     val delta = if (on("玻璃底栏")) homeSafeAreaDelta(state.origListPad, bar.dp) else 0
