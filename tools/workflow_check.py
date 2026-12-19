@@ -135,7 +135,8 @@ def check_file(path: Path) -> list[str]:
         tail = text[pos:]
         nxt = re.search(r'\n\s+- (name|uses|run):', tail[1:])
         block = tail if nxt is None else tail[:nxt.start() + 1]
-        for key in ('retention-days:', 'if-no-files-found: error', 'overwrite: true'):
+        # 附录 B 现钉死 retention-days: 5（2026-12-19 规范换版），只断言键存在会漏掉值漂移。
+        for key in ('retention-days: 5', 'if-no-files-found: error', 'overwrite: true'):
             if key not in block:
                 bad.append(f'附录B7 上传产物缺 `{key}``')
 
