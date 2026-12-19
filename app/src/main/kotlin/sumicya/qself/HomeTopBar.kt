@@ -96,7 +96,11 @@ private fun homeSafeArea(bar: ViewGroup) {
         val head = bar.takeIf { it.id == 0x7f0a3245 } ?: root?.findViewById(0x7f0a3245)
         val container = root?.findViewById<View>(0x7f0a6cfa)
         val list = root?.findViewById<View>(0x7f0a0e96)
-        val made = if (head != null && container != null && list != null) HomeSafeArea(head, container, list) else null
+        // 首次扫描可能早于 QQ 的首次 layout；paddingTop=0 不能当作原始安全区缓存。
+        // 等三个目标都完成布局且列表拿到正的原始预留值后再记账，下一轮 pre-draw 会重试。
+        val ready = head?.isLaidOut == true && container?.isLaidOut == true &&
+            list?.isLaidOut == true && list.height > 0 && list.paddingTop > 0
+        val made = if (ready && head != null && container != null && list != null) HomeSafeArea(head, container, list) else null
         if (made != null) homeSafeAreas[bar] = made
         made
     }
