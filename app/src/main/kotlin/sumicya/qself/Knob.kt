@@ -84,8 +84,8 @@ internal fun knobPlacement(decorWidth: Int, decorHeight: Int, left: Float, top: 
 fun knob(bar: View) {
     val decor = bar.rootView as? ViewGroup ?: return
     val old = decor.findViewWithTag<View>(KNOB)
-    if (bar.height == 0) return
-    if (!bar.isShown) { old?.visibility = View.GONE; return }
+    // 布局切换期间 bar 可能短暂变成 0 高；旧按钮必须同步隐藏，不能留在上一次坐标悬空。
+    if (bar.height <= 0 || !bar.isShown) { old?.visibility = View.GONE; return }
     val dp = bar.dp
     // 可见 76×64dp，与静止底栏同高；物理布局保留四周 8dp 绘制空间。
     val inset = (Miuix.GAP_S * dp).toInt()
