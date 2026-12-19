@@ -1,3 +1,9 @@
+## 26.12.20 — 收敛玻璃高光，避免动态色被白色冲淡
+
+- 选中胶囊原先用日间 78% 白、55% 白两段渐变，再只混入 22% primaryContainer；动态壁纸色因此被白色高光压掉大半。
+- 改为直接使用 MD3 primaryContainer / secondaryContainer 角色色做渐变；底栏、消息菜单与设置面板共用的 KernelBar 罩色改用 surfaceContainerHigh，避免日间拿纯白 surfaceContainerLowest 覆盖背景。
+- 这是颜色路径修正，仍需设备截图核对明暗主题、不同壁纸下的对比度。
+
 ## 26.12.20 — 修复主页安全区未读取系统 inset
 
 - 根因复核：上一提交只修正了共享高度的计算基准，但 topInsetPx 只有默认值 0，主页路径没有主动读取 rootWindowInsets。因而仍走未测量回退，上一条日志里按 141px 计算的 26px 位移并不能在实际主页路径稳定生效。
