@@ -169,11 +169,11 @@ internal object Palette {
 
     // ---- 材质规格（非 MD3 角色：玻璃、阴影、遮罩的固定用色，仍是同一张色表）----
 
-    /** 玻璃渐变高光（顶）：夜 25% 白，日 78% 白——HyperOS 玻璃高光规格，不随壁纸取色。 */
-    fun glassTop(night: Boolean): Int = if (night) 0x40FFFFFF else 0xC8FFFFFF.toInt()
+    /** 选中胶囊的上沿：使用 MD3 primaryContainer，不再叠固定白色高光冲淡壁纸色。 */
+    fun glassTop(roles: Roles): Int = tint(roles.primaryContainer, 0xE8)
 
-    /** 玻璃渐变高光（底）：夜 14% 白，日 55% 白。 */
-    fun glassBottom(night: Boolean): Int = if (night) 0x24FFFFFF else 0x8CFFFFFF.toInt()
+    /** 选中胶囊的下沿：secondaryContainer 保留同一动态色系的层次，不用白色蒙版。 */
+    fun glassBottom(roles: Roles): Int = tint(roles.secondaryContainer, 0xD8)
 
     /** 投影着色：夜 20% 黑，日 10% 黑（MD3 elevation 阴影基调）。 */
     fun shadow(night: Boolean): Int = if (night) 0x33000000 else 0x1A000000
