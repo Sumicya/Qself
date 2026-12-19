@@ -101,13 +101,15 @@ private fun homeSafeArea(bar: ViewGroup) {
         made
     }
     if (state == null) return
-    val target = if (on("玻璃底栏") && state.origHeadTop > 0) reducedSafeTop(state.origHeadTop, bar.dp) else state.origHeadTop
-    val delta = state.origHeadTop - target
+    // 列表 paddingTop 才是整块共享的安全区高度（真包 167px）；头像 topMargin=68px 只是其中一段。
+    // 先按完整高度算统一 delta，再把它同步扣到头像 margin、容器位移和列表 padding。
+    val delta = if (on("玻璃底栏")) homeSafeAreaDelta(state.origListPad, bar.dp) else 0
+    val targetHeadTop = (state.origHeadTop - delta).coerceAtLeast(0)
     val lp = state.head.layoutParams as? ViewGroup.MarginLayoutParams
-    if (lp != null && lp.topMargin != target) {
-        lp.topMargin = target
+    if (lp != null && lp.topMargin != targetHeadTop) {
+        lp.topMargin = targetHeadTop
         state.head.layoutParams = lp
-        recordQselfEvent("homeSafeArea 顶栏顶部 ${state.origHeadTop}px -> ${target}px（delta=$delta，下移=${safeTopShiftDp()}dp）")
+        recordQselfEvent("homeSafeArea 共享顶部预留 ${state.origListPad}px，头像 margin ${state.origHeadTop}px -> ${targetHeadTop}px（delta=$delta，状态栏/挖孔=${topInsetPx()}px，下移=${safeTopShiftDp()}dp）")
     }
     val ty = state.origContainerTy - delta
     if (state.container.translationY != ty) state.container.translationY = ty
