@@ -127,6 +127,6 @@ internal fun reducedSafeTop(origTop: Int, dp: Float, offsetDp: Float = Float.NaN
     val shiftDp = if (offsetDp.isNaN()) safeTopShiftDp().toFloat() else offsetDp
     // 量到 0 表示这一帧没有状态栏／挖孔（全屏页），此时按 QQ 原值走，绝不把内容推到 y=0。
     val measured = if (edgePx >= 0) edgePx else topInsetPx
-    val edge = if (measured > 0) minOf(measured, origTop) else origTop
+    val edge = if (edgePx >= 0 || measured > 0) minOf(measured, origTop) else origTop
     return (edge + shiftDp * dp).roundToInt().coerceIn(0, origTop + (Miuix.HEADER_SHIFT_MAX_DP * dp).roundToInt())
 }
