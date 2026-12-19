@@ -233,14 +233,22 @@ fun messageTimestamps() {
     val topStamp = cls("com.tencent.mobileqq.aio.msglist.holder.component.timestamp.AIOTimestampComponent")
         .getDeclaredMethod("d1", Integer.TYPE, dataType, List::class.java)
     hook(topStamp, gated = false) { chain ->
-        chain.proceed().also {
-            val view = runCatching { slot.invoke(chain.thisObject) as? View }.getOrNull() ?: return@also
-            val saved = timestampSlots.getOrPut(view) { view.visibility }
-            if (on("消息时间")) {
-                if (view.visibility != View.GONE) timestampSlots[view] = view.visibility
-                view.visibility = View.GONE
-            } else if (view.visibility == View.GONE && saved != View.GONE) {
-                view.visibility = saved
+        val view = runCatching { slot.invoke(chain.thisObject) as? View }.getOrNull()
+        // 先把我们隐藏的时间条还原给 QQ，再让 QQ 完成本轮 bind；否则 QQ 在功能开启期间
+        // 把原生时间条改成 GONE/VISIBLE 时，我们只看到覆盖后的 GONE，原生状态就会丢失。
+        if (view != null && timestampSlots.containsKey(view)) {
+            view.visibility = timestampSlots[view] ?: view.visibility
+        }
+        try {
+            chain.proceed()
+        } finally {
+            view?.let {
+                if (on("消息时间")) {
+                    timestampSlots[it] = it.visibility
+                    it.visibility = View.GONE
+                } else {
+                    timestampSlots.remove(it)
+                }
             }
         }
     }

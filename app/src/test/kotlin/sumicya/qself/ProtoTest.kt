@@ -532,6 +532,17 @@ class ProtoTest {
         assertTrue(validTimePattern("MM-dd HH:mm:ss"))
     }
 
+    @Test fun externalTimestampRestoresOnlyItsOwnGravityOverride() {
+        val original = android.view.Gravity.START
+        val applied = android.view.Gravity.END
+        assertEquals(original, restoreAppliedGravity(applied, original, applied))
+        // QQ 在标签启用期间主动改过布局，关闭标签不能把新值覆盖回旧值。
+        val nativeUpdate = android.view.Gravity.CENTER_HORIZONTAL
+        assertEquals(nativeUpdate, restoreAppliedGravity(nativeUpdate, original, applied))
+        // 左右切换时仍保留第一次记录的原生值。
+        assertEquals(original, restoreAppliedGravity(applied, original, applied))
+    }
+
     @Test fun avatarRadiusIsBoundedAndScalesWithTheRealImageSize() {
         assertEquals(0, avatarCorner(48, 0))
         assertEquals(9, avatarCorner(48, 20))

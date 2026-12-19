@@ -1,13 +1,12 @@
 # 交接记录：历史基线与当前状态
 
-## 当前状态（2026-12-18；main 已有成功 APK）
+## 当前状态（2026-12-19；本轮缺陷修复已推送，CI 待验收）
 
-- 分支：`main`；代码提交 `c46dfeb34da71f63fe8e0ac0a563646014fba50e`。
-- 最新成功构建：GitHub Actions [run 497](https://github.com/Sumicya/Qself/actions/runs/50295120202)，出包与清理两个 job 均成功。
-- 版本：`26.12.18.1.497`；`versionName=26.12.18.1.497`，`versionCode=497`。五段版本末段与本次 workflow `github.run_number` 完全一致。
-- APK：`Qself-26.12.18.1.497.apk`；Artifact ID `17226252098`；450,522 bytes；APK SHA-256 `e631b678d7bec79d62b4ebf4d633a0731ea5837029bf233c07ed4b005b9ad8df`；去号哈希 `19630b0934674efd0b2e0d43390d05bae861ce1992933b3036e7cefe0d724669`。
-- 验收：deadcode 问题 0；Python 33 项通过；4 份 Skia CPU shader 编译通过；Gradle JVM 单测、APK 构建、模块入口和清理 job 成功。
-- UI 已去除重复功能列表并重做设置分组与开关；磨砂玻璃默认模糊 8dp、降低饱和度和罩色。GPU 真机效果、帧耗、QQ 运行时行为仍未验证。
+- 分支：`main`；上一份成功 APK 仍为 run 497（`26.12.18.1.497`），本轮代码尚未出包。
+- 本轮针对消息时间标签做了两项状态修复：QQ 在时间标签开关开启时更新原生时间条可见性，旧逻辑会把模块强制写入的 GONE 误当成原生状态，关闭功能后可能错误显示；现改为每次 bind 前还原原生状态、交给 QQ 更新、再重新隐藏。
+- 时间标签还会修改内容组件的 LinearLayout gravity；旧逻辑关闭功能时没有还原 gravity，且可能覆盖 QQ 在启用期间主动更新的宽度。现按视图记录原始/应用 gravity，只撤销仍由模块持有的值；宽度也只在仍保持模块写入值时恢复。
+- 新增 JVM 回归测试，覆盖 gravity 正常还原与保留 QQ 后续更新值。完整 CI 结果以本轮 workflow 为准。
+- GPU 真机效果、帧耗和 QQ 运行时行为仍需设备验证。
 
 ## 历史交接快照（截至 2026-12-16；下文提到的旧分支状态不代表当前状态）
 
