@@ -124,8 +124,8 @@ class SwitchTest {
             secondaryContainer = 0xFF654321.toInt(), tertiary = 0, onTertiary = 0,
             tertiaryContainer = 0, outline = 0, outlineVariant = 0, error = 0, onError = 0,
         )
-        assertTrue(Palette.glassTop(roles) == tint(roles.primaryContainer, 0xE8))
-        assertTrue(Palette.glassBottom(roles) == tint(roles.secondaryContainer, 0xD8))
+        assertEquals(tint(roles.primaryContainer, 0xE8), Palette.glassTop(roles))
+        assertEquals(tint(roles.secondaryContainer, 0xD8), Palette.glassBottom(roles))
     }
 
     // ── Perf.kt 的 CostMeter ─────────────────────────────────────────────────
