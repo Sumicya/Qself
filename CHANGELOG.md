@@ -1,3 +1,8 @@
+## 26.12.20 — 修正安全区 inset 读取路径说明
+
+- 复核发现现有 Looks watcher 已在每次根视图遍历前通过 noteTopInsets 更新 topInsetPx，并且有意在状态栏临时隐藏时保留上次有效值。移除额外的 syncWindowTopInset，避免把临时 0px 写回全局值。
+- 主页安全区仍按完整列表 paddingTop 计算共享 delta，使用现有 noteTopInsets 的真实状态栏/挖孔高度；显式 edgePx=0 的纯函数边界测试保留。
+
 ## 26.12.20 — 收敛玻璃高光，避免动态色被白色冲淡
 
 - 选中胶囊原先用日间 78% 白、55% 白两段渐变，再只混入 22% primaryContainer；动态壁纸色因此被白色高光压掉大半。
