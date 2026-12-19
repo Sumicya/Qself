@@ -643,14 +643,5 @@ fun capsule(max: Float = Float.MAX_VALUE) = object : ViewOutlineProvider() {
 
 private val isNight by lazy { runCatching { cls("com.tencent.mobileqq.utils.QQTheme").getMethod("isNowThemeIsNight") }.getOrNull() }
 
-/** 把 Monet 强调色按 0.22 混进 [c]，保留 [c] 自己的透明度；accent 为 null（Monet 关着）就原样返回。 */
-internal fun wash(c: Int, accent: Int?): Int {
-    if (accent == null) return c
-    fun channel(color: Int, shift: Int) = (color ushr shift) and 0xFF // Color.red 是 jar 桩，单测 Stub!
-    fun mix(a: Int, b: Int) = (a + ((b - a) * 0.22f).toInt()).coerceIn(0, 255)
-    fun rgb(x: Int, y: Int) = (mix(channel(x, 16), channel(y, 16)) shl 16) or (mix(channel(x, 8), channel(y, 8)) shl 8) or mix(channel(x, 0), channel(y, 0))
-    return (c and 0xFF000000.toInt()) or rgb(c, accent)
-}
-
 /** QQ 自己的夜间模式；拿不到就看系统。 */
 fun night(): Boolean = runCatching { isNight?.invoke(null) as? Boolean }.getOrNull() ?: (Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
