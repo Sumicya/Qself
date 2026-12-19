@@ -265,7 +265,10 @@ fun messageTimestamps() {
         try {
             chain.proceed()
         } finally {
-            view?.let {
+            // 首次 bind 时 slot 可能尚未创建；必须在原生 bind 后重新取一次，才能隐藏新生成的时间条。
+            val boundView = runCatching { slot.invoke(chain.thisObject) as? View }.getOrNull() ?: view
+            if (view != null && view !== boundView) timestampSlots.remove(view)
+            boundView?.let {
                 if (on("消息时间")) {
                     timestampSlots[it] = it.visibility
                     it.visibility = View.GONE
