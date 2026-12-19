@@ -614,24 +614,6 @@ private fun settle(bar: ViewGroup) {
         }
     }
 }
-/** 只有 QQ 已经把标签压成 99+、且方法仍提供真实数值时才展开；不猜其它徽标文案。 */
-internal fun exactBadgeText(label: String?, count: Long): String? =
-    if (label == "99+" && count > 99) count.toString() else null
-
-/** 真包 d(TextView, style, count, background, limit, label, flag)：计数不是 style。 */
-internal fun legacyBadgeCount(args: Array<out Any?>): Long? =
-    (args.getOrNull(2) as? Number)?.toLong()?.takeIf { it > 99 && (args.getOrNull(1) as? Number)?.toInt() in setOf(3, 4, 7, 9) }
-
-/** QUIBadge 的 d.a 入口会先 setRedText("99+") 并清空 mNum，必须在这个入口保留真计数。 */
-internal fun unclampedBadgeArgs(args: Array<Any?>): Array<Any?> =
-    if (args.size == 5 && legacyBadgeCount(args) != null)
-        args.copyOf().also { it[3] = Int.MAX_VALUE } else args
-
-internal fun bottomNumericBadge(label: String?, type: Int): Boolean =
-    type in setOf(2, 3, 4, 5, 9) && !label.isNullOrEmpty() && label.all { it.isDigit() } && label.any { it != '0' }
-
-internal fun numericBadgeWidth(textWidth: Float, height: Int, horizontalPadding: Int): Int =
-    maxOf(height, kotlin.math.ceil(textWidth.toDouble()).toInt() + horizontalPadding * 2)
 
 private class BadgeLayout(view: View) {
     private val params = view.layoutParams?.let(::copyLayoutParams)
