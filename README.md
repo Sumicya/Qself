@@ -13,7 +13,7 @@ Qself 是给 NT QQ 使用的 LSPosed 模块，提供消息外观、连发合并�
 在 Termux 安装并登录 GitHub CLI（`gh auth login`），下载当前重构分支最近一次成功构建：
 
 ```sh
-BRANCH=refactor/2026-12-16
+BRANCH=main
 RUN_ID=$(gh run list -R Sumicya/Qself --workflow build.yml --branch "$BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
 test -n "$RUN_ID"
 D=/storage/emulated/0/Download/Qself

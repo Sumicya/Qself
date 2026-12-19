@@ -13,7 +13,7 @@
 ## 历史交接快照（截至 2026-12-16；下文提到的旧分支状态不代表当前状态）
 
 
-分支 `refactor/2026-12-16`，基于 `main` `27ce5b7`；当前工作分支尚未合并、未发版、未打 tag。历史分支继承记录见 CHANGELOG。
+代码分支 `main` 已通过 PR #14（head `f8c99bba805eb61b43a63b64474d6d1763dbb5d7`）合入，merge commit `46bdf4af6175454ca9115b4697ac2c85d6a046ab`（2026-12-17T04:57:59Z）。本交接文档更新在未合并的文档分支 `refactor/qself-finalize`；未发版、未打 tag、未新建 PR。
 
 ## 一、用户明确要求（不可推翻）
 
@@ -48,7 +48,11 @@
 - `tools/check.sh`：100 tests passed，deadcode 问题 0，python 22 tests OK。
 - 气泡边距：将分散的外层／skin／富文本边距收敛为纯函数 `bubblePaddingPlan`，外层与富文本底部读取同一动态滑杆值，skin／回复顶部／引用内层归零；`MessageRun.kt` 改用同一策略，新增密度、上下界与非法输入反例。
 - 恢复默认：头像圆角滑杆显示值改为与实际写入的 `Miuix.AVATAR_RADIUS_PERCENT` 一致，避免偏好已恢复但滑杆仍停在旧值。
-- 上述代码已推送到 `refactor/2026-12-16`；最新构建尚待完整验收，不把已完成静态检查等同于构建通过。
+- 菜单拆分：原约 1,000 行的 `Knob.kt` 拆为按钮/生命周期、`MenuGeometry.kt`、`MenuDrawables.kt`、`MenuTouch.kt`、`NativeMenu.kt`、`SettingsSheet.kt`；跨文件符号仅提升到所需可见性，`resetMenus()` 统一释放原生菜单触摸跟踪器。
+- 构建队列：保留 build 与 cleanup job 的同一并发组，新增 workflow 级锁并由 `workflow_check.py` 强制检查，避免 cleanup job 抢占下一轮 pending build。
+- PR #14 已合入 `main`。main 构建与清理均通过：Actions #49979801836；Gradle 单元测试与 APK 构建成功，32 项 Python 测试通过，deadcode 问题 0，DEX/API、UI 路径、工作流字段、Skia CPU 编译和模块入口检查通过。
+- 交付产物：`Qself-26.12.17.1.1.apk`，APK SHA-256 `44220b36cd72426a2b0b83de16f5bf9eb556187702d30e804198e18e931bdfa1`；Actions artifact ID `17082388197`。这是 Actions artifact，不是 GitHub Release。
+
 
 ## 二之二、证据时间线（观测）
 
@@ -75,9 +79,10 @@
   风控把遥测静默判成异常会话踢下线；「系统WebView」强换 X5 是第二只手。别的清统计类模块钩得更宽，同理更狠。
 - 下一步：真机二分（一次只开一项）钉真凶；若定为统计上报，把 `loginEvent` 摘出空转名单再验。
 
-### 气泡重绘（用户报一堆 bug，未修）
-- 四层内边距各挂各的钩子（外层自绘背景／内层皮肤／富文本／动态子视图），漏一层不报错只表现为高度不对。
-- 计划：收成一层。**不要一次改全部消息类型**，先文本类。
+### 气泡重绘（数值策略已统一，单层结构尚未完成）
+- 四层内边距钩子仍存在（外层自绘背景／内层皮肤／富文本／动态子视图）；本轮没有谎称已把钩子收成一层。
+- 已做：`bubblePaddingPlan` 成为纯像素策略，外层与富文本底部共用当前滑杆值，skin／回复顶部／引用内层归零；`MessageRun.kt` 改用该策略并增加密度、上下界和非法输入测试。
+- 未做：尚未证明文本、回复、引用和动态子视图的最终测量高度在真机完全一致。下一轮只处理文本类，先拿到高度差证据，再决定是否移除具体钩子；**不要一次改全部消息类型**。
 
 ## 四、我已经踩过的坑（别重踩）
 
@@ -106,3 +111,4 @@
    错位＝floatingRunAvatarTop high≤low 贴组首（已改贴组底）＋气泡四层内边距（富文本 4dp 已归一到 8dp）。
    102 测试绿。**待真机复核**：若仍见症状，先看导出日志里「头像未居底」事件与 `hiddenByUs` 分支。
 3. UI 尺寸只进 `Miuix.kt`，不许新建第二套。
+4. 气泡重绘：当前只统一数值策略，四层钩子尚未收成一层；下一步按文本类做测量对照，不扩散到所有消息类型。
