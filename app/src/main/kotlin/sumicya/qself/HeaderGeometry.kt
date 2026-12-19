@@ -115,6 +115,13 @@ internal fun safeTopShiftDp(): Int = (store()?.getInt(SAFE_TOP_SHIFT, 0) ?: 0).c
  * 「摄像头下面或者原始位置」，不是顶到 y=0 被挖孔压住；[SAFE_TOP_SHIFT] 只在这条线以下再往下让。
  * 还没量到下沿时退回 QQ 原值，绝不把内容推到屏幕最上沿。
  */
+/**
+ * 主页三件套共用列表的完整顶部预留作为基准。头像自身的 topMargin 只是其中一段，
+ * 不能拿它和状态栏高度比较，否则当头像 margin 小于状态栏时会错误算出 delta=0。
+ */
+internal fun homeSafeAreaDelta(origSafeAreaPx: Int, dp: Float, offsetDp: Float = Float.NaN, edgePx: Int = -1): Int =
+    origSafeAreaPx - reducedSafeTop(origSafeAreaPx, dp, offsetDp, edgePx)
+
 internal fun reducedSafeTop(origTop: Int, dp: Float, offsetDp: Float = Float.NaN, edgePx: Int = -1): Int {
     if (origTop <= 0) return 0
     val shiftDp = if (offsetDp.isNaN()) safeTopShiftDp().toFloat() else offsetDp
