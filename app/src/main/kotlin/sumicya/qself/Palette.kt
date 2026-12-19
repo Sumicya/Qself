@@ -6,7 +6,7 @@ import android.content.res.Resources
 /**
  * Material Design 3 的取色与角色色（含 Expressive 的 5 级容器阶梯）。
  *
- * 原来取色只管一个强调色：旧 Monet 路径返回 system_accent1 的一个色，[wash] 按 22% 混进
+ * 原来取色只管一个强调色：旧 Monet 路径返回 system_accent1 的一个色，再按固定比例混进
  * 玻璃；面板里的标题、副标题、卡片、分隔线、按压反馈仍是写死的 0xFF1C1C1E /
  * 0xFF6E6E73。结果是「壁纸取色」打开后只有玻璃胶囊变色，设置面板看着还是旧样子。
  *
