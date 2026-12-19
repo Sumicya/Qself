@@ -1,3 +1,20 @@
+## 26.12.19 — 尺寸令牌审计：游离 dp/sp 收进 Miuix 单一源，dimscan 闸门钉住
+
+- 需求记录（四问）：顶尖实践要让「UI 尺寸只有一份定义」可机验而不是靠自觉；原始材料为生效 selfs `GLOBAL.md` §3/§5 与本仓 `app/src/main/kotlin/sumicya/qself/Miuix.kt` 文首约定；方法为结构化扫描（裸数×dp、SP 直写、`_DP`/`_SP` 常量）后逐处按语义归位；外部判据为 `tools/dimscan.py` 实扫 0 处、19 组自检红绿全对位、`./tools/check.sh` 全量通过。
+- 32 处裸尺寸字面量（12 个文件 31 行）与 `Knob.kt` 4 个本地尺寸常量全部归位：`Miuix.kt` 新增 18 个语义令牌（`HEADER_H_DP`、`HEADER_TITLE_SP`、`HEADER_SUB_SP`、`TAB_BADGE_MIN_W_DP`、`TAB_BADGE_PAD_DP`、`BADGE_PAD_H_DP`、`BADGE_MIN_W_DP`、`BAR_CLEAR_BAND_DP`、`STATUS_TINT_MAX_H_DP`、`INPUT_PANEL_R_DP`、`INPUT_LIST_GAP_DP`、`INPUT_PAD_X_DP`、`QQ_SMOOTH_R_DP`、`AVATAR_QQ_DEFAULT_DP`、`ARK_OVERFLOW_MAX_DP`、`MENU_GRID_R_DP`、`MENU_TEXT_SP`、`NAV_TITLE_H_DP`），其余复用既有令牌（`BLUR_PAD_DP`、`HEADER_AVATAR_DP`、`GAP_XS`/`GAP_S`/`GAP_HAIR`/`GAP_M`、`CARD_DP`、`TEXT_XXS`、`MENU_ROW_H_DP`、`BAR_MIN_W_DP`、`ROW_TALL_DP`）。数值全部保持原值：角标 6dp（页签宽度预算）与 4dp（角标内边距）语义不同分立两令牌；页签 56、Ark 溢出 40 与既有同值令牌不同义，各立令牌并注明别混用。
+- 新增 `tools/dimscan.py` 接入 `tools/check.sh`：R1 裸数×dp、R2 dp×裸数、R3 `COMPLEX_UNIT_SP` 后跟裸数、R4 `textSize` 直写、R5 以 `_DP`/`_SP` 结尾且值为数字的 `const val`；先剥离注释与字符串本体（字符串模板 `${...}` 按真代码保留），`Miuix.kt` 整文件豁免，`app/src/test` 不扫（测试夹具不渲染，主码与测试分开统计）。`--self-test` 19 组红绿反例（期望值手写）全对位，实扫 0 处。§3 复用已核：Gself/Selffont/Selfblox 的 `tools/` 无同职责尺寸扫描器，故新建不重复。
+- `tools/workflow_check.py` 附录 B7 断言由「`retention-days:` 键存在」收紧为「`retention-days: 5`」，对齐生效版附录 B 钉死值。
+- 行数（wc -l，注释空行计入；复算 `wc -l app/src/main/kotlin/sumicya/qself/*.kt`）：主码 12,941 → 12,975（+34）；`Miuix.kt` 196 → 235（+39，18 个令牌及文档），`Knob.kt` 162 → 157（−5，本地常量清零），其余 11 文件原行替换行数不变。收益：36 个第二套尺寸写法（32 裸字面量 + 4 本地常量）归一为可机验的单一源；纯常量替换，运行时取值与路径不变。
+- 规范基线换版（按生效版 §1 口径，2026-12-19 13:40:51 +08:00 采样）：selfs 无 open 规范 PR，取提交时间最新的 heads——`arena/a9ad8f17-selfs` commit `2a66d11fdfb1ef5f8cc0b6950970f851dca33dd6`（2026-12-19T05:38:06Z），`GLOBAL.md` blob `639b478ed92c60180748b50181d7f4d171fc5d42`，18,769 B。复算：`gh api repos/Sumicya/selfs/contents/GLOBAL.md?ref=2a66d11fdfb1ef5f8cc0b6950970f851dca33dd6 -H 'Accept: application/vnd.github.raw' | wc -c`。`main`@`ca7857f74a4bd02df4073b1d18238f179c2da3fa` 与生效版差 7 处（§1 生效口径、§3 复用措辞、§6 同哈希不出包、§7 快进 main 不开 PR、§11-4、附录 C、附录 D），不得拿 main 冒充生效版；旧基线 `36f7f46`／blob `097ad329`／19,021 B 换下（旧记录保留在历史条目）。selfs README「使用」节规范提示词围栏（第 9–11 行）两版未变——提示词未变。
+- 提交：`0a6917ec`（重构）、`428b97b0`（闸）。验收复算：`./tools/check.sh` exit 0——112 Kotlin tests passed、deadcode 问题 0 处、dimscan 自检 19/19 与实扫 0 处、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。本轮未推送、未出包、无新 run；Android 真机视觉与 GPU 未验证——取值全部未变属纯归位，但没跑设备就不算验过。
+
+## 26.12.19 — 并入 refactor/qself-finalize；修 CHANGELOG 三重堆叠与 check.sh 替身缺重载
+
+- 合并远端 `refactor/qself-finalize`（`d1dd66fe`）：并入 PR #14 交付文档（HANDOFF 补菜单拆分与构建队列记录、README 下载入口改 main、CHANGELOG 补第十九版条目）；冲突仅 `CHANGELOG.md`，按时间序重建（我方 5 条新条目 + 对方第十九版 + 基线全文）。
+- 修历史事故：`b79b10f2` 与 `28ac9f74` 各把 CHANGELOG 全文重复贴了一遍，122 条涨到 497 条（旧条目 4 份拷贝）；重建后 128 条、1,052 行（复算 `grep -c '^## ' CHANGELOG.md`、`wc -l CHANGELOG.md`，以重建当时为准），尾部与基线 `46bdf4af` 版逐字一致（`diff` 验过）。
+- `tools/check.sh` 替身补 `assertEquals(float, float, float)`：真包 r4.13.2 的 `Assert.java` L700 本有该重载，替身只写 Double 版；`b79b10f2` 引入的开关几何浮点 delta 断言因此本地编不过、CI 真包却绿——替身与真包重载集不一致就是假闸门。按真包 `floatIsDifferent` 语义（NaN 相等、无穷按值比、超 delta 才红）补 Float 三参版。
+- 提交：`b6e05e55`（合并）、`bf99af53`（闸）。验收：`./tools/check.sh` 两轮全绿（112 Kotlin tests passed、deadcode 问题 0 处、Python 33 项 OK）。
+
 ## 26.12.18 — main 验收通过与 APK 交付
 
 - 代码提交：`c46dfeb34da71f63fe8e0ac0a563646014fba50e`；GitHub Actions [run 497](https://github.com/Sumicya/Qself/actions/runs/50295120202) 两个 job 均成功。

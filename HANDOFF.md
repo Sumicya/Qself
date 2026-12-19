@@ -1,14 +1,13 @@
 # 交接记录：历史基线与当前状态
 
-## 当前状态（2026-12-19；本轮缺陷修复已构建通过）
+## 当前状态（2026-12-19；尺寸令牌审计轮，本地闸门全绿、未推送）
 
-- 分支：`main`；最新代码提交：`07c854fcf9029913636bf15365d58e4732a34832`。
-- GitHub Actions [run 504](https://github.com/Sumicya/Qself/actions/runs/50440025846) 成功；出包与清理两个 job 均成功。
-- 版本：`26.12.19.1.504`；Gradle `versionName=26.12.19.1.504`，`versionCode=504`，与真实 workflow `run_number=504` 一致。
-- APK：`Qself-26.12.19.1.504.apk`；981,753 bytes；SHA-256 `128c993d87ec876f1c6f8dfc96e6c891fc2d4548583748c6b1f26dc2439a95ed`；Artifact ID `17290066746`，保留至 2026-12-24。
-- 本轮修复集中在消息时间标签：原生 bind 前撤销上一轮的时间标签、宽度与 gravity 覆盖，bind 后重新读取并隐藏时间条；首次 bind 新建时间条也会处理。宽度/gravity 以弱引用账本记录，恢复时只撤销仍由模块持有的值，且覆盖已从容器移除的旧节点；Ark 卡片切换时同步还原宽度。
-- 回归测试新增布局覆盖所有权断言。验收：Python 33 项通过；deadcode、DEX/UI 路径与 workflow 检查通过；Skia CPU 编译 4 份着色器通过；Gradle JVM 单测、`assembleDebug`、模块入口检查、清理 job 均成功。
-- Android GPU 真机效果、帧耗和 QQ 运行时行为仍未验证。
+- 分支：`arena/8da677b2-qself`（自 `main` `b5188d0ed986d5180b78c449880a2c5e7151251d` 分出）。本轮提交：`b6e05e55`（合并 refactor/qself-finalize 并重建 CHANGELOG）、`bf99af53`（check.sh 替身补 float 重载）、`0a6917ec`（尺寸令牌收进 Miuix）、`428b97b0`（dimscan 闸门）。
+- 本轮四件事：① 并入远端 `refactor/qself-finalize`（`d1dd66fe`），冲突仅 CHANGELOG 并按时间序重建；② 修掉 `b79b10f2` 与 `28ac9f74` 造成的 CHANGELOG 三重堆叠（497 条 → 128 条、1,052 行）；③ `tools/check.sh` 替身补真包 r4.13.2 已有的 `assertEquals(float, float, float)`（缺重载＝本地红 CI 绿的假闸门）；④ 尺寸令牌审计——32 处裸 dp/sp 与 `Knob.kt` 4 个本地常量收进 `Miuix.kt`（18 个新令牌），新增 `tools/dimscan.py`（19 组自检 + 实扫 0 处）接入 check.sh，`tools/workflow_check.py` retention 断言钉到 `retention-days: 5`。
+- 最近一次 CI 交付（上一轮，未被本轮改变）：GitHub Actions [run 504](https://github.com/Sumicya/Qself/actions/runs/50440025846) 成功；版本 `26.12.19.1.504`，`versionCode=504` 与真实 `run_number=504` 一致；APK `Qself-26.12.19.1.504.apk`，981,753 bytes，SHA-256 `128c993d87ec876f1c6f8dfc96e6c891fc2d4548583748c6b1f26dc2439a95ed`，Artifact ID `17290066746` 保留至 2026-12-24；内容为消息时间标签缺陷修复（明细见 CHANGELOG 26.12.18–26.12.19 条目）。本轮未推送、未出包，无新 run。
+- 规范基线换版（按生效版 §1 口径，2026-12-19 13:40:51 +08:00 采样）：selfs 无 open 规范 PR，取提交时间最新的 heads——`arena/a9ad8f17-selfs` commit `2a66d11fdfb1ef5f8cc0b6950970f851dca33dd6`（2026-12-19T05:38:06Z），`GLOBAL.md` blob `639b478ed92c60180748b50181d7f4d171fc5d42`，18,769 B；`main`@`ca7857f74a4bd02df4073b1d18238f179c2da3fa` 落后于生效提交且差 7 处，不得拿 main 冒充生效版。复算：`gh api repos/Sumicya/selfs/contents/GLOBAL.md?ref=2a66d11fdfb1ef5f8cc0b6950970f851dca33dd6 -H 'Accept: application/vnd.github.raw' | wc -c`。
+- 验收读数（2026-12-19，复算 `./tools/check.sh`，exit 0）：112 Kotlin tests passed；deadcode 问题 0 处；dimscan 自检 19/19、实扫 0 处；附录 B 自查通过；号源自检 19/19；重写不变量 9/9；Python 33 项 OK。主码 `wc -l` 12,941 → 12,975（+34）。
+- 未验证：Android 真机视觉、GPU 表现与 QQ 运行时行为（本轮取值全部未变、属纯归位，但没跑设备就不算验过）。
 
 ## 历史交接快照（截至 2026-12-16；下文提到的旧分支状态不代表当前状态）
 
@@ -95,7 +94,7 @@
 ## 五、已知不合规（本轮已修正版本号源）
 
 - **号源（§13）**：第四段由 APK 去掉 versionName/versionCode 后的内容哈希决定；第五段必须等于本次 GitHub Actions `github.run_number`，Gradle `versionCode` 同样取第五段。相同去号哈希只复用上一有效产物的日期与第四段，不复用旧 run_number，也不上传重复 APK；内容变化才递增当日号并上传。失败 run 留空档，不补号、不刷号。候选号和定号均从 `GITHUB_RUN_NUMBER` 读取，缺失或不一致即拒绝。
-- 规范基准：`Sumicya/selfs` 当前 main commit `36f7f46a8cd48729b891dec320ab52d2f51aeadf`；`GLOBAL.md` blob `097ad329bb51fe96c6b1522962a1aaf410ea419b`，19,021 B。当前实现以此提交为准，旧快照中的「最新产物名总序号＋1」已失效。
+- 规范基准（2026-12-19 13:40:51 +08:00 换版）：按生效版 §1 口径（无 open 规范 PR 时取提交时间最新的 heads，不退回 main），selfs `arena/a9ad8f17-selfs` commit `2a66d11fdfb1ef5f8cc0b6950970f851dca33dd6`；`GLOBAL.md` blob `639b478ed92c60180748b50181d7f4d171fc5d42`，18,769 B。旧基线 main `36f7f46a8cd48729b891dec320ab52d2f51aeadf`／blob `097ad329bb51fe96c6b1522962a1aaf410ea419b`／19,021 B 已换下，其记录保留在 CHANGELOG 历史条目；现行与旧版的 7 处差异见 CHANGELOG 26.12.19 条目。
 - 附录 A 读证：9/10 已采样（均未读全文），`Dodaios/ste80-humanizer` 整仓 404 取不到，卡在仓库不可达。
 
 ## 六、下一个人该先做什么
