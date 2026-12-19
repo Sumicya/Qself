@@ -1,3 +1,10 @@
+## 26.12.19 — 拆出角标纯策略并消除热路径集合分配
+
+- 需求记录（四问）：顶尖实践是把可独立验证的纯策略与 Android View/Hook 生命周期分开；原始材料为 `HomeTabBar.kt` 中角标解析与布局调用点及 `ProtoTest.kt` 现有反例；方法是将五个无视图副作用的策略函数移入 `BadgeGeometry.kt`，保持包名与签名不变，并将两个热路径的 `setOf` 成员判断改为直接分支；外部判据为现有角标测试覆盖保持不变、主代码编译与全量 `tools/check.sh` 通过。
+- `exactBadgeText`、`legacyBadgeCount`、`unclampedBadgeArgs`、`bottomNumericBadge`、`numericBadgeWidth` 从 `HomeTabBar.kt` 移至 `BadgeGeometry.kt`；调用点与 `ProtoTest.kt` 无需改签名。类型白名单由每次构造 `Set` 改为分支判定，避免在角标绑定/绘制路径产生短命集合。
+- 语义保持：style 仍仅接受 3/4/7/9，计数仍须大于 99；数字徽标类型仍为 2/3/4/5/9；空值、零值、Unicode 数字及宽度取整规则不变。此改动只做静态重排和分配消除，不宣称已完成 Android 真机性能测量。
+- 本轮尚未运行 `./tools/check.sh` 或 Android 构建；不得据此宣称验收通过。
+
 ## 26.12.19 — 尺寸令牌审计：游离 dp/sp 收进 Miuix 单一源，dimscan 闸门钉住
 
 - 需求记录（四问）：顶尖实践要让「UI 尺寸只有一份定义」可机验而不是靠自觉；原始材料为生效 selfs `GLOBAL.md` §3/§5 与本仓 `app/src/main/kotlin/sumicya/qself/Miuix.kt` 文首约定；方法为结构化扫描（裸数×dp、SP 直写、`_DP`/`_SP` 常量）后逐处按语义归位；外部判据为 `tools/dimscan.py` 实扫 0 处、19 组自检红绿全对位、`./tools/check.sh` 全量通过。
