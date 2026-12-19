@@ -563,9 +563,9 @@ class Glass(
         // 圆贴着页签钮：直径取页签宽和栏高里小的那个，减一圈留白；窄页签不会溢到邻座
         val d = min(t.width.toFloat(), bounds.height().toFloat()) - 2 * inset
         // 光学高光保留透明度，色相跟随选中项容器。
-        val accent = Palette.roles(night).primaryContainer
-        val top = wash(Palette.glassTop(night), accent)
-        val bottom = wash(Palette.glassBottom(night), accent)
+        val roles = Palette.roles(night)
+        val top = Palette.glassTop(roles)
+        val bottom = Palette.glassBottom(roles)
         paint.color = -1
         paint.shader = LinearGradient(0f, bounds.top + inset, 0f, bounds.bottom - inset, top, bottom, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, bounds.centerY().toFloat(), d / 2f, paint)
