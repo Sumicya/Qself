@@ -820,8 +820,8 @@ class ProtoTest {
         assertEquals(200, reducedSafeTop(141, 1.9761429f, 30f, edgePx = 141))     // 30dp × 1.976 ≈ 59px
         // 下沿比 QQ 预留值还高时，按 QQ 的原值走：绝不把内容推到屏幕最上沿。
         assertEquals(100, reducedSafeTop(100, 1.9761429f, edgePx = 141))
-        // 没量到下沿（全屏页把状态栏让成 0）时退回 QQ 原值，同样不顶到 0。
-        assertEquals(141, reducedSafeTop(141, 1.9761429f, edgePx = 0))
+        // 未提供 inset（edgePx=-1 且全局尚无有效值）时退回 QQ 原值；显式 0 则由下面的断言单独覆盖。
+        assertEquals(141, reducedSafeTop(141, 1.9761429f))
         assertEquals(0, reducedSafeTop(0, 1.953125f))
         assertEquals(331, reducedSafeTop(141, 1.9761429f, 400f, edgePx = 141))    // 夹紧到 141 + 96dp = 331px
 
