@@ -828,6 +828,9 @@ class ProtoTest {
         // 主页三件套：头像 margin 68px 不是完整安全区；列表 paddingTop 167px 才是共同基准。
         // 状态栏下沿 141px 时应统一上移 26px，而不是因 68px < 141px 算出 0。
         assertEquals(26, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141))
+        // 0px 是有效的沉浸式窗口 inset，不等于「未测量」；显式 edgePx=0 必须允许完全移除旧预留。
+        assertEquals(167, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 0))
+        assertEquals(0, reducedSafeTop(167, 1.9761429f, 0f, edgePx = 0))
         assertEquals(42, (68 - homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141)).coerceAtLeast(0))
         assertEquals(141, 167 - homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141))
         assertEquals(0, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 200))
