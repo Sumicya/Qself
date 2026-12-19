@@ -1,3 +1,9 @@
+## 26.12.20 — 修复主页安全区未读取系统 inset
+
+- 根因复核：上一提交只修正了共享高度的计算基准，但 topInsetPx 只有默认值 0，主页路径没有主动读取 rootWindowInsets。因而仍走未测量回退，上一条日志里按 141px 计算的 26px 位移并不能在实际主页路径稳定生效。
+- 修复：主页安全区计算前直接读取当前 root 的 statusBars 与 displayCutout inset，不替换 QQ 的 WindowInsets listener；显式传入 0 也作为有效测量值，不再误判为未测量。
+- 回归：补充显式 0px inset 的纯函数断言。Android 构建、单测及真机验收仍待实际执行。
+
 ## 26.12.19 — 修复主页安全区按错误高度计算导致完全不移动
 
 - 根因：Conversation 主页的头像 topMargin 实测为 68px，但列表 paddingTop／顶栏共享预留为 167px。旧代码拿 68px 与状态栏下沿 141px 比较，reducedSafeTop 将 68px 原样返回，最终 delta=0，容器与列表均未上移。
