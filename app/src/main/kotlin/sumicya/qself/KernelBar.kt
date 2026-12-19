@@ -286,13 +286,13 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
             val hp = highlight.value.coerceIn(0f,1f)
             if (hp > 0) {
                 paint.blendMode = BlendMode.PLUS
-                paint.color = tint(Palette.SHADE_LIGHT, (.08f*hp*255).toInt())
+                paint.color = tint(Palette.roles().primaryContainer, (.08f*hp*255).toInt())
                 canvas.drawRect(rect,paint)
                 val tabWidth = (rect.width()-Miuix.GAP_S*dp)/tabs().size.coerceAtLeast(1)
                 val logical = (value.value+.5f)*tabWidth
                 val hx = if (standalone) touchX.coerceIn(0f, rect.width()) else if (host.layoutDirection == View.LAYOUT_DIRECTION_RTL) rect.width()-logical else logical
                 interactive.setFloatUniform("size", rect.width(), rect.height())
-                interactive.setColorUniform("color", tint(Palette.SHADE_LIGHT, (.15f*hp*255).toInt()))
+                interactive.setColorUniform("color", tint(Palette.roles().primaryContainer, (.15f*hp*255).toInt()))
                 interactive.setFloatUniform("radius", min(rect.width(),rect.height())*1.5f)
                 interactive.setFloatUniform("position", (hx+shift).coerceIn(0f,rect.width()), if (standalone) touchY.coerceIn(0f, rect.height()) else rect.height()/2)
                 val save = canvas.save()
