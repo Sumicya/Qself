@@ -1,3 +1,9 @@
+## 26.12.19 — 修复主页安全区按错误高度计算导致完全不移动
+
+- 根因：Conversation 主页的头像 topMargin 实测为 68px，但列表 paddingTop／顶栏共享预留为 167px。旧代码拿 68px 与状态栏下沿 141px 比较，reducedSafeTop 将 68px 原样返回，最终 delta=0，容器与列表均未上移。
+- 修复：改用列表原始 paddingTop 作为整块安全区基准，统一计算 delta，再同步调整头像 topMargin、顶栏容器 translationY 与列表 paddingTop；关闭功能时仍恢复原始值。
+- 回归：新增纯函数断言覆盖 167px 预留、141px 状态栏下沿、68px 头像 margin、下沿高于原预留及额外下移场景。尚未执行 Android 构建、单测或真机视觉验收。
+
 ## 26.12.19 — 修复连发头像复用串图兜底
 
 - 根因：连发组头像浮绘在正文异步变化时会使用 `lastFaces` 暂存上一帧头像。旧判断只检查 ImageView 与容器仍 attached；RecyclerView 行复用后，这两个 View 仍可能 attached，但已绑定到另一条消息，导致新头像被错误画进旧连发组。
