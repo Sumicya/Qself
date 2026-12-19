@@ -32,6 +32,12 @@ object Assert {
     @JvmStatic fun assertEquals(a: Double, b: Double, delta: Double) {
         if (a.compareTo(b) != 0 && Math.abs(a - b) > delta) throw AssertionError("expected $a ±$delta, got $b")
     }
+    // 真包 r4.13.2 的 Assert.java 有 assertEquals(float, float, float)（floatIsDifferent 判据：
+    // NaN 相等、无穷按值比、其余差值超 delta 才红）。替身漏了这个重载，浮点 delta 断言在本地
+    // 编不过、CI 真包却是绿的——替身必须与真包同重载集，缺一个就是假闸门。
+    @JvmStatic fun assertEquals(a: Float, b: Float, delta: Float) {
+        if (a.compareTo(b) != 0 && Math.abs(a - b) > delta) throw AssertionError("expected $a ±$delta, got $b")
+    }
     @JvmStatic fun assertSame(a: Any?, b: Any?) { if (a !== b) throw AssertionError("expected same") }
     @JvmStatic fun assertArrayEquals(a: ByteArray, b: ByteArray) { if (!a.contentEquals(b)) throw AssertionError("arrays differ: ${a.toList()} vs ${b.toList()}") }
 }
