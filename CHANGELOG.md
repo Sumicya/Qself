@@ -1,3 +1,7 @@
+## 26.12.20 — 避免安全区窗口快照反向保活 Activity
+
+- HomeSafeArea 以 rootView 为弱键共享快照；快照值改用子 View 的 WeakReference，避免 value 经 View.parent 链反向持有 rootView，破坏 WeakHashMap 的回收语义。
+
 ## 26.12.20 — 玻璃触摸高光改用动态强调容器色
 
 - 触摸高光原先两层都使用固定白色（8% 与 15%）；现在使用 primaryContainer 角色色，避免滑动时白光覆盖动态壁纸色，同时保留原透明度与高光范围。
