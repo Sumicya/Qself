@@ -39,7 +39,7 @@ private val homeListClips = WeakHashMap<ViewGroup, Pair<Boolean, Boolean>>()
 internal val homeDividers = WeakHashMap<View, Int>()
 
 internal fun syncStatusBarTintViews(decor: ViewGroup) {
-    val maxStatusH = (120 * decor.dp).roundToInt()
+    val maxStatusH = (Miuix.STATUS_TINT_MAX_H_DP * decor.dp).roundToInt()
     val enabled = on("玻璃底栏")
     for (i in 0 until decor.childCount) {
         val ch = decor.getChildAt(i)
@@ -179,7 +179,7 @@ internal fun homeTopBar(bar: ViewGroup) {
     }
     // 主页顶栏（Conversation r/i/e5p.xml / Contacts / Leba）：安全区由 homeSafeArea 按「顶栏安全区」滑条整体去掉，
     // 未命中 homeSafeArea 三件套的页面（Contacts / Leba）仍按旧的 4dp 微调，并对夜间模式图标统一提亮。
-    val shiftY = if (homeSafeAreas.containsKey(bar)) 0f else -4f * bar.dp
+    val shiftY = if (homeSafeAreas.containsKey(bar)) 0f else -Miuix.GAP_XS * bar.dp
     val dark = night()
     for (id in intArrayOf(0x7f0a3245, 0x7f0a3d3f, 0x7f0a120a, 0x7f0a2ef9, 0x7f0a2ed1, 0x7f0a6bb6, 0x7f0a6bb7)) {
         scope.findViewById<View>(id)?.let { ch ->

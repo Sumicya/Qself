@@ -116,7 +116,7 @@ internal class HeaderPillsDrawable(private val host: View) : android.graphics.dr
         val hw = canvas.isHardwareAccelerated && host.width > 0 && host.height > 0 && painted >= 2 &&
             host.isAttachedToWindow && (sceneDraws - sceneRecordDraw >= 2 || !sharedSceneReady)
         if (hw) {
-            val pad = (40 * host.dp).toInt()
+            val pad = (Miuix.BLUR_PAD_DP * host.dp).toInt()
             val w = host.width
             val h = host.height
             sharedScene.setPosition(-pad, -pad, w + pad, h + pad)
@@ -332,7 +332,7 @@ internal class HeaderState(
     fun applyStyle() {
         if (!on("玻璃底栏")) { restore(); return }
         if (avatar.parent == null) {
-            val size = (42 * bar.dp).roundToInt()
+            val size = (Miuix.HEADER_AVATAR_DP * bar.dp).roundToInt()
             bar.addView(avatar, RelativeLayout.LayoutParams(size, size))
         }
         avatar.visibility = View.VISIBLE
@@ -402,7 +402,7 @@ internal class HeaderState(
         val dark = night()
         for (btn in listOf(leftBtn, right1, right2, right3(), bar.findViewById(0x7f0a1630), multiSelectRoot())) tintIcons(btn, dark)
         titleTv?.let {
-            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17.5f)
+            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Miuix.HEADER_TITLE_SP)
             it.gravity = Gravity.START or Gravity.CENTER_VERTICAL
             if (dark) it.setTextColor(Palette.roles().onSurface) else origTitleColor?.let(it::setTextColor)
         }
@@ -411,7 +411,7 @@ internal class HeaderState(
         }
         for (sub in listOf(centerSub1(), centerSub2())) sub?.let {
             if (!savedSubColors.containsKey(it)) savedSubColors[it] = it.currentTextColor
-            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Miuix.HEADER_SUB_SP)
             it.gravity = Gravity.START or Gravity.CENTER_VERTICAL
             if (dark) it.setTextColor(Palette.roles().onSurfaceVariant) else savedSubColors[it]?.let(it::setTextColor)
         }
@@ -554,7 +554,7 @@ internal fun compensateTitleSafeTop(bar: View, removed: Int) {
     bar.setPadding(bar.paddingLeft, removed, bar.paddingRight, bar.paddingBottom)
     recordQselfEvent(
         "AIO 顶栏内容补偿：去掉安全区 ${removed}px 补进标题栏 paddingTop（$before -> $removed），" +
-            "按钮留在状态栏以下；标题栏目标高度=${(50 * bar.dp).roundToInt() + removed}px",
+            "按钮留在状态栏以下；标题栏目标高度=${(Miuix.HEADER_H_DP * bar.dp).roundToInt() + removed}px",
     )
 }
 

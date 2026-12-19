@@ -325,7 +325,7 @@ internal class BubbleSurface(
     private fun fitArkOverflow(v: ViewGroup, pad: Int) {
         if (!active || arkOverflowPx != 0) return
         val over = arkOverflow(v)
-        if (over <= 0 || over > (40 * v.dp).toInt()) return
+        if (over <= 0 || over > (Miuix.ARK_OVERFLOW_MAX_DP * v.dp).toInt()) return
         arkOverflowPx = over
         v.setPadding(pad, pad, pad + over, pad)
         v.post {

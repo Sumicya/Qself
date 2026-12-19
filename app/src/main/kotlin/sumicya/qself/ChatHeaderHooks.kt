@@ -152,7 +152,7 @@ internal fun aioHeader() {
             val bar = chain.thisObject as? ViewGroup ?: return@also
             if (!on("玻璃底栏") || bar !in aioHeaders) return@also
             // 标题栏高度 = 50dp + 补进去的安全区高度，不然补的内边距会把按钮挤出可视区。
-            val minH = (50 * bar.dp).roundToInt() + aioTopCompensation()
+            val minH = (Miuix.HEADER_H_DP * bar.dp).roundToInt() + aioTopCompensation()
             if (bar.measuredHeight in 1 until minH) setMeasured.invoke(bar, bar.measuredWidthAndState, minH)
         }
     }

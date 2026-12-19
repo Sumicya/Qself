@@ -80,7 +80,7 @@ internal class HeaderWiring {
             val peerUid = contactUid.get(contact) as? String ?: ""
             val nick = contactNick.get(contact) as? String ?: ""
             if (avatarView.drawable == null && nick.isNotEmpty()) {
-                val size = (42 * avatarView.dp).roundToInt().coerceAtLeast(1)
+                val size = (Miuix.HEADER_AVATAR_DP * avatarView.dp).roundToInt().coerceAtLeast(1)
                 val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
                 val c = Canvas(bmp)
                 // 占位头像按 peerUid 取一个 MD3 容器色：动态取色开着时跟着壁纸，关着时是基线紫。

@@ -62,19 +62,14 @@ private fun View.pressMotion(kernel: Glass? = null) {
 /** 间距以静止可见玻璃边缘计，不把最大的动画包络当作静态空白。 */
 internal data class KnobPlacement(val width: Int, val height: Int, val bottom: Int, val end: Int, val beside: Boolean)
 
-/** 短胶囊几何（dp）：可见 76x64，四周 8dp 绘制空间，离底栏 12dp。 */
-private const val KNOB_VISIBLE_W = 76f
-private const val KNOB_VISIBLE_H = 64f
-private const val KNOB_INSET = 8f
-private const val KNOB_GAP = 12f
-
 /** 优先放底栏一侧的空地，放不下就贴屏幕边；两种情况算法完全不同，所以 beside 要带出去。 */
 internal fun knobPlacement(decorWidth: Int, decorHeight: Int, left: Float, top: Float,
     right: Float, bottom: Float, density: Float, rtl: Boolean): KnobPlacement {
-    val inset = (KNOB_INSET * density).toInt()
-    val visibleWidth = (KNOB_VISIBLE_W * density).toInt()
-    val visibleHeight = (KNOB_VISIBLE_H * density).toInt()
-    val gap = (KNOB_GAP * density).toInt()
+    // 短胶囊几何全走 Miuix：可见 [BAR_MIN_W_DP]×[ROW_TALL_DP]，四周 [GAP_S] 绘制空间，离底栏 [GAP_M]。
+    val inset = (Miuix.GAP_S * density).toInt()
+    val visibleWidth = (Miuix.BAR_MIN_W_DP * density).toInt()
+    val visibleHeight = (Miuix.ROW_TALL_DP * density).toInt()
+    val gap = (Miuix.GAP_M * density).toInt()
     // 原来 inset 与 edge 是两个变量、算同一个值：改一个忘一个就会让贴边距离和包络错开。
     val width = visibleWidth + 2 * inset
     val height = visibleHeight + 2 * inset

@@ -752,7 +752,7 @@ fun exactCount() {
                 badgeCenter[0] = view.width / 2f; badgeCenter[1] = view.height / 2f
                 badgeMatrix.mapPoints(badgeCenter)
                 view.translationX = centeredBadgeTranslation(view.translationX, badgeAnchor[0], badgeCenter[0])
-                val needed = maxOf((56 * view.dp).toInt(), numericBadgeWidth((paint.get(view) as Paint).measureText(label), 0, (6 * view.dp).toInt()))
+                val needed = maxOf((Miuix.TAB_BADGE_MIN_W_DP * view.dp).toInt(), numericBadgeWidth((paint.get(view) as Paint).measureText(label), 0, (Miuix.TAB_BADGE_PAD_DP * view.dp).toInt()))
                 if (countTabWidths.put(tab, needed) != needed) refitBarForTab(tab)
             } else if (countTabWidths.remove(tab) != null) refitBarForTab(tab)
         }
@@ -811,7 +811,7 @@ fun exactCount() {
         val label = text.get(view) as? String ?: return@hook native
         val count = counts[view] ?: (num.get(view) as? Number)?.toLong() ?: return@hook native
         if (count <= 99 || label != count.toString()) return@hook native
-        numericBadgeWidth((paint.get(view) as Paint).measureText(label), minHeight.invoke(view) as Int, (4 * view.dp).toInt())
+        numericBadgeWidth((paint.get(view) as Paint).measureText(label), minHeight.invoke(view) as Int, (Miuix.BADGE_PAD_H_DP * view.dp).toInt())
     }
     hook(legacy) { chain ->
         val view = chain.getArg(0) as? TextView
@@ -821,9 +821,9 @@ fun exactCount() {
             if (view != null && count != null) exactBadgeText(view.text?.toString(), count)?.let { fixed ->
                 wrap(view)
                 view.text = fixed; view.gravity = Gravity.CENTER
-                val gap = (4 * view.dp).toInt()
+                val gap = (Miuix.BADGE_PAD_H_DP * view.dp).toInt()
                 view.setPadding(gap, view.paddingTop, gap, view.paddingBottom)
-                view.minimumWidth = maxOf(view.minimumHeight, (18 * view.dp).toInt())
+                view.minimumWidth = maxOf(view.minimumHeight, (Miuix.BADGE_MIN_W_DP * view.dp).toInt())
                 view.requestLayout(); view.invalidate()
             }
         }
@@ -831,7 +831,7 @@ fun exactCount() {
 }
 /** 底栏父容器里除内容页（ViewPager）与底栏自身之外、盖在底栏那一带的装饰：模糊层、细线、纯 View 垫底。 */
 private fun clear(root: ViewGroup, bar: ViewGroup) {
-    val top = windowY(bar) - (24 * bar.dp).toInt()
+    val top = windowY(bar) - (Miuix.BAR_CLEAR_BAND_DP * bar.dp).toInt()
     val content = nativeBarContent?.invoke(bar)
     fun go(v: View) {
         if (v === bar || v === content) return

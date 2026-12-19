@@ -68,6 +68,14 @@ internal object Miuix {
     const val ELEV_BAR_DP = 12f
     /** 角标顶部偏移。 */
     const val BADGE_TOP_DP = 3f
+    /** 带数字角标的页签宽度预算下限（取值与 TAB_H_DP 同为 56：那是高，这是宽，别混用）。 */
+    const val TAB_BADGE_MIN_W_DP = 56f
+    /** 页签适配数字角标时的横向余量（页签宽度预算口径，与角标自身内边距不同值、不同语义）。 */
+    const val TAB_BADGE_PAD_DP = 6f
+    /** 数字角标文字左右内边距。 */
+    const val BADGE_PAD_H_DP = 4f
+    /** 数字角标最小宽。 */
+    const val BADGE_MIN_W_DP = 18f
     /** 底栏元素/指示器高度（上游 BottomBarMiuix 56dp）。 */
     const val TAB_H_DP = 56f
     /** 底栏页签圆角＝高度一半，永远胶囊。 */
@@ -76,6 +84,8 @@ internal object Miuix {
     const val BAR_MIN_W_DP = 76f
     /** 底栏玻璃带下沿（顶 4dp 留白 + 56dp 高）。 */
     const val BAR_BAND_DP = 60f
+    /** 底栏上方随栏一并清场的装饰带：窗口坐标上沿 = 栏顶 − 本值。 */
+    const val BAR_CLEAR_BAND_DP = 24f
     /** 模糊采样垫：RenderEffect 表面外扩一圈。 */
     const val BLUR_PAD_DP = 40f
     /** HyperOS 磨砂材质默认模糊；用户可在设置中调至 0..24dp。 */
@@ -95,6 +105,10 @@ internal object Miuix {
     const val MENU_R_DP = 16f
     /** 原生菜单网格行高改写值（5 列展开态）。 */
     const val MENU_ROW_H_DP = 220f
+    /** 原生菜单网格容器圆角（展开态）。 */
+    const val MENU_GRID_R_DP = 12f
+    /** 原生菜单项字号（QQ 原生档，不在 MD3 五档内）。 */
+    const val MENU_TEXT_SP = 16f
     /** 玻璃滚动卡圆角。 */
     const val SCROLL_R_DP = 12f
     /** 玻璃采样余量（边缘折射往里采样）。 */
@@ -125,6 +139,8 @@ internal object Miuix {
     const val MSG_TOP_MIN_DP = 1f
     /** 二级导航中央标题兜底宽。 */
     const val NAV_CENTER_W_DP = 80f
+    /** 二级页标题区目标高度。 */
+    const val NAV_TITLE_H_DP = 48f
 
     // ---- 聊天顶栏：NagramXF ActionBar 三胶囊布局（p=6dp，s=46dp，r=23dp 派生）----
     const val HEADER_PAD_DP = 6f
@@ -138,6 +154,12 @@ internal object Miuix {
     const val HEADER_AVATAR_DP = 42f
     /** 未读角标相对左胶囊的最小内缩。 */
     const val HEADER_PILL_INSET_DP = 28f
+    /** 标题栏目标高度：玻璃底栏模式下保底（真包 50dp，另加安全区补偿）。 */
+    const val HEADER_H_DP = 50f
+    /** 聊天标题字号（NagramXF 原生档，不在 MD3 五档内）。 */
+    const val HEADER_TITLE_SP = 17.5f
+    /** 聊天副标题字号（同为原生档）。 */
+    const val HEADER_SUB_SP = 13.5f
 
     // ---- 侧栏识别几何（真包实测阈值，非设计档）----
     const val SIDE_ROW_SHORT_DP = 72f
@@ -146,12 +168,29 @@ internal object Miuix {
     const val SIDE_STATUS_H_DP = 40f
     const val SIDE_STATUS_Y_DP = 200f
 
+    // ---- 主页顶栏识别阈值（真包实测，非设计档）----
+    /** 状态栏 tint 视图识别上限：顶部无 id 视图高度在 1..本值 内才算染色层。 */
+    const val STATUS_TINT_MAX_H_DP = 120f
+
+    // ---- 输入区 ----
+    /** 输入浮层（图片面板等）玻璃圆角：卡片圆角档上沿 20dp。 */
+    const val INPUT_PANEL_R_DP = 20f
+    /** 输入浮层上沿与消息列表底边的间隙。 */
+    const val INPUT_LIST_GAP_DP = 6f
+    /** 输入框文字最小左右内边距；原生 padding 不足本值才补。 */
+    const val INPUT_PAD_X_DP = 14f
+    /** 发送按钮平滑 Drawable 原始圆角的真包兜底：反射读不到 QQ 自己的值时按本值记账。 */
+    const val QQ_SMOOTH_R_DP = 4f
 
     // ---- 气泡与头像 ----
     /** 消息气泡的内边距。原来写死 5dp，实测中文行高下偏挤，MIUIX 的卡片内留白是 8dp 档。 */
     const val BUBBLE_PAD_DP = 8f
     /** 消息头像直径。 */
     const val AVATAR_DP = 40f
+    /** 真包 QQ 默认头像边长兜底：布局、测量、LayoutParams 都取不到时用它。 */
+    const val AVATAR_QQ_DEFAULT_DP = 37f
+    /** Ark 卡片溢出补边上限：溢出超过本值视为卡片按固定宽度画，退回原值不折腾。 */
+    const val ARK_OVERFLOW_MAX_DP = 40f
     /** 头像圆角百分比：0 就是正圆角矩形的直角，100 是正圆；MIUIX 头像默认走 squircle 档。 */
     const val AVATAR_RADIUS_PERCENT = 34
 

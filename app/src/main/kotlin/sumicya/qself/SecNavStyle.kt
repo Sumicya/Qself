@@ -223,7 +223,7 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
         }
         if (titleRoot.background !== pills) titleRoot.background = pills
         titleRoot.layoutParams?.let { lp ->
-            val targetH = (48 * nav.dp).roundToInt()
+            val targetH = (Miuix.NAV_TITLE_H_DP * nav.dp).roundToInt()
             if (lp.height in 1 until targetH) {
                 lp.height = targetH
                 titleRoot.layoutParams = lp

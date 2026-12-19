@@ -89,7 +89,7 @@ private class ExternalStamp(host: android.view.ViewGroup) {
     private val childGravities = WeakHashMap<View, Pair<Int, Int>>()
     private val childWidths = WeakHashMap<View, Pair<Int, Int>>()
     private val labelView = TextView(host.context).apply {
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Miuix.TEXT_XXS)
         setSingleLine(true)
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false
@@ -441,7 +441,7 @@ private class AvatarCorners(
 private fun avatarSize(v: View): Int = minOf(v.width, v.height).takeIf { it > 0 }
     ?: minOf(v.measuredWidth, v.measuredHeight).takeIf { it > 0 }
     ?: v.layoutParams?.let { minOf(it.width, it.height) }?.takeIf { it > 0 }
-    ?: (37f * v.dp).toInt()
+    ?: (Miuix.AVATAR_QQ_DEFAULT_DP * v.dp).toInt()
 
 private val corners = WeakHashMap<View, AvatarCorners>()
 fun customAvatarCorners() {

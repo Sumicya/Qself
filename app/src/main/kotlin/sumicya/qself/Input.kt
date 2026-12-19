@@ -86,7 +86,7 @@ private val panelGlasses = WeakHashMap<View, PanelGlassState>()
 
 private class PanelGlassState(val root: View) : ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
     private val origBg = root.background
-    private val glass = Glass(root, 20 * root.dp, kernelSurface = true)
+    private val glass = Glass(root, Miuix.INPUT_PANEL_R_DP * root.dp, kernelSurface = true)
     init {
         root.viewTreeObserver.addOnPreDrawListener(this)
         root.addOnAttachStateChangeListener(this)
@@ -224,7 +224,7 @@ private class MsgListUnderScroll(
         } else origRecyclerTop
         val targetBottom = if (inputStyled()) {
             // 浮层上沿与列表底边都取窗口坐标：键盘弹起、面板展开时两边一起动，重叠量自己就对。
-            val gap = (6 * group.dp).toInt()
+            val gap = (Miuix.INPUT_LIST_GAP_DP * group.dp).toInt()
             val cap = group.height * 2 / 5
             maxOf(origRecyclerBottom, listBottomInsetPx(groupBottom, aioInputTopY, gap, cap))
         } else origRecyclerBottom
@@ -644,7 +644,7 @@ private class SendButtonPill(view: View) {
         if (v.height != lastAppliedHeight || v.background !== lastAppliedBg) {
             lastAppliedHeight = v.height
             lastAppliedBg = v.background
-            val targetRadius = if (v.height > 0) v.height / 2f else 18f * v.dp
+            val targetRadius = if (v.height > 0) v.height / 2f else Miuix.CARD_DP * v.dp
             updateSmoothRadii(v.background, targetRadius)
             dirty = true
         }
@@ -686,7 +686,7 @@ private class SendButtonPill(view: View) {
         val cls = smoothClass
         if (cls != null && cls.isInstance(drawable)) {
             if (!origRadii.containsKey(drawable)) {
-                val orig = runCatching { (getRadiusMethod?.invoke(drawable) as? Number)?.toFloat() }.getOrNull() ?: (4f * (view.get()?.dp ?: 3f))
+                val orig = runCatching { (getRadiusMethod?.invoke(drawable) as? Number)?.toFloat() }.getOrNull() ?: (Miuix.QQ_SMOOTH_R_DP * (view.get()?.dp ?: 3f))
                 origRadii[drawable] = orig
             }
             runCatching { setRadiusMethod?.invoke(drawable, radius) }
@@ -864,7 +864,7 @@ private class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = nu
         if (edit.background !== glass) edit.background = glass
         if (edit.outlineProvider !== shape) edit.outlineProvider = shape
         if (!edit.clipToOutline) edit.clipToOutline = true
-        val minPadH = (14 * edit.dp).toInt()
+        val minPadH = (Miuix.INPUT_PAD_X_DP * edit.dp).toInt()
         val padL = maxOf(origPadding[0], minPadH)
         val padR = maxOf(origPadding[2], minPadH)
         if (edit.paddingLeft != padL || edit.paddingRight != padR) {
@@ -886,7 +886,7 @@ private class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = nu
         val focus = edit.hasFocus()
         if (!applied || focused != focus) {
             focused = focus; focusAnimator?.cancel()
-            val target = originalTranslationZ + if (focus) 2 * edit.dp else 0f
+            val target = originalTranslationZ + if (focus) Miuix.GAP_HAIR * edit.dp else 0f
             if (!ValueAnimator.areAnimatorsEnabled()) edit.translationZ = target
             else focusAnimator = ValueAnimator.ofFloat(edit.translationZ, target).apply {
                 duration = 140
@@ -920,7 +920,7 @@ private class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = nu
         val children = (0 until strip.childCount).map(strip::getChildAt).filter { it.visibility == View.VISIBLE }
         if (children.any { it.width <= 0 }) return
         val gap = inputButtonGap(strip.width - strip.paddingLeft - strip.paddingRight,
-            children.sumOf { it.width }, children.size, (8 * strip.dp).toInt())
+            children.sumOf { it.width }, children.size, (Miuix.GAP_S * strip.dp).toInt())
         children.forEachIndexed { index, view ->
             val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return@forEachIndexed
             val state = margins[view]?.takeIf { it.params === lp } ?: ButtonMargin(view, lp).also { margins[view] = it }

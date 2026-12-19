@@ -40,8 +40,8 @@ fun nativeMessageMenu() {
             nativeMenus[it]?.clearItems()
             runCatching {
                 colCountField.setInt(it, 24)
-                rowHeightField.setInt(it, (220 * it.dp).roundToInt())
-                radiusField.setFloat(it, 12 * it.dp)
+                rowHeightField.setInt(it, (Miuix.MENU_ROW_H_DP * it.dp).roundToInt())
+                radiusField.setFloat(it, Miuix.MENU_GRID_R_DP * it.dp)
             }
         }
         chain.proceed().also {
@@ -132,7 +132,7 @@ fun nativeMessageMenu() {
                     is TextView -> {
                         if (!title.isNullOrEmpty()) child.text = title
                         child.setTextColor(ink)
-                        child.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                        child.setTextSize(TypedValue.COMPLEX_UNIT_SP, Miuix.MENU_TEXT_SP)
                         child.includeFontPadding = false
                         child.maxLines = 1
                         child.gravity = Gravity.START or Gravity.CENTER_VERTICAL

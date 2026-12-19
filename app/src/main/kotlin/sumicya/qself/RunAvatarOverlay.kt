@@ -273,7 +273,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 val matrix = inHost(image)
                 val rect = rectangle(image, matrix) ?: continue
                 val y = floatingRunAvatarTop(groupTop, groupBottom, safeTop, safeBottom,
-                    rect.height(), 2 * host.dp) ?: continue
+                    rect.height(), Miuix.GAP_HAIR * host.dp) ?: continue
                 val wanted = groupBottom - rect.height()
                 val clamped = kotlin.math.abs(y - wanted) > 0.5f
                 val delta = y - rect.top
@@ -285,7 +285,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 val binding = group.first { owner -> avatar in owner.layout.avatars }.run
                 face = Face(key, binding, image, container, matrix, inverse, rect, delta, clamped)
                 lastFaces.remove(key)
-                anchorBottom = minOf(groupBottom, safeBottom - 2 * host.dp)
+                anchorBottom = minOf(groupBottom, safeBottom - Miuix.GAP_HAIR * host.dp)
                 break@src
             }
             if (face == null && merged) {
@@ -299,7 +299,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                     val rect = rectangle(old.view, matrix)
                     if (rect != null) {
                         val anchor = floatingRunAvatarTop(groupTop, groupBottom, safeTop, safeBottom,
-                            rect.height(), 2 * host.dp)
+                            rect.height(), Miuix.GAP_HAIR * host.dp)
                         val dy = if (anchor != null) anchor - rect.top else old.dy
                         matrix.postTranslate(0f, dy)
                         val targetMatrix = inHost(old.target).apply { postTranslate(0f, dy) }
