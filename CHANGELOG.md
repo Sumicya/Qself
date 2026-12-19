@@ -1,3 +1,9 @@
+## 26.12.19 — 修复连发头像复用串图兜底
+
+- 根因：连发组头像浮绘在正文异步变化时会使用 `lastFaces` 暂存上一帧头像。旧判断只检查 ImageView 与容器仍 attached；RecyclerView 行复用后，这两个 View 仍可能 attached，但已绑定到另一条消息，导致新头像被错误画进旧连发组。
+- 修复：使用 `lastFaces` 兜底前，额外验证原 `RunBinding` 仍有效、分组 key 未变化，且原 image/container 仍属于该 binding。身份不匹配就放弃旧帧，走原生头像恢复路径。
+- 本次只修复可由代码直接确认的串图路径；尚未取得真机复现日志，也未执行 Android 构建和全量测试，不能据此宣称头像问题全部解决。
+
 ## 26.12.19 — 拆出底栏手势几何策略
 
 - 将 `verticalBarDrag` 与 `barTouchOffset` 从 `HomeTabBar.kt` 移至 `BarTouchGeometry.kt`。两者只依赖输入数值，不访问 View、手势对象或全局状态；底栏触摸转发仍调用同一包内函数，签名与判定保持不变。
