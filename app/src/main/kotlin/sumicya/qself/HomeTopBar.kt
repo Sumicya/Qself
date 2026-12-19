@@ -91,14 +91,17 @@ private class HomeSafeArea(val head: View, val container: View, val list: View) 
 
 private val homeSafeAreas = WeakHashMap<View, HomeSafeArea>()
 
-private fun homeSafeArea(bar: ViewGroup) {
-    // topInsetPx 不能依赖诊断日志填充：全量日志关闭时也必须读取系统真实状态栏/挖孔 inset。
-    // rootWindowInsets 是当前窗口的已分发快照，不接管 QQ 的 insets listener。
-    val rootView = bar.rootView
-    rootView.rootWindowInsets?.let { insets ->
+internal fun syncWindowTopInset(root: View) {
+    // 不接管 QQ 的 WindowInsets listener，只读取系统已经分发到 root 的快照。
+    root.rootWindowInsets?.let { insets ->
         val top = insets.getInsets(WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top
         if (topInsetPx != top) topInsetPx = top
     }
+}
+
+private fun homeSafeArea(bar: ViewGroup) {
+    // 全量日志关闭时也必须读取系统真实状态栏/挖孔 inset。
+    syncWindowTopInset(bar.rootView)
     val state = if (homeSafeAreas.containsKey(bar)) homeSafeAreas[bar] else run {
         val root = bar.rootView as? ViewGroup
         val head = bar.takeIf { it.id == 0x7f0a3245 } ?: root?.findViewById(0x7f0a3245)
