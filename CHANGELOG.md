@@ -4,7 +4,7 @@
 
 - **需求**：修复会话分支最新 CI 的失败；按现行 §6 同哈希不出包；清除旧 §13 引用；Python 回归统一放入 tools/tests；失败摘要写入 GitHub Actions step summary。
 - **改动**：修正 HomeTopBar 对 HomeSafeArea 弱引用字段的旧访问；将四个 Python 测试移入 tools/tests，并同步 deadcode、check.sh 与工作流发现路径；号源同哈希时直接不出包；清理 HANDOFF.md 复制的旧规则和 Hook.kt 的 §13 引用；失败步骤捕获真实命令并写入三行摘要（结论、命令、日志尾部）。
-- **验证**：run #540 的 Gradle 编译失败根因是 HomeTopBar 对已改名字段的引用；run #541 暴露迁移测试路径问题；run #542 暴露夹具目录重复创建。后续验证以当前 HEAD 对应的 CI 为准。
+- **验证**：run #540 的 Gradle 编译失败根因是 HomeTopBar 对已改名字段的引用；#541 暴露旧测试路径，#542 暴露夹具重复建目录，#544/#546 暴露 Python 扫描器未递归纳入嵌套测试。修正后会话分支 run #547（SHA `5c64e407`）全步骤成功，产物 `Qself-26.12.20.1.547`，Artifact ID `17359152678`，SHA-256 `c3ce141ffd51d8c7e0c94f5c5608e9c8a2540ffc484d227186bbee2398b9e025`；main run #548 同 SHA 全步骤成功，因去号哈希相同按 §6 跳过重复上传。
 - **提交**：修复与测试提交说明均采用「类型: 中文摘要」格式；不改写既有提交历史。
 
 
