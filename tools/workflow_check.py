@@ -155,6 +155,10 @@ def check_file(path: Path) -> list[str]:
         if not all(k in text for k in ('结论：', '命令：', '摘录：')):
             bad.append('附录B9 有 if: failure() 步骤，但缺「结论／命令／摘录」三行摘要')
 
+    if re.search(r'if:\\s*failure\\(\\)', text):
+        if 'GITHUB_STEP_SUMMARY' not in text or 'tail -n 12' not in text:
+            bad.append('附录B9 失败摘要未写入 GITHUB_STEP_SUMMARY 或未摘录日志尾部')
+
     return bad
 
 
