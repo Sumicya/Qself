@@ -1,5 +1,13 @@
 ## 26.12.20 — 避免安全区窗口快照反向保活 Activity
 
+## 2026-12-20 · 修正构建失败、迁移 Python 回归与失败摘要
+
+- **需求**：修复会话分支最新 CI 的失败；按现行 §6 同哈希不出包；清除旧 §13 引用；Python 回归统一放入 tools/tests；失败摘要写入 GitHub Actions step summary。
+- **改动**：修正 HomeTopBar 对 HomeSafeArea 弱引用字段的旧访问；将四个 Python 测试移入 tools/tests，并同步 deadcode、check.sh 与工作流发现路径；号源同哈希时直接不出包；清理 HANDOFF.md 复制的旧规则和 Hook.kt 的 §13 引用；失败步骤捕获真实命令并写入三行摘要（结论、命令、日志尾部）。
+- **验证**：run #540 的 Gradle 编译失败根因是 HomeTopBar 对已改名字段的引用；run #541 暴露迁移测试路径问题；run #542 暴露夹具目录重复创建。后续验证以当前 HEAD 对应的 CI 为准。
+- **提交**：修复与测试提交说明均采用「类型: 中文摘要」格式；不改写既有提交历史。
+
+
 - HomeSafeArea 以 rootView 为弱键共享快照；快照值改用子 View 的 WeakReference，避免 value 经 View.parent 链反向持有 rootView，破坏 WeakHashMap 的回收语义。
 
 ## 26.12.20 — 玻璃触摸高光改用动态强调容器色

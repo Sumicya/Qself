@@ -50,7 +50,7 @@ jobs:
         id: android_tools
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-tools.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-tools.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-tools.log") 2>&1
           sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - name: 装 Gradle 缓存
@@ -62,7 +62,7 @@ jobs:
           QQAPK_COMMIT: e55c1b754e90a56361b922a4ed0643d3a3eee6bc
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-qq.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-qq.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-qq.log") 2>&1
           git init -q qq
           git -C qq remote add origin https://github.com/Sumicya/apk
@@ -79,7 +79,7 @@ jobs:
         id: audit
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-audit.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-audit.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-audit.log") 2>&1
           python3 tools/deadcode.py
           python3 tools/number_source.py --self-test
@@ -91,7 +91,7 @@ jobs:
         id: shaders
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-shaders.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-shaders.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-shaders.log") 2>&1
           bash tools/check-shaders.sh
       - name: 算候选号 yy.m.d.当日号.总序号
@@ -102,21 +102,21 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-candidate.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-candidate.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-candidate.log") 2>&1
           python3 tools/version_source.py candidate
       - name: 测试与出包
         id: build
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-build.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-build.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-build.log") 2>&1
           ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: 核对模块入口
         id: entry
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-entry.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-entry.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-entry.log") 2>&1
           APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
           for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
@@ -130,7 +130,7 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-settle.command"; exit "$rc"' ERR
+          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-settle.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-settle.log") 2>&1
           APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
           python3 tools/version_source.py settle "$APK"

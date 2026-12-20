@@ -112,7 +112,7 @@ class VersionSourceTest(unittest.TestCase):
                 ("Qself-26.12.14.10.1480", 9), ("other-artifact", 11), ("Qself-26.12.14.2.3", 12)]
         self.assertEqual("26.12.14.10.1480", vs.latest(rows)[1])
 
-    def test_settle_reuses_daily_number_with_current_run_number_and_detects_change(self):
+    def test_settle_skips_package_when_digest_matches_and_detects_change(self):
         same = apk(axml("26.12.14.1.479", 479))
         newer = apk(axml("26.12.14.2.480", 480))          # 同内容、不同号 → 去号哈希相同
         changed = apk(axml("26.12.14.2.480", 480), {"classes.dex": b"dex\n035\x00changed"})
