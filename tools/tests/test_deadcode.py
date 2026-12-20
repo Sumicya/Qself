@@ -92,7 +92,7 @@ class DeadcodeRegressionTest(unittest.TestCase):
         """把一个最小仓建到 root 下：骨架 + 白名单要求的两个产物文件 + 夹具体。"""
         if True:
             (root / "app/src/main/kotlin/demo").mkdir(parents=True)
-            (root / "app/src/test/python").mkdir(parents=True)
+            (root / "tools/tests").mkdir(parents=True)
             (root / "tools").mkdir()
             (root / "tools/deadcode.py").write_text(DEADCODE.read_text(encoding="utf-8"), encoding="utf-8")
             # 白名单要求的安装包标签：夹具里也要有，否则每条用例都会先被白名单缺席打红
@@ -150,7 +150,7 @@ class DeadcodeRegressionTest(unittest.TestCase):
 
     def test_empty_blindspot_class_is_reported(self):
         broken = BLINDSPOTS.replace(
-            '"open_questions": [{"path": "app/src/test/python", "why": "夹具", "limit": "夹具"}]',
+            '"open_questions": [{"path": "tools/tests", "why": "夹具", "limit": "夹具"}]',
             '"open_questions": []')
         code, out = self.run_gate({"tools/helper.py": "x = 1\n"}, blindspots=broken)
         self.assertEqual(1, code, out)
