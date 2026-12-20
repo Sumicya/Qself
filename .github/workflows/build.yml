@@ -33,6 +33,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: 取代码
+        id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - name: 装 JDK
         id: java
@@ -49,6 +50,7 @@ jobs:
         id: android_tools
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-tools.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-tools.log") 2>&1
           sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - name: 装 Gradle 缓存
@@ -60,6 +62,7 @@ jobs:
           QQAPK_COMMIT: e55c1b754e90a56361b922a4ed0643d3a3eee6bc
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-qq.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-qq.log") 2>&1
           git init -q qq
           git -C qq remote add origin https://github.com/Sumicya/apk
@@ -76,6 +79,7 @@ jobs:
         id: audit
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-audit.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-audit.log") 2>&1
           python3 tools/deadcode.py
           python3 tools/number_source.py --self-test
@@ -87,6 +91,7 @@ jobs:
         id: shaders
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-shaders.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-shaders.log") 2>&1
           bash tools/check-shaders.sh
       - name: 算候选号 yy.m.d.当日号.总序号
@@ -97,18 +102,21 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-candidate.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-candidate.log") 2>&1
           python3 tools/version_source.py candidate
       - name: 测试与出包
         id: build
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-build.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-build.log") 2>&1
           ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: 核对模块入口
         id: entry
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-entry.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-entry.log") 2>&1
           APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
           for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
@@ -122,6 +130,7 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; printf "%s\\n" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-settle.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-settle.log") 2>&1
           APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
           python3 tools/version_source.py settle "$APK"
@@ -138,6 +147,10 @@ jobs:
       - name: 失败摘要（结论／命令／摘录）
         if: failure()
         env:
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          JAVA_OUTCOME: ${{ steps.java.outcome }}
+          SDK_OUTCOME: ${{ steps.android_sdk.outcome }}
+          CACHE_OUTCOME: ${{ steps.gradle_cache.outcome }}
           TOOLS_OUTCOME: ${{ steps.android_tools.outcome }}
           QQ_OUTCOME: ${{ steps.qq_package.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
@@ -151,6 +164,9 @@ jobs:
           set -euo pipefail
           write_summary() {
             local conclusion="$1" command="$2" logfile="$3" excerpt
+            if [[ -s "${logfile%.log}.command" ]]; then
+              command="$(cat "${logfile%.log}.command")"
+            fi
             if [[ -s "$logfile" ]]; then
               excerpt="$(tail -n 12 "$logfile" | tr '\n' ' ' | cut -c1-1200)"
             else
@@ -162,8 +178,16 @@ jobs:
               printf '摘录：%s\n' "$excerpt"
             } >> "$GITHUB_STEP_SUMMARY"
           }
-          if [[ "$TOOLS_OUTCOME" == failure ]]; then
+          if [[ "$CHECKOUT_OUTCOME" == failure ]]; then
+            write_summary "取代码失败" "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" "$RUNNER_TEMP/no-checkout.log"
+          elif [[ "$JAVA_OUTCOME" == failure ]]; then
+            write_summary "JDK 安装失败" "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880" "$RUNNER_TEMP/no-java.log"
+          elif [[ "$SDK_OUTCOME" == failure ]]; then
+            write_summary "Android SDK 安装失败" "android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd" "$RUNNER_TEMP/no-sdk.log"
+          elif [[ "$TOOLS_OUTCOME" == failure ]]; then
             write_summary "Android 平台与构建工具安装失败" 'sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"' "$RUNNER_TEMP/qself-tools.log"
+          elif [[ "$CACHE_OUTCOME" == failure ]]; then
+            write_summary "Gradle 缓存初始化失败" "gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb" "$RUNNER_TEMP/no-cache.log"
           elif [[ "$QQ_OUTCOME" == failure ]]; then
             write_summary "固定版本真 QQ 包拼接失败" 'git fetch/checkout; cat qq/qq.a* > qq.apk; 校验五个分片与 389611416 B' "$RUNNER_TEMP/qself-qq.log"
           elif [[ "$AUDIT_OUTCOME" == failure ]]; then
