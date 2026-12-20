@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import version_source as vs
 
@@ -119,7 +119,7 @@ class VersionSourceTest(unittest.TestCase):
         with mock.patch.object(vs, "artifacts", return_value=[("Qself-26.12.14.1.479", 42)]), \
                 mock.patch.object(vs, "previous_apk", return_value=same):
             upload, version, _ = vs.settle_decision("r/r", "26.12.14.2.480", newer, 480)
-            self.assertEqual((False, "26.12.14.1.480"), (upload, version))
+            self.assertEqual((False, "26.12.14.2.480"), (upload, version))
             upload, version, _ = vs.settle_decision("r/r", "26.12.14.2.480", changed, 480)
             self.assertEqual((True, "26.12.14.2.480"), (upload, version))
 

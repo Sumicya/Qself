@@ -126,4 +126,4 @@ if [ -n "$(git -C "$R" ls-files -- 检讨)" ] || [ -d "$R/检讨" ]; then
     exit 1
 fi
 # CI 的落点核对照样跑这两条 Python 回归：本地漏掉它们，推送后才发现等于拿 CI 当编译器。
-cd "$R" && python3 -m unittest discover -s app/src/test/python -p 'test_*.py'
+cd "$R" && python3 -m unittest discover -s tools/tests -p 'test_*.py'

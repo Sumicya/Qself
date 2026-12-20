@@ -3,7 +3,7 @@
 每条用例都是一个**恰好命中 1 条**的夹具，期望问题数写死成常量 1：
 ① 注释里提到过的死函数 —— 不剥注释就会凑够两次、漏报；
 ② Python 未使用的导入；
-③ 测试目录里的死函数 —— 不纳入 app/src/test/python 就看不见；
+③ 测试目录里的死函数 —— 不纳入 tools/tests 就看不见；
 ④ 只写在 Kotlin 三引号原文里的名字 —— 不抽原始字符串就漏掉指纹。
 """
 import subprocess
@@ -13,7 +13,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]   # app/src/test/python/ -> 仓根
+ROOT = Path(__file__).resolve().parents[2]   # tools/tests/ -> 仓根
 DEADCODE = ROOT / "tools" / "deadcode.py"
 
 HITS = 1
@@ -40,7 +40,7 @@ BLINDSPOTS = """\
 {
   "excluded": [{"path": "app/src/main/AndroidManifest.xml", "why": "夹具", "limit": "夹具"}],
   "deferred": [{"path": "tools/deadcode.py", "why": "夹具", "limit": "夹具"}],
-  "open_questions": [{"path": "app/src/test/python", "why": "夹具", "limit": "夹具"}]
+  "open_questions": [{"path": "tools/tests", "why": "夹具", "limit": "夹具"}]
 }
 """
 
@@ -130,7 +130,7 @@ class DeadcodeRegressionTest(unittest.TestCase):
         self.assertIn("json", out)
 
     def test_dead_function_in_test_dir_is_reported(self):
-        code, out = self.run_gate({"app/src/test/python/test_demo.py": PY_TEST_DEAD})
+        code, out = self.run_gate({"tools/tests/test_demo.py": PY_TEST_DEAD})
         self.assertEqual(1, code, out)
         self.assertEqual(HITS, out.count("模块级无人引用"), out)
         self.assertIn("helper_never_called", out)

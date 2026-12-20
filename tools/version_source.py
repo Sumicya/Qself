@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""号源（§13）：去掉本轮写入的号之后的产物内容，当场 sha256sum。
+"""号源：去掉本轮写入的号之后的产物内容，当场 sha256sum。
 
-§13 原文：第四段由去版本号后的 APK 内容决定，第五段固定等于本次 GitHub Actions
-工作流 `github.run_number`。去号哈希与最新有效产物相同，重用其日期和第四段；不同才
-递增当日号。第五段不从历史产物名推导，失败运行允许留空档，不补号、不刷号。
+第四段由去版本号后的 APK 内容决定，第五段固定等于本次 GitHub Actions
+工作流 `github.run_number`。去号哈希与最新有效产物相同就不出包；不同才出新包。
+第五段不从历史产物名推导，失败运行允许留空档，不补号、不刷号。
 
 源码指纹、树指纹、构建输入哈希都不是号源：工具链变了、APK 变了，指纹还可能不变，
 号就会被错误重用，与「不可复现则号涨」相反。判据只认产物本身：当场读 APK 字节。
@@ -29,7 +29,7 @@
   digest <apk>   当场算这枚 APK 的去号哈希（含号就报出来，退出 1）
   candidate      写候选号：今日.当日号（同日＋1，跨日归 1）.GITHUB_RUN_NUMBER
   settle <apk>   新包去号哈希 vs 最新产物（下载后当场算）去号哈希，写 QSELF_UPLOAD：
-                 相同 → false（重用日期和当日号，末段仍用本次 run_number，不上传）
+                 相同 → false（相同就不出包）
                  不同 → true（出新包，号＝候选号）
 """
 import hashlib
@@ -217,9 +217,7 @@ def settle_decision(repo: str, version: str, apk: bytes, run_number: int) -> tup
     if prev is None:
         return True, version, f'最新产物 {prev_version} 含号（旧口径的包），去号哈希不可算 → 不可比，出新包'
     if prev == cur:
-        previous_parts = prev_version.split('.')
-        reused = '.'.join(previous_parts[:4] + [str(run_number)])
-        return False, reused, f'去号哈希与最新产物 {prev_version} 相同（{cur}）→ 重用日期和当日号；末段取本次 run_number={run_number}，不上传'
+        return False, version, f'去号哈希与最新产物 {prev_version} 相同（{cur}）→ 相同就不出包'
     return True, version, f'去号哈希 本轮 {cur} ≠ 最新产物 {prev_version} {prev} → 内容变化，出新包 {version}'
 
 

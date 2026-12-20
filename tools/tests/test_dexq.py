@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 # 工具在 tools/，测试进标准测试目录；把工具目录挂上 import 路径再导入被测纯函数。
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import struct
 import unittest

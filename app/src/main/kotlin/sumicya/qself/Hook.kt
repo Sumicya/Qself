@@ -27,7 +27,7 @@ private var moduleVersionCache: String? = null
  * 运行期从模块自己的 APK 清单读版本名。
  *
  * 不用 BuildConfig.VERSION_NAME：那是编译期常量，会被内联进 dex 的字符串池，dex 里就永远带着号，
- * 「去掉本轮写入的号之后当场 sha256sum」（§13）也就做不干净。读不到给 "?"，不伪造；
+ * 「去掉本轮写入的号之后当场 sha256sum」也就做不干净。读不到给 "?"，不伪造；
  * 失败不缓存——onPackageLoaded 时应用上下文可能还没建好，后面的调用还能再读到。
  */
 @Suppress("DEPRECATION")

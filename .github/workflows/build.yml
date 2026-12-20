@@ -35,23 +35,32 @@ jobs:
       - name: 取代码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - name: 装 JDK
+        id: java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6
         with:
           distribution: temurin
           java-version: '21'
       - name: 装 Android SDK
+        id: android_sdk
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd  # v4
         with:
           packages: 'platform-tools'
       - name: 装平台与构建工具
-        run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+        id: android_tools
+        run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-tools.log") 2>&1
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - name: 装 Gradle 缓存
+        id: gradle_cache
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6
       - name: 拼出固定版本的真 QQ 包
+        id: qq_package
         env:
           QQAPK_COMMIT: e55c1b754e90a56361b922a4ed0643d3a3eee6bc
         run: |
           set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-qq.log") 2>&1
           git init -q qq
           git -C qq remote add origin https://github.com/Sumicya/apk
           git -C qq fetch -q --depth=1 origin "$QQAPK_COMMIT"
@@ -64,39 +73,60 @@ jobs:
           ls -l qq.apk
           rm -rf qq
       - name: 逐个核落点
+        id: audit
         run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-audit.log") 2>&1
           python3 tools/deadcode.py
           python3 tools/number_source.py --self-test
           python3 tools/dexcheck.py --apk qq.apk --lint app/src/main/kotlin --quiet
           python3 tools/ui_paths.py qq.apk
           python3 tools/workflow_check.py
-          python3 -m unittest discover -s app/src/test/python -p 'test_*.py'
+          python3 -m unittest discover -s tools/tests -p 'test_*.py'
       - name: Skia CPU 编译五份移植着色器（不是设备验收）
-        run: bash tools/check-shaders.sh
-      - name: 算候选号 yy.m.d.当日号.总序号
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-        run: python3 tools/version_source.py candidate
-      - name: 测试与出包
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
-      - name: 核对模块入口
+        id: shaders
         run: |
-          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
-          for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
-          if unzip -l "$APK" | grep -q 'assets/xposed_init'; then echo 'legacy entry packaged' >&2; exit 1; fi
-          sha256sum "$APK"
-      - name: 定号（去号哈希比对，定出不出新包）
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-shaders.log") 2>&1
+          bash tools/check-shaders.sh
+      - name: 算候选号 yy.m.d.当日号.总序号
+        id: candidate
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-candidate.log") 2>&1
+          python3 tools/version_source.py candidate
+      - name: 测试与出包
+        id: build
+        run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-build.log") 2>&1
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: 核对模块入口
+        id: entry
+        run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-entry.log") 2>&1
+          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
+          for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
+          if unzip -l "$APK" | grep -q 'assets/xposed_init'; then echo 'legacy entry packaged' >&2; exit 1; fi
+          sha256sum "$APK"
+      - name: 定号（去号哈希比对，定出不出新包）
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/qself-settle.log") 2>&1
           APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
           python3 tools/version_source.py settle "$APK"
       - name: 上传产物
+        id: upload
         if: env.QSELF_UPLOAD == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
@@ -107,13 +137,52 @@ jobs:
           retention-days: 5
       - name: 失败摘要（结论／命令／摘录）
         if: failure()
+        env:
+          TOOLS_OUTCOME: ${{ steps.android_tools.outcome }}
+          QQ_OUTCOME: ${{ steps.qq_package.outcome }}
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+          SHADERS_OUTCOME: ${{ steps.shaders.outcome }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          ENTRY_OUTCOME: ${{ steps.entry.outcome }}
+          SETTLE_OUTCOME: ${{ steps.settle.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
         run: |
-          set -uo pipefail
-          # 附录 B：失败时步骤摘要固定三行——结论、命令、摘录。
-          # 结论取自本 job 里第一个失败步骤，命令与摘录取自该步骤的日志尾部。
-          echo "结论：构建失败，见上方红叉步骤"
-          echo "命令：见该步骤折叠块里的 run:/with: 原文"
-          echo "摘录：见该步骤日志末 20 行（gh run view --log-failed 可取全文）"
+          set -euo pipefail
+          write_summary() {
+            local conclusion="$1" command="$2" logfile="$3" excerpt
+            if [[ -s "$logfile" ]]; then
+              excerpt="$(tail -n 12 "$logfile" | tr '\n' ' ' | cut -c1-1200)"
+            else
+              excerpt="该 action 未提供 shell 日志；对应步骤的失败详情见本次 job 原始日志"
+            fi
+            {
+              printf '结论：%s\n' "$conclusion"
+              printf '命令：%s\n' "$command"
+              printf '摘录：%s\n' "$excerpt"
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+          if [[ "$TOOLS_OUTCOME" == failure ]]; then
+            write_summary "Android 平台与构建工具安装失败" 'sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"' "$RUNNER_TEMP/qself-tools.log"
+          elif [[ "$QQ_OUTCOME" == failure ]]; then
+            write_summary "固定版本真 QQ 包拼接失败" 'git fetch/checkout; cat qq/qq.a* > qq.apk; 校验五个分片与 389611416 B' "$RUNNER_TEMP/qself-qq.log"
+          elif [[ "$AUDIT_OUTCOME" == failure ]]; then
+            write_summary "逐个核落点失败" "python3 tools/deadcode.py; python3 tools/number_source.py --self-test; python3 tools/dexcheck.py --apk qq.apk --lint app/src/main/kotlin --quiet; python3 tools/ui_paths.py qq.apk; python3 tools/workflow_check.py; python3 -m unittest discover -s tools/tests -p 'test_*.py'" "$RUNNER_TEMP/qself-audit.log"
+          elif [[ "$SHADERS_OUTCOME" == failure ]]; then
+            write_summary "Skia CPU 着色器编译失败" "bash tools/check-shaders.sh" "$RUNNER_TEMP/qself-shaders.log"
+          elif [[ "$CANDIDATE_OUTCOME" == failure ]]; then
+            write_summary "版本候选号计算失败" "python3 tools/version_source.py candidate" "$RUNNER_TEMP/qself-candidate.log"
+          elif [[ "$BUILD_OUTCOME" == failure ]]; then
+            write_summary "Gradle 单元测试或 APK 构建失败" "./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug" "$RUNNER_TEMP/qself-build.log"
+          elif [[ "$ENTRY_OUTCOME" == failure ]]; then
+            write_summary "APK 模块入口核对失败" "unzip -l <Qself-*.apk>; grep META-INF/xposed entries; reject assets/xposed_init; sha256sum <APK>" "$RUNNER_TEMP/qself-entry.log"
+          elif [[ "$SETTLE_OUTCOME" == failure ]]; then
+            write_summary "版本定号失败" "python3 tools/version_source.py settle <APK>" "$RUNNER_TEMP/qself-settle.log"
+          elif [[ "$UPLOAD_OUTCOME" == failure ]]; then
+            write_summary "APK 产物上传失败" "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" "$RUNNER_TEMP/no-upload.log"
+          else
+            write_summary "构建 job 失败，未匹配到已登记步骤" "查看本次 job 的失败步骤" "$RUNNER_TEMP/no-matched-step.log"
+          fi
 
   cleanup-artifacts:
     name: 清理

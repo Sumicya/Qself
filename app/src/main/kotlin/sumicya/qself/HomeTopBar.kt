@@ -247,15 +247,15 @@ internal fun resetHomeTopBars() {
     homeListClips.forEach { (g, old) -> g.clipChildren = old.first; g.clipToPadding = old.second }
     statusTintAlphas.forEach { (ch, origA) -> ch.alpha = origA }
     homeSafeAreas.values.toList().forEach { st ->
-        st.head.get()?.let { head ->
+        st.headRef.get()?.let { head ->
             (head.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 if (lp.topMargin != st.origHeadTop) { lp.topMargin = st.origHeadTop; head.layoutParams = lp }
             }
         }
-        st.container.get()?.let { container ->
+        st.containerRef.get()?.let { container ->
             if (container.translationY != st.origContainerTy) container.translationY = st.origContainerTy
         }
-        st.list.get()?.let { list ->
+        st.listRef.get()?.let { list ->
             if (list.paddingTop != st.origListPad) {
                 list.setPadding(list.paddingLeft, st.origListPad, list.paddingRight, list.paddingBottom)
             }

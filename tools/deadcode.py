@@ -35,7 +35,7 @@ SRC = ROOT / 'app/src'
 MAIN = SRC / 'main'
 TEST = SRC / 'test'
 MAIN_KT = MAIN / 'kotlin'
-PY_DIRS = (ROOT / 'tools', SRC / 'test/python')      # 规范 §11：脚本只进 tools/
+PY_DIRS = (ROOT / 'tools',)      # Python 工具与回归统一放 tools/，扫描递归覆盖 tools/tests/
 
 NAME = 'qself'
 SKIP = {'main', '__all__'}
