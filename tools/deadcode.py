@@ -271,7 +271,7 @@ def kotlin_problems() -> tuple[list[str], Counter, Counter, int]:
 
 
 def python_problems() -> tuple[list[str], Counter, int]:
-    files = sorted({p for d in PY_DIRS if d.exists() for p in d.glob('*.py')} - {Path(__file__)})
+    files = sorted({p for d in PY_DIRS if d.exists() for p in d.rglob('*.py')} - {Path(__file__)})
     raw = {p: p.read_text(encoding='utf-8') for p in files}
     decl = {p: render(v, True, False) for p, v in raw.items()}
     whole = {p: render(v, True, True) for p, v in raw.items()}
