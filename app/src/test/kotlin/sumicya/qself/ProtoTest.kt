@@ -10,6 +10,21 @@ import org.junit.Test
 
 /** 纯逻辑回归检查：防撤回 protobuf 判断与 99+ 精确数字替换条件。 */
 class ProtoTest {
+    @Test fun mergedAvatarSkipsUnloadedAndGoneSources() {
+        assertFalse(runAvatarSourceAvailable(android.view.View.VISIBLE, false))
+        assertFalse(runAvatarSourceAvailable(android.view.View.GONE, true))
+        assertTrue(runAvatarSourceAvailable(android.view.View.INVISIBLE, true))
+        assertTrue(runAvatarSourceAvailable(android.view.View.VISIBLE, true))
+    }
+
+    @Test fun mergedAvatarSnapshotRejectsReusedDrawableAndRowBinding() {
+        assertTrue(runAvatarSnapshotCurrent(true, true, true, true, true, true, true, true, true, true, true, true))
+        assertFalse(runAvatarSnapshotCurrent(true, true, true, true, true, true, false, true, true, true, true, true))
+        assertFalse(runAvatarSnapshotCurrent(true, true, true, true, true, true, true, false, true, true, true, true))
+        assertFalse(runAvatarActiveBindingCurrent(true, false, true))
+        assertFalse(runAvatarActiveBindingCurrent(true, true, false))
+    }
+
     @Test fun badgeRisesHalfAGlyphFromOriginalPositionWithoutLayoutDrift() {
         assertEquals(-7f,raisedBadgeTranslation(0f,14))
         assertEquals(-3.5f,raisedBadgeTranslation(4f,15))

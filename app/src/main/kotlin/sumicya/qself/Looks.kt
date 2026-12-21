@@ -244,7 +244,16 @@ private fun noteTopInsets(view: View?) {
     val status = runCatching { insets.getInsets(WindowInsets.Type.statusBars()).top }.getOrDefault(0)
     val cutout = runCatching { insets.getInsets(WindowInsets.Type.displayCutout()).top }.getOrDefault(0)
     // 两个都读到 0 时保留上次的值：全屏页可能把状态栏让成 0，不能因此把顶栏推回 y=0。
-    if (status > 0 || cutout > 0) topInsetPx = maxOf(status, cutout)
+    if (status > 0 || cutout > 0) {
+        val next = maxOf(status, cutout)
+        if (next != topInsetPx) {
+            topInsetPx = next
+            // inset 首次可读或旋转后变化时，重算已绑定的 AIO、二级页与主页顶栏；否则原先的 padding 会一直沿用旧值。
+            refreshAioHeaders()
+            refreshSecNavBars()
+            refreshHomeTopBars()
+        }
+    }
 }
 
 /**

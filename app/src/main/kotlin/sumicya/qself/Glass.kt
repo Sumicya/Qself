@@ -234,12 +234,18 @@ class Glass(
             log("玻璃套玻璃：内层改为纯色罩，跳过底图录制（累计 $nestedRenders 次）")
         }
         paint.shader = null
-        paint.color = tint(Palette.roles().surfaceContainer, 0xB8)
-        paint.alpha = drawableAlpha
+        paint.color = Palette.roles().surfaceContainerHigh
+        // Paint.setAlpha 会覆盖颜色自身的 alpha；把材质透明度与 Drawable alpha 相乘，避免回退层变成不透明白板。
+        paint.alpha = drawableAlpha * 0xB8 / 255
+        paint.colorFilter = drawableColorFilter
         val r = min(radius, min(b.width(), b.height()) / 2f)
         rect.set(b)
-        if (r > 0f) canvas.drawRoundRect(rect, r, r, paint) else canvas.drawRect(rect, paint)
-        paint.colorFilter = drawableColorFilter
+        try {
+            if (r > 0f) canvas.drawRoundRect(rect, r, r, paint) else canvas.drawRect(rect, paint)
+        } finally {
+            paint.colorFilter = null
+            paint.alpha = 255
+        }
     }
 
     private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
