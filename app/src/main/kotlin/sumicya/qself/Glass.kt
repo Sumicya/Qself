@@ -159,8 +159,9 @@ class Glass(
     kernelSurface: Boolean = false,
     private val backdropOverride: ((Canvas) -> Boolean)? = null,
     private val selected: (() -> View?)? = null,
+    private val surfaceTintAlpha: Int = 0x42,
 ) : Drawable() {
-    private val kernel = if (kernelBar || kernelButton || kernelSurface) KernelBar(host, { behind(it) }, { invalidateSelf() }, standalone = !kernelBar, cornerRadius = if (kernelSurface) radius else Float.MAX_VALUE, deformBody = !kernelSurface) else null
+    private val kernel = if (kernelBar || kernelButton || kernelSurface) KernelBar(host, { behind(it) }, { invalidateSelf() }, standalone = !kernelBar, cornerRadius = if (kernelSurface) radius else Float.MAX_VALUE, deformBody = !kernelSurface, surfaceTintAlpha = surfaceTintAlpha) else null
     private val dp = host.dp
     private val node = RenderNode(null)
     private val pad = (Miuix.GLASS_SAMPLE_DP * dp).toInt() // 边缘折射往里采样，留一点余量就够

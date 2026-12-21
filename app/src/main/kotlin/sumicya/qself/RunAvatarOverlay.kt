@@ -16,7 +16,7 @@ import android.view.ViewTreeObserver
 import java.util.WeakHashMap
 
 /** 连发组的浮绘头像 overlay；只消费 MessageRun 的绑定/布局状态，不拥有第二份状态账本。 */
-private class RunRow(val run: RunBinding, val layout: RunLayout) {
+private class RunRow(val row: View, val run: RunBinding, val layout: RunLayout) {
     val group get() = run.group
     val continued get() = run.continued
     /** 拆账（不是还原视图）：可见性交给下一次 apply 按 continues 重算。 */
@@ -45,7 +45,7 @@ internal class RunAvatars(private val host: ViewGroup) {
         unbind(row)
         run.layout?.let { layout ->
             layout.apply(run.continued, on("连发合并"))
-            rows[row] = RunRow(run, layout)
+            rows[row] = RunRow(row, run, layout)
             float.notifyAvatarUpdated()
         }
     }
@@ -77,7 +77,8 @@ internal class RunAvatars(private val host: ViewGroup) {
  */
 private class RunFloat(private val host: ViewGroup, private val source: () -> Map<View, RunRow>) :
     Drawable(), ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
-    private class Face(val group: RunKey, val binding: RunBinding, val view: View, val target: View,
+    private inner class Face(val group: RunKey, val row: View, val binding: RunBinding, val layout: RunLayout,
+        val view: View, val target: View, val drawable: Drawable,
         val matrix: Matrix, val toTarget: Matrix, val rect: RectF, val dy: Float,
         /** 这一帧算出的位置被夹在本组范围内（贴住组首或组底），不是真正的「居底」，不参与偏差告警。 */
         val clamped: Boolean = false,
@@ -88,13 +89,13 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
          * 行被复用走之后绑定会指向别的消息，这里就会是 false。
          */
         fun groupIsStillCurrent(): Boolean = binding.valid && binding.group == group &&
-            binding.layout?.avatars?.any { it.image.get() === view && it.container.get() === target } == true
+            binding.layout === layout && rows[row]?.run === binding && rows[row]?.layout === layout &&
+            view.visibility != View.GONE && (view as? android.widget.ImageView)?.drawable === drawable &&
+            layout.avatars.any { it.image.get() === view && it.container.get() === target }
     }
 
     private val rows get() = source()
     private var faces = emptyList<Face>()
-    /** 被摘下却还没在新行上接回来的组：最后画过的那一面。换源时以它为起点，掉了不会闪一下空白。 */
-    private val lastFaces = HashMap<RunKey, Face>()
     private var viewport = Rect()
     private val toHost = Matrix()
     private val tmpGlobal = Matrix()
@@ -120,14 +121,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
         val containers = state.layout.avatars.mapNotNull { it.container.get() }
         if (containers.isEmpty()) return
         if (pressed?.target in containers) cancelPressed()
-        // 只摘掉这一行的面，不动 viewport、不按摘后的列表重排：滚动中一行被复用走，
-        // 其余组的头像位置仍由下一帧按本组边界重算，这里先缩帧能避免「跳一下再回来」。
-        // 被摘的组记下最后一帧：rebind 到下一行时从同一位置接着画，不出现「空一帧」的消失。
-        // 记「这一组最后画过的那一面」是为了换源时无缝续上，但被复用走的行**已经属于别的消息**：
-        // 它的 image/container 现在画的是另一个人的头像。所以只在视图仍挂在同一组时才留，
-        // 否则下一帧兜底会把别人的头像画到本组底部——那条「头像错乱」就是这么来的。
-        for (face in faces) if (face.target in containers && face.groupIsStillCurrent()) lastFaces[face.group] = face
-        if (lastFaces.size > 32) lastFaces.keys.retainAll(groups.keys)
+        // 行一旦解除绑定，旧 Face 立即失效；不缓存它跨行复用，避免同一个 ImageView 已换人却沿用旧分组。
         faces = faces.filterNot { it.target in containers }
         invalidateSelf()
     }
@@ -159,17 +153,13 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
         // 只在几何/内容变化时失效，静止时不制造无穷刷新循环。
         // 采样阶段本来就有整张登记表，这里一次性判活，绘制阶段只读标记。
         for (face in next) {
-            face.alive = face.binding.valid && face.binding.group == face.group &&
-                face.view.isAttachedToWindow && face.target.isAttachedToWindow &&
-                rows.values.any { state ->
-                    state.run === face.binding && state.layout.avatars.any {
-                        it.image.get() === face.view && it.container.get() === face.target
-                    }
-                }
+            face.alive = face.groupIsStillCurrent() &&
+                face.view.isAttachedToWindow && face.target.isAttachedToWindow
         }
         val changed = viewport != clip || next.size != faces.size || next.indices.any { i ->
             val old = faces[i]; val new = next[i]
-            old.view !== new.view || old.target !== new.target || old.binding !== new.binding ||
+            old.row !== new.row || old.layout !== new.layout || old.view !== new.view ||
+                old.target !== new.target || old.drawable !== new.drawable || old.binding !== new.binding ||
                 old.group != new.group || old.matrix != new.matrix || new.view.isDirty
         }
         faces = next
@@ -217,6 +207,7 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
             groups.getOrPut(state.group) { ArrayList(4) }.add(state)
         val next = ArrayList<Face>(groups.size)
         for ((key, group) in groups) {
+            group.sortBy { it.run.index }
             var groupTop = Float.POSITIVE_INFINITY
             var groupBottom = Float.NEGATIVE_INFINITY
             var hasStart = false
@@ -266,9 +257,12 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 // 下一帧 native 就跟着变成 INVISIBLE —— 组底那颗浮绘头像于是整颗消失（症状②）。
                 if (avatar.visibility.native != View.VISIBLE && !avatar.visibility.hiddenByUs) continue
                 val image = avatar.image.get() ?: continue
-                // ImageView 自己也可能是 GONE（QQ 异步收合头像位）。那说明这一行此刻没有图可画，
-                // 换下一行兜底；但 INVISIBLE 的图仍可画（浮绘不依赖视图可见性），继续用。
-                if (image.visibility == View.GONE) continue
+                val imageView = image as? android.widget.ImageView ?: continue
+                val drawable = imageView.drawable
+                // QQ 异步加载头像时 ImageView 会先存在、drawable 后到；没有 drawable 的候选不能先占源，
+                // 否则下面会把整组原生头像藏掉，却只绘制一个空 overlay。
+                if (!runAvatarSourceAvailable(image.visibility, drawable != null)) continue
+                val sourceDrawable = drawable ?: continue
                 val container = avatar.container.get() ?: continue
                 val matrix = inHost(image)
                 val rect = rectangle(image, matrix) ?: continue
@@ -282,9 +276,8 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 val inverse = Matrix()
                 if (!targetMatrix.invert(inverse)) continue
                 rect.offset(0f, delta)
-                val binding = group.first { owner -> avatar in owner.layout.avatars }.run
-                face = Face(key, binding, image, container, matrix, inverse, rect, delta, clamped)
-                lastFaces.remove(key)
+                face = Face(key, state.row, state.run, state.layout, image, container, sourceDrawable,
+                    matrix, inverse, rect, delta, clamped)
                 anchorBottom = minOf(groupBottom, safeBottom - Miuix.GAP_HAIR * host.dp)
                 break@src
             }
@@ -293,11 +286,6 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 // 位置仍按本帧算出的组边界定——以前搬上一帧的 dy，滚动中它会滞后，下一帧弹回组底，
                 // 看着就是头像「跳一下」；只有组边界这一帧都拿不到时，才退回旧偏移把它留在原地。
                 val old = faces.firstOrNull { it.group == key && isCurrent(it) }
-                    // lastFaces 是跨行复用的短暂兜底；View 仍 attached 不代表它还显示原消息。
-                    // 必须再次核对 binding/group/image/container 身份，禁止把复用后的新头像画进旧组。
-                    ?: lastFaces[key]?.takeIf {
-                        it.view.isAttachedToWindow && it.target.isAttachedToWindow && it.groupIsStillCurrent()
-                    }
                 if (old != null && old.view.isAttachedToWindow) {
                     val matrix = inHost(old.view)
                     val rect = rectangle(old.view, matrix)
@@ -310,9 +298,8 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                         val inverse = Matrix()
                         if (targetMatrix.invert(inverse)) {
                             rect.offset(0f, dy)
-                            face = Face(key, old.binding, old.view, old.target, matrix, inverse, rect, dy,
-                                if (anchor != null) false else old.clamped)
-                            lastFaces.remove(key)
+                            face = Face(key, old.row, old.binding, old.layout, old.view, old.target, old.drawable,
+                                matrix, inverse, rect, dy, if (anchor != null) false else old.clamped)
                         }
                     }
                 }
@@ -353,12 +340,8 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
 
     // RecyclerView 可在两次 pre-draw 之间重绑；绘制与每个触摸事件都核对绑定身份。
     /** 触摸这类低频路径仍用它做即时判定（不依赖上一帧的采样标记）。 */
-    private fun isCurrent(face: Face): Boolean = face.binding.valid && face.binding.group == face.group &&
-        face.view.isAttachedToWindow && face.target.isAttachedToWindow && rows.values.any { state ->
-            state.run === face.binding && state.layout.avatars.any {
-                it.image.get() === face.view && it.container.get() === face.target
-            }
-        }
+    private fun isCurrent(face: Face): Boolean = face.groupIsStillCurrent() &&
+        face.view.isAttachedToWindow && face.target.isAttachedToWindow
 
     private val clipPath = android.graphics.Path()
     override fun draw(canvas: Canvas) {
@@ -381,10 +364,8 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
             // 不调 face.view.draw(canvas)：那个视图还挂在消息列表的层级里，硬件加速下 draw() 会回放它自己的
             // display list，遮罩层上就可能带出上一帧的内容（叠影、亮度不对）。ImageView 的画法本来就是
             // 「按自己坐标空间画 drawable」，这里照做，裁剪与圆角已经在上面设好。
-            val drawable = (face.view as? android.widget.ImageView)?.drawable
-            // 没有 drawable 就这一帧不画：fallback 到 view.draw() 会回放它自己的 display list，
-            // 正是遮罩层叠影的来源（这行注释上面已经写明）。宁可空一帧，不要鬼影。
-            drawable?.draw(canvas)
+            // 绘制使用采样时核验过的 drawable；异步换图会让 commitFrame 检出身份变化并刷新 overlay。
+            face.drawable.draw(canvas)
             canvas.restoreToCount(save)
         }
     }
@@ -433,7 +414,6 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
             try { host.onTouchEvent(cancel) } finally { cancel.recycle(); tracking = false }
         }
         faces = emptyList()
-        lastFaces.clear()
         viewport.setEmpty()
         if (host.viewTreeObserver.isAlive) host.viewTreeObserver.removeOnPreDrawListener(this)
         host.overlay.remove(this)

@@ -106,7 +106,7 @@ internal fun settingsSheet(anchor: View) {
     val card = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL; isClickable = true
         // 小屏上占大半屏的滚动卡：全圆会变成胶囊，直角又不像玻璃，取中档 22dp，玻璃与阴影都跟着它走。
-        background = Glass(this, sheetRadius, kernelSurface = true)
+        background = Glass(this, sheetRadius, kernelSurface = true, surfaceTintAlpha = 0xA8)
         outlineProvider = capsule(sheetRadius); clipToOutline = true
         // miuix 的深度来自分层（遮罩 32% + glass + 卡面色阶），不靠投影；elevation 归零后
         // 面板边缘由 scrim 的对比托出来，圆角处也不会再出现一圈灰边。

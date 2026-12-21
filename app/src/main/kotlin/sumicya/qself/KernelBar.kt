@@ -55,7 +55,7 @@ internal fun kernelRadius(width: Float, height: Float, limit: Float): Float =
 /** QQ 仍持有真实页签、点击及无障碍；这里只接管底栏背景、按压和横向选择。 */
 internal class KernelBar(private val host: View, private val behind: (Canvas) -> Unit,
     private val invalidate: () -> Unit, val standalone: Boolean = false, private val cornerRadius: Float = Float.MAX_VALUE,
-    private val deformBody: Boolean = true) {
+    private val deformBody: Boolean = true, private val surfaceTintAlpha: Int = 0x42) {
     private val dp = host.dp
     private val scene = RenderNode("ksu-scene")
     private val base = RenderNode("ksu-base")
@@ -280,8 +280,8 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         rounded(canvas,rect) {
             drawAt(canvas,node,0f,rect.top)
             // 全仓一块玻璃：底栏、圆钮、设置面板共用同一条罩色与模糊，面板不另起材质。
-            // 罩色走 surfaceContainerHigh 角色，透明度固定为 0x42；不再用日间纯白最低层冲淡壁纸色。
-            paint.color = tint(Palette.roles().surfaceContainerHigh, 0x42)
+            // 罩色走 surfaceContainerHigh 角色；独立面板可提高不透明度，避免底下 QQ 白底把卡面冲白。
+            paint.color = tint(Palette.roles().surfaceContainerHigh, surfaceTintAlpha.coerceIn(0, 255))
             canvas.drawRect(rect,paint)
             val hp = highlight.value.coerceIn(0f,1f)
             if (hp > 0) {

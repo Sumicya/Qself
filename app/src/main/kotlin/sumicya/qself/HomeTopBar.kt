@@ -4,6 +4,7 @@ package sumicya.qself
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageView
 import java.util.WeakHashMap
@@ -94,6 +95,33 @@ private class HomeSafeArea(head: View, container: View, list: View) {
 }
 
 private val homeSafeAreas = WeakHashMap<View, HomeSafeArea>()
+private val homeSafeAreaRetries = WeakHashMap<View, ViewTreeObserver.OnPreDrawListener>()
+
+private fun clearHomeSafeAreaRetry(root: View) {
+    val listener = homeSafeAreaRetries.remove(root) ?: return
+    if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnPreDrawListener(listener)
+}
+
+/** 首次 hook 可能早于 RecyclerView 完成布局；用真实 pre-draw 重试，直到共享预留值可读。 */
+private fun retryHomeSafeArea(root: View, bar: ViewGroup) {
+    if (homeSafeAreaRetries.containsKey(root) || !root.viewTreeObserver.isAlive) return
+    val rootRef = WeakReference(root)
+    val barRef = WeakReference(bar)
+    lateinit var listener: ViewTreeObserver.OnPreDrawListener
+    listener = ViewTreeObserver.OnPreDrawListener {
+        val currentRoot = rootRef.get() ?: return@OnPreDrawListener true
+        val currentBar = barRef.get()
+        if (currentBar == null) {
+            clearHomeSafeAreaRetry(currentRoot)
+            return@OnPreDrawListener true
+        }
+        if (currentBar.isAttachedToWindow) homeSafeArea(currentBar)
+        if (homeSafeAreas.containsKey(currentRoot)) clearHomeSafeAreaRetry(currentRoot)
+        true
+    }
+    homeSafeAreaRetries[root] = listener
+    root.viewTreeObserver.addOnPreDrawListener(listener)
+}
 
 private fun homeSafeArea(bar: ViewGroup) {
     // 同一窗口会命中多个顶栏子 View；三件套必须只保存一份原始值，不能按每个命中 view 重复记账。
@@ -111,7 +139,12 @@ private fun homeSafeArea(bar: ViewGroup) {
         if (made != null) homeSafeAreas[rootView] = made
         made
     }
-    if (state == null) return
+    if (state == null) {
+        // 只有 Conversation 的头像或整条顶栏容器才有这组三件套；Contacts/Leba 不挂空转监听。
+        if (bar.id == 0x7f0a3245 || bar.id == 0x7f0a6cfa) retryHomeSafeArea(rootView, bar)
+        return
+    }
+    clearHomeSafeAreaRetry(rootView)
     val head = state.headRef.get() ?: return
     val container = state.containerRef.get() ?: return
     val list = state.listRef.get() ?: return
@@ -236,6 +269,7 @@ internal fun refreshHomeTopBars() {
 }
 
 internal fun resetHomeTopBars() {
+    homeSafeAreaRetries.keys.toList().forEach(::clearHomeSafeAreaRetry)
     homeTopRecorded.keys.toList().forEach { bar ->
         bar.background = homeTopBgs[bar]
         homeTopClips[bar]?.let { bar.clipChildren = it.first; bar.clipToPadding = it.second }

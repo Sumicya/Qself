@@ -88,6 +88,10 @@ internal fun runVisibility(native: Int, override: Int?): Int =
 /** 复用的行会把上一轮我们自己写的 INVISIBLE 当成原生状态带回来；松手时按可见处理，否则新消息永远没有头像。 */
 internal fun releasedRunVisibility(native: Int): Int = if (native == View.INVISIBLE) View.VISIBLE else native
 
+/** 浮绘头像源必须已有 drawable；INVISIBLE 仍可绘制，GONE 与未加载状态跳过。 */
+internal fun runAvatarSourceAvailable(imageVisibility: Int, hasDrawable: Boolean): Boolean =
+    imageVisibility != View.GONE && hasDrawable
+
 /**
  * 这次 `setVisibility` 是不是 QQ 在「回声」我们自己写下的隐藏。
  *

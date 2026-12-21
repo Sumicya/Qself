@@ -253,6 +253,13 @@ class ProtoTest {
         assertEquals(1f, -30f + barTouchOffset(-30f, 800))
     }
 
+    @Test fun avatarOverlaySkipsMissingDrawablesButAcceptsInvisibleLoadedImages() {
+        assertFalse(runAvatarSourceAvailable(android.view.View.VISIBLE, false))
+        assertFalse(runAvatarSourceAvailable(android.view.View.GONE, true))
+        assertTrue(runAvatarSourceAvailable(android.view.View.INVISIBLE, true))
+        assertTrue(runAvatarSourceAvailable(android.view.View.VISIBLE, true))
+    }
+
     @Test fun onlyTheLastRowOfARunKeepsTheAvatar() {
         // NagramXF `ChatMessageCell.java:7081`：多格块只有底边那一格画头像。
         // 映射到连发组：只有 `continues == false` 的那一行保留原生头像。
