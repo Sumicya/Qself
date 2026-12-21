@@ -107,8 +107,7 @@ private fun retryHomeSafeArea(root: View, bar: ViewGroup) {
     if (homeSafeAreaRetries.containsKey(root) || !root.viewTreeObserver.isAlive) return
     val rootRef = WeakReference(root)
     val barRef = WeakReference(bar)
-    lateinit var listener: ViewTreeObserver.OnPreDrawListener
-    listener = ViewTreeObserver.OnPreDrawListener {
+    val listener = ViewTreeObserver.OnPreDrawListener {
         val currentRoot = rootRef.get() ?: return@OnPreDrawListener true
         val currentBar = barRef.get()
         if (currentBar == null) {
