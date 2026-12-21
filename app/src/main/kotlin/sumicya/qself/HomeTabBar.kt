@@ -73,7 +73,7 @@ private val tabDragSetGravityMethod by lazy {
 internal class BarState(bar: ViewGroup) {
     val params = copyLayoutParams(bar.layoutParams)
     var background = bar.background
-    val glass = Glass(bar, kernelBar = true) { selectedTab(bar) }
+    val glass = Glass(bar, kernelBar = true, selected = { selectedTab(bar) })
     val outline = bar.outlineProvider
     val clip = bar.clipToOutline
     val elevation = bar.elevation
@@ -208,7 +208,7 @@ private fun float(bar: ViewGroup) {
     bar.setPadding(0, 0, 0, 0)
     bar.getChildAt(0)?.setPadding((Miuix.GAP_XS * dp).toInt(), (Miuix.GAP_XS * dp).toInt(), (Miuix.GAP_XS * dp).toInt(), (Miuix.GAP_XS * dp).toInt())
     (bar.getChildAt(0) as? ViewGroup)?.let { it.clipChildren = false; it.clipToPadding = false }
-    val glass = floatStates[bar]?.glass ?: Glass(bar, kernelBar = true) { selectedTab(bar) }
+    val glass = floatStates[bar]?.glass ?: Glass(bar, kernelBar = true, selected = { selectedTab(bar) })
     bar.background = glass
     // 内容一滚、布局一变就重画一次玻璃（底栏自己不会因为身后的东西动而重画）；选中页签换了也要重画。
     val weak = WeakReference(bar)
