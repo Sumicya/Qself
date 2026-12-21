@@ -244,22 +244,36 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
                 }
             }
         }
-        if (lastAppliedNavTop < 0 || (nav.paddingTop != lastAppliedNavTop && nav.paddingTop > 0)) {
-            origNavPad = intArrayOf(nav.paddingLeft, nav.paddingTop, nav.paddingRight, nav.paddingBottom)
+        if (rootView === nav && origRootPad != null) {
+            // 反射拿到的 root 可能就是 nav 本身，不能把刚压过的 padding 再当成原值。
+            origNavPad = origRootPad!!
+            lastAppliedNavTop = lastAppliedRootTop
+        } else {
+            if (lastAppliedNavTop < 0 || (nav.paddingTop != lastAppliedNavTop && nav.paddingTop > 0)) {
+                origNavPad = intArrayOf(nav.paddingLeft, nav.paddingTop, nav.paddingRight, nav.paddingBottom)
+            }
+            if (origNavPad[1] > 0) {
+                val reduced = reducedSafeTop(origNavPad[1], nav.dp)
+                if (nav.paddingTop != reduced || nav.paddingBottom != 0) nav.setPadding(origNavPad[0], reduced, origNavPad[2], 0)
+                lastAppliedNavTop = reduced
+            } else lastAppliedNavTop = nav.paddingTop
         }
-        if (origNavPad[1] > 0) {
-            val reduced = reducedSafeTop(origNavPad[1], nav.dp)
-            if (nav.paddingTop != reduced || nav.paddingBottom != 0) nav.setPadding(origNavPad[0], reduced, origNavPad[2], 0)
-            lastAppliedNavTop = reduced
-        } else lastAppliedNavTop = nav.paddingTop
-        if (lastAppliedTitleRootTop < 0 || (titleRoot.paddingTop != lastAppliedTitleRootTop && titleRoot.paddingTop > 0)) {
-            origTitleRootPad = intArrayOf(titleRoot.paddingLeft, titleRoot.paddingTop, titleRoot.paddingRight, titleRoot.paddingBottom)
+        if (titleRoot === nav) {
+            origTitleRootPad = origNavPad.copyOf()
+            lastAppliedTitleRootTop = lastAppliedNavTop
+        } else if (rootView === titleRoot && origRootPad != null) {
+            origTitleRootPad = origRootPad!!
+            lastAppliedTitleRootTop = lastAppliedRootTop
+        } else {
+            if (lastAppliedTitleRootTop < 0 || (titleRoot.paddingTop != lastAppliedTitleRootTop && titleRoot.paddingTop > 0)) {
+                origTitleRootPad = intArrayOf(titleRoot.paddingLeft, titleRoot.paddingTop, titleRoot.paddingRight, titleRoot.paddingBottom)
+            }
+            if (origTitleRootPad[1] > 0) {
+                val reduced = reducedSafeTop(origTitleRootPad[1], titleRoot.dp)
+                if (titleRoot.paddingTop != reduced || titleRoot.paddingBottom != 0) titleRoot.setPadding(origTitleRootPad[0], reduced, origTitleRootPad[2], 0)
+                lastAppliedTitleRootTop = reduced
+            } else lastAppliedTitleRootTop = titleRoot.paddingTop
         }
-        if (origTitleRootPad[1] > 0) {
-            val reduced = reducedSafeTop(origTitleRootPad[1], titleRoot.dp)
-            if (titleRoot.paddingTop != reduced || titleRoot.paddingBottom != 0) titleRoot.setPadding(origTitleRootPad[0], reduced, origTitleRootPad[2], 0)
-            lastAppliedTitleRootTop = reduced
-        } else lastAppliedTitleRootTop = titleRoot.paddingTop
         titleBgView?.visibility = View.GONE
         blurView?.visibility = View.GONE
         borderView?.visibility = View.GONE

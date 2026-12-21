@@ -385,10 +385,19 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
             // 不调 face.view.draw(canvas)：那个视图还挂在消息列表的层级里，硬件加速下 draw() 会回放它自己的
             // display list，遮罩层上就可能带出上一帧的内容（叠影、亮度不对）。ImageView 的画法本来就是
             // 「按自己坐标空间画 drawable」，这里照做，裁剪与圆角已经在上面设好。
-            val drawable = (face.view as? android.widget.ImageView)?.drawable
-            // 没有 drawable 就这一帧不画：fallback 到 view.draw() 会回放它自己的 display list，
-            // 正是遮罩层叠影的来源（这行注释上面已经写明）。宁可空一帧，不要鬼影。
-            drawable?.draw(canvas)
+            val image = face.view as? android.widget.ImageView
+            val drawable = image?.drawable
+            // 复现 ImageView.onDraw 的 padding + imageMatrix；直接 drawable.draw 会漏掉 CENTER_CROP/FIT_CENTER 的变换。
+            // 不调 image.draw(canvas)：它会回放消息行的 display list，遮罩层上可能带出上一帧内容。
+            if (image != null && drawable != null) {
+                if (image.cropToPadding) {
+                    canvas.clipRect(image.paddingLeft, image.paddingTop,
+                        image.width - image.paddingRight, image.height - image.paddingBottom)
+                }
+                canvas.translate(image.paddingLeft.toFloat(), image.paddingTop.toFloat())
+                canvas.concat(image.imageMatrix)
+                drawable.draw(canvas)
+            }
             canvas.restoreToCount(save)
         }
     }

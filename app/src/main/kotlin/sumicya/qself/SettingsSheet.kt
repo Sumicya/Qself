@@ -242,7 +242,7 @@ internal fun settingsSheet(anchor: View) {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 cornerRadius = Miuix.CARD_DP * dp
-                setColor(roles.surfaceContainerLow)
+                setColor(tint(roles.surfaceContainerLow, 0x88))
             }
             outlineProvider = capsule(Miuix.CARD_DP * dp)
             clipToOutline = true
@@ -302,7 +302,7 @@ internal fun settingsSheet(anchor: View) {
         setTextColor(sub)
         background = GradientDrawable().apply {
             cornerRadius = Miuix.MENU_R_DP * dp
-            setColor(roles.surfaceContainerHigh)
+            setColor(tint(roles.surfaceContainerHigh, 0xA0))
         }
         setPadding((Miuix.GAP_M * dp).toInt(), (Miuix.GAP_S * dp).toInt(),
             (Miuix.GAP_M * dp).toInt(), (Miuix.GAP_S * dp).toInt())
@@ -325,7 +325,7 @@ internal fun settingsSheet(anchor: View) {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
             cornerRadius = Miuix.CARD_DP * dp
-            setColor(roles.surfaceContainerLow)
+            setColor(tint(roles.surfaceContainerLow, 0x88))
         }
         outlineProvider = capsule(Miuix.CARD_DP * dp)
         clipToOutline = true
