@@ -346,9 +346,17 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
     fun draw(canvas: Canvas, bounds: Rect, alpha: Int, filter: ColorFilter?) {
         if (bounds.isEmpty) return
         if (!canvas.isHardwareAccelerated) {
-            paint.color = Palette.roles().surfaceContainer
-            val r = kernelRadius(bounds.width().toFloat(), bounds.height().toFloat(), cornerRadius)
-            canvas.drawRoundRect(RectF(bounds),r,r,paint)
+            paint.color = Palette.roles().surfaceContainerHigh
+            // 软件 Canvas 的材质降级也保持半透明，不能以不透明浅色块覆盖设置面板背景。
+            paint.alpha = alpha * 0xB8 / 255
+            paint.colorFilter = filter
+            try {
+                val r = kernelRadius(bounds.width().toFloat(), bounds.height().toFloat(), cornerRadius)
+                canvas.drawRoundRect(RectF(bounds),r,r,paint)
+            } finally {
+                paint.colorFilter = null
+                paint.alpha = 255
+            }
             return // 软件 Canvas 不能执行 RenderNode，不作为玻璃验收。
         }
         // 主底栏整体在 dispatchDraw 合成，不能在内容之前再盖一份背景。

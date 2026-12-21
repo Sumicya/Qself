@@ -4,6 +4,7 @@ package sumicya.qself
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageView
 import java.util.WeakHashMap
@@ -88,53 +89,95 @@ private class HomeSafeArea(head: View, container: View, list: View) {
     val headRef = WeakReference(head)
     val containerRef = WeakReference(container)
     val listRef = WeakReference(list)
-    val origHeadTop: Int = (head.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
-    val origContainerTy: Float = container.translationY
-    val origListPad: Int = list.paddingTop
+    var origHeadTop: Int = (head.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
+    var origContainerTy: Float = container.translationY
+    var origListPad: Int = list.paddingTop
+    var appliedHeadTop: Int? = null
+    var appliedContainerTy: Float? = null
+    var appliedListPad: Int? = null
 }
 
 private val homeSafeAreas = WeakHashMap<View, HomeSafeArea>()
 
-private fun homeSafeArea(bar: ViewGroup) {
+private fun homeSafeArea(bar: ViewGroup): Boolean {
     // 同一窗口会命中多个顶栏子 View；三件套必须只保存一份原始值，不能按每个命中 view 重复记账。
     val rootView = bar.rootView
-    val state = homeSafeAreas[rootView] ?: run {
+    var state = homeSafeAreas[rootView]
+    if (state != null) {
+        val oldHead = state.headRef.get()
+        val oldContainer = state.containerRef.get()
+        val oldList = state.listRef.get()
+        if (oldHead == null || oldContainer == null || oldList == null ||
+            oldHead.rootView !== rootView || oldContainer.rootView !== rootView || oldList.rootView !== rootView) {
+            homeSafeAreas.remove(rootView)
+            state = null
+        }
+    }
+    if (state == null) {
         val root = rootView as? ViewGroup
         val head = bar.takeIf { it.id == 0x7f0a3245 } ?: root?.findViewById(0x7f0a3245)
         val container = root?.findViewById<View>(0x7f0a6cfa)
         val list = root?.findViewById<View>(0x7f0a0e96)
-        // 首次扫描可能早于 QQ 的首次 layout；paddingTop=0 不能当作原始安全区缓存。
-        // 等三个目标都完成布局且列表拿到正的原始预留值后再记账，下一轮 pre-draw 会重试。
+        // 首次扫描可能早于 QQ 的首次 layout；三者完成布局后再记账。paddingTop=0 也是有效原值。
         val ready = head?.isLaidOut == true && container?.isLaidOut == true &&
-            list?.isLaidOut == true && list.height > 0 && list.paddingTop > 0
+            list?.isLaidOut == true && list.height > 0
         val made = if (ready && head != null && container != null && list != null) HomeSafeArea(head, container, list) else null
         if (made != null) homeSafeAreas[rootView] = made
-        made
+        state = made
     }
-    if (state == null) return
-    val head = state.headRef.get() ?: return
-    val container = state.containerRef.get() ?: return
-    val list = state.listRef.get() ?: return
-    // 列表 paddingTop 才是整块共享的安全区高度（真包 167px）；头像 topMargin=68px 只是其中一段。
-    // 先按完整高度算统一 delta，再把它同步扣到头像 margin、容器位移和列表 padding。
+    if (state == null) return false
+    val head = state.headRef.get() ?: return false
+    val container = state.containerRef.get() ?: return false
+    val list = state.listRef.get() ?: return false
+    val lp = head.layoutParams as? ViewGroup.MarginLayoutParams
+    // QQ 重绑/换布局后可能重新写入原始值；用上次实际应用值识别外部改动，再更新原值快照。
+    if (lp != null && state.appliedHeadTop != null && lp.topMargin != state.appliedHeadTop) state.origHeadTop = lp.topMargin
+    if (state.appliedContainerTy != null && container.translationY != state.appliedContainerTy) state.origContainerTy = container.translationY
+    if (state.appliedListPad != null && list.paddingTop != state.appliedListPad) state.origListPad = list.paddingTop
+    // 列表 paddingTop 才是整块共享的安全区高度；头像 topMargin 只是其中一段。
     val delta = if (on("玻璃底栏")) homeSafeAreaDelta(state.origListPad, bar.dp) else 0
     val targetHeadTop = (state.origHeadTop - delta).coerceAtLeast(0)
-    val lp = head.layoutParams as? ViewGroup.MarginLayoutParams
-    if (lp != null && lp.topMargin != targetHeadTop) {
-        lp.topMargin = targetHeadTop
-        head.layoutParams = lp
-        recordQselfEvent("homeSafeArea 共享顶部预留 ${state.origListPad}px，头像 margin ${state.origHeadTop}px -> ${targetHeadTop}px（delta=$delta，状态栏/挖孔=${topInsetPx()}px，下移=${safeTopShiftDp()}dp）")
+    if (lp != null) {
+        if (lp.topMargin != targetHeadTop) {
+            lp.topMargin = targetHeadTop
+            head.layoutParams = lp
+            recordQselfEvent("homeSafeArea 共享顶部预留 ${state.origListPad}px，头像 margin ${state.origHeadTop}px -> ${targetHeadTop}px（delta=$delta，状态栏/挖孔=${topInsetPx()}px，下移=${safeTopShiftDp()}dp）")
+        }
+        state.appliedHeadTop = targetHeadTop
     }
     val ty = state.origContainerTy - delta
     if (container.translationY != ty) container.translationY = ty
+    state.appliedContainerTy = ty
     val pad = (state.origListPad - delta).coerceAtLeast(0)
-    if (list.paddingTop != pad) {
-        list.setPadding(list.paddingLeft, pad, list.paddingRight, list.paddingBottom)
+    if (list.paddingTop != pad) list.setPadding(list.paddingLeft, pad, list.paddingRight, list.paddingBottom)
+    state.appliedListPad = pad
+    return true
+}
+
+private val homeSafeAreaRetries = WeakHashMap<View, ViewTreeObserver.OnPreDrawListener>()
+
+/** 首次顶栏钩子可能早于 QQ 首次 layout；用弱引用 pre-draw 重试，拿到完整原值后立即卸载。 */
+private fun retryHomeSafeArea(bar: ViewGroup) {
+    val root = bar.rootView
+    if (homeSafeAreaRetries.containsKey(root)) return
+    val rootRef = WeakReference(root)
+    val barRef = WeakReference(bar)
+    lateinit var listener: ViewTreeObserver.OnPreDrawListener
+    listener = ViewTreeObserver.OnPreDrawListener {
+        val currentRoot = rootRef.get()
+        val currentBar = barRef.get()
+        if (currentRoot == null || currentBar == null || currentBar.rootView !== currentRoot || homeSafeArea(currentBar)) {
+            currentRoot?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(listener)
+            if (currentRoot != null) homeSafeAreaRetries.remove(currentRoot)
+        }
+        true
     }
+    root.viewTreeObserver.addOnPreDrawListener(listener)
+    homeSafeAreaRetries[root] = listener
 }
 
 internal fun homeTopBar(bar: ViewGroup) {
-    homeSafeArea(bar)
+    if (!homeSafeArea(bar)) retryHomeSafeArea(bar)
     if (homeTopRecorded[bar] != true) {
         homeTopBgs[bar] = bar.background
         homeTopClips[bar] = bar.clipChildren to bar.clipToPadding
@@ -236,6 +279,10 @@ internal fun refreshHomeTopBars() {
 }
 
 internal fun resetHomeTopBars() {
+    homeSafeAreaRetries.entries.toList().forEach { (root, listener) ->
+        root.viewTreeObserver.takeIf { it.isAlive }?.removeOnPreDrawListener(listener)
+    }
+    homeSafeAreaRetries.clear()
     homeTopRecorded.keys.toList().forEach { bar ->
         bar.background = homeTopBgs[bar]
         homeTopClips[bar]?.let { bar.clipChildren = it.first; bar.clipToPadding = it.second }

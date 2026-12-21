@@ -265,7 +265,9 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 // 才不该拿来当源。以前这里读 native==VISIBLE，而我们自己刚把续条头像写成 INVISIBLE，
                 // 下一帧 native 就跟着变成 INVISIBLE —— 组底那颗浮绘头像于是整颗消失（症状②）。
                 if (avatar.visibility.native != View.VISIBLE && !avatar.visibility.hiddenByUs) continue
-                val image = avatar.image.get() ?: continue
+                val image = avatar.image.get() as? android.widget.ImageView ?: continue
+                // QQ 异步头像尚未落 drawable 时跳过该源，继续找组内已有图像的行；否则会先藏掉全组头像再画空内容。
+                if (image.drawable == null) continue
                 // ImageView 自己也可能是 GONE（QQ 异步收合头像位）。那说明这一行此刻没有图可画，
                 // 换下一行兜底；但 INVISIBLE 的图仍可画（浮绘不依赖视图可见性），继续用。
                 if (image.visibility == View.GONE) continue
@@ -292,11 +294,13 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 // 正文异步切换的一帧：这一帧暂时选不出源（组尾行未绑好、正文正在改高）。
                 // 位置仍按本帧算出的组边界定——以前搬上一帧的 dy，滚动中它会滞后，下一帧弹回组底，
                 // 看着就是头像「跳一下」；只有组边界这一帧都拿不到时，才退回旧偏移把它留在原地。
-                val old = faces.firstOrNull { it.group == key && isCurrent(it) }
+                val old = faces.firstOrNull { it.group == key && isCurrent(it) &&
+                    (it.view as? android.widget.ImageView)?.drawable != null }
                     // lastFaces 是跨行复用的短暂兜底；View 仍 attached 不代表它还显示原消息。
-                    // 必须再次核对 binding/group/image/container 身份，禁止把复用后的新头像画进旧组。
+                    // 必须再次核对 binding/group/image/container 身份，且 drawable 仍有效，禁止把空视图当头像源。
                     ?: lastFaces[key]?.takeIf {
-                        it.view.isAttachedToWindow && it.target.isAttachedToWindow && it.groupIsStillCurrent()
+                        it.view.isAttachedToWindow && it.target.isAttachedToWindow && it.groupIsStillCurrent() &&
+                            (it.view as? android.widget.ImageView)?.drawable != null
                     }
                 if (old != null && old.view.isAttachedToWindow) {
                     val matrix = inHost(old.view)
