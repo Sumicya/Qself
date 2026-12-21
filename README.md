@@ -51,4 +51,4 @@ rm -rf /storage/emulated/0/Download/Qself
 
 也可以在 Android 应用设置中卸载 Qself，并在 LSPosed 中移除模块启用状态。
 
-遵循 [Sumicya/selfs](https://github.com/Sumicya/selfs) 的最新 [GLOBAL.md](https://github.com/Sumicya/selfs/blob/fda5eb617926f0ddf76a37fbd70d0e73de6d53f9/GLOBAL.md)。
+遵循 [Sumicya/selfs](https://github.com/Sumicya/selfs) 的最新 [GLOBAL.md](https://github.com/Sumicya/selfs/blob/main/GLOBAL.md)。
