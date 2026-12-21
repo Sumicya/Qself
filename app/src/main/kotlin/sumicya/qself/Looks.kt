@@ -250,6 +250,7 @@ private fun noteTopInsets(view: View?) {
             topInsetPx = next
             // inset 首次可读或旋转后变化时，重算已绑定的 AIO 与主页顶栏；否则原先的 padding 会一直沿用旧值。
             refreshAioHeaders()
+            refreshSecNavBars()
             refreshHomeTopBars()
         }
     }

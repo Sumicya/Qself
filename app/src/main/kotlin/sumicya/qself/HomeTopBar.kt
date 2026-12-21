@@ -177,7 +177,8 @@ private fun retryHomeSafeArea(bar: ViewGroup) {
 }
 
 internal fun homeTopBar(bar: ViewGroup) {
-    if (!homeSafeArea(bar)) retryHomeSafeArea(bar)
+    if (!homeSafeArea(bar) && (bar.id == 0x7f0a6cfa || bar.id == 0x7f0a3245 ||
+            (bar.rootView as? ViewGroup)?.findViewById<View>(0x7f0a6cfa) != null)) retryHomeSafeArea(bar)
     if (homeTopRecorded[bar] != true) {
         homeTopBgs[bar] = bar.background
         homeTopClips[bar] = bar.clipChildren to bar.clipToPadding
