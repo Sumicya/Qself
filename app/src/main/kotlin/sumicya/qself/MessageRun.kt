@@ -88,6 +88,25 @@ internal fun runVisibility(native: Int, override: Int?): Int =
 /** 复用的行会把上一轮我们自己写的 INVISIBLE 当成原生状态带回来；松手时按可见处理，否则新消息永远没有头像。 */
 internal fun releasedRunVisibility(native: Int): Int = if (native == View.INVISIBLE) View.VISIBLE else native
 
+/** 浮绘头像源必须已有 drawable；INVISIBLE 仍可绘制，GONE 与未加载状态跳过。 */
+internal fun runAvatarSourceAvailable(imageVisibility: Int, hasDrawable: Boolean): Boolean =
+    imageVisibility != View.GONE && hasDrawable
+
+/** 缓存 Face 必须仍属于原绑定、原布局、原 drawable 与原 ImageView 几何。 */
+internal fun runAvatarSnapshotCurrent(
+    bindingValid: Boolean, groupMatches: Boolean, layoutMatches: Boolean,
+    viewAttached: Boolean, targetAttached: Boolean, imageVisible: Boolean,
+    drawableMatches: Boolean, imageMatrixMatches: Boolean, imagePaddingMatches: Boolean,
+    cropToPaddingMatches: Boolean, imageSizeMatches: Boolean, avatarRegistered: Boolean,
+): Boolean = bindingValid && groupMatches && layoutMatches && viewAttached && targetAttached &&
+    imageVisible && drawableMatches && imageMatrixMatches && imagePaddingMatches &&
+    cropToPaddingMatches && imageSizeMatches && avatarRegistered
+
+/** 活动 Face 还要确认 View 行仍登记在原 RunBinding/RunLayout 下。 */
+internal fun runAvatarActiveBindingCurrent(
+    snapshotCurrent: Boolean, rowBindingMatches: Boolean, layoutBindingMatches: Boolean,
+): Boolean = snapshotCurrent && rowBindingMatches && layoutBindingMatches
+
 /**
  * 这次 `setVisibility` 是不是 QQ 在「回声」我们自己写下的隐藏。
  *
