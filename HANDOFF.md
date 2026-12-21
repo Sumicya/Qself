@@ -1,13 +1,13 @@
 # 交接记录：历史基线与当前状态
 
-## 当前状态（2026-12-19；尺寸令牌审计轮，本地闸门全绿、未推送）
+## 当前状态（2026-12-21；规范对齐轮，本地闸门全绿）
 
-- 分支：`arena/8da677b2-qself`（自 `main` `b5188d0ed986d5180b78c449880a2c5e7151251d` 分出）。本轮提交：`b6e05e55`（合并 refactor/qself-finalize 并重建 CHANGELOG）、`bf99af53`（check.sh 替身补 float 重载）、`0a6917ec`（尺寸令牌收进 Miuix）、`428b97b0`（dimscan 闸门）。
-- 本轮四件事：① 并入远端 `refactor/qself-finalize`（`d1dd66fe`），冲突仅 CHANGELOG 并按时间序重建；② 修掉 `b79b10f2` 与 `28ac9f74` 造成的 CHANGELOG 三重堆叠（497 条 → 128 条、1,052 行）；③ `tools/check.sh` 替身补真包 r4.13.2 已有的 `assertEquals(float, float, float)`（缺重载＝本地红 CI 绿的假闸门）；④ 尺寸令牌审计——32 处裸 dp/sp 与 `Knob.kt` 4 个本地常量收进 `Miuix.kt`（18 个新令牌），新增 `tools/dimscan.py`（19 组自检 + 实扫 0 处）接入 check.sh，`tools/workflow_check.py` retention 断言钉到 `retention-days: 5`。
-- 最近一次 CI 交付（上一轮，未被本轮改变）：GitHub Actions [run 504](https://github.com/Sumicya/Qself/actions/runs/50440025846) 成功；版本 `26.12.19.1.504`，`versionCode=504` 与真实 `run_number=504` 一致；APK `Qself-26.12.19.1.504.apk`，981,753 bytes，SHA-256 `128c993d87ec876f1c6f8dfc96e6c891fc2d4548583748c6b1f26dc2439a95ed`，Artifact ID `17290066746` 保留至 2026-12-24；内容为消息时间标签缺陷修复（明细见 CHANGELOG 26.12.18–26.12.19 条目）。本轮未推送、未出包，无新 run。
-- 规范基线换版（按生效版 §1 口径，2026-12-19 13:40:51 +08:00 采样）：selfs 无 open 规范 PR，取提交时间最新的 heads——`arena/a9ad8f17-selfs` commit `2a66d11fdfb1ef5f8cc0b6950970f851dca33dd6`（2026-12-19T05:38:06Z），`GLOBAL.md` blob `639b478ed92c60180748b50181d7f4d171fc5d42`，18,769 B；`main`@`ca7857f74a4bd02df4073b1d18238f179c2da3fa` 落后于生效提交且差 7 处，不得拿 main 冒充生效版。复算：`gh api repos/Sumicya/selfs/contents/GLOBAL.md?ref=2a66d11fdfb1ef5f8cc0b6950970f851dca33dd6 -H 'Accept: application/vnd.github.raw' | wc -c`。
-- 验收读数（2026-12-19，复算 `./tools/check.sh`，exit 0）：112 Kotlin tests passed；deadcode 问题 0 处；dimscan 自检 19/19、实扫 0 处；附录 B 自查通过；号源自检 19/19；重写不变量 9/9；Python 33 项 OK。主码 `wc -l` 12,941 → 12,975（+34）。
-- 未验证：Android 真机视觉、GPU 表现与 QQ 运行时行为（本轮取值全部未变、属纯归位，但没跑设备就不算验过）。
+- 分支：`arena/8da677b2-qself`。本轮起手先把本地从 `b5188d0` 快进到远端 `683e0034`，再按 §7 并入 `origin/main`（`ca3ccdcf`…`0a229481` 五笔，17:52–18:04 +08:00），合并提交 `d74f563f`：HomeTopBar、MessageRun、RunAvatarOverlay 冲突取 main 侧——较新且 run #551/#553/#554 已验，会话侧三笔（47477830、9b253994、683e0034）的非冲突部分保留；CHANGELOG 三方条目按时间倒序全保。
+- 本轮按生效规范 `9f58b1c` 执行四件事（单笔提交）：① README 二级标题改 `## 从哪下`、`## 怎么装`、`## 怎么删`，末行原样 `规范：https://github.com/Sumicya/selfs/blob/main/GLOBAL.md`（54 行、2,383 B）；② build.yml 构建 job name「出包」→「构建」；③ 失败摘要由三行纯文本改规定三项 Markdown 列表（`- 结论：……`、`- 命令：` 行内代码、`- 摘录：` text 代码块），workflow_check 措辞同步（断言逻辑未动）；④ dimscan／number_source／rewrite_invariant 自检输出 ✓✗ → 文字「通过／失败」。另恢复 `ccfc3e32` 意外丢失的 tools/check.sh 执行位（仅 mode，无内容改动）。
+- 验收读数（2026-12-21，复算 `./tools/check.sh`，exit 0）：112 Kotlin tests / 184 classes；deadcode 问题 0 处；dimscan 自检 19/19、实扫 0 处；附录 B 自查通过；号源自检 19/19；重写不变量 9/9；Python 33 项 OK。主码 `wc -l` 13,166。
+- 规范基线换版（按生效版 §1 口径，2026-12-21 19:20:02 +08:00 采样）：selfs 无 open 规范 PR，`main` 与 `arena/a9ad8f17-selfs` 同为 `9f58b1cc643bd60db09539e1b4f18e3e59b681ca`（2026-12-21T10:59:40Z），`GLOBAL.md` 19,099 B。复算：`gh api repos/Sumicya/selfs/contents/GLOBAL.md?ref=9f58b1cc643bd60db09539e1b4f18e3e59b681ca -H 'Accept: application/vnd.github.raw' | wc -c`。
+- 最近一次 CI 交付（main 侧，早于本轮推送）：run #554 成功，产物 `Qself-26.12.21.3.554`，Artifact ID `17426611875`，454,650 B（明细见 CHANGELOG 26.12.21「修复顶栏安全区」条）。本轮推送后的 CI 结果待运行出来后按实际读数补记。
+- 未验证：Android 真机视觉与 QQ 运行时行为（本轮为文档／工作流／工具输出对齐，不改运行时取值；CI 出包成功即本轮验收，按任务约定不加测试）。
 
 ## 历史交接快照（截至 2026-12-16；下文提到的旧分支状态不代表当前状态）
 

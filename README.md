@@ -8,7 +8,7 @@ Qself 是给 NT QQ 使用的 LSPosed 模块，提供消息外观、连发合并�
 
 许可证为 GPL-3.0-or-later；第三方来源见 [NOTICE](third_party/NOTICE.md)，许可全文见 [LICENSE](LICENSE)。
 
-## 下载
+## 从哪下
 
 在 Termux 安装并登录 GitHub CLI（`gh auth login`），下载当前重构分支最近一次成功构建：
 
@@ -25,7 +25,7 @@ find "$D" -type f -name '*.apk' -print
 
 也可以打开 [GitHub Actions 的 build 工作流](https://github.com/Sumicya/Qself/actions/workflows/build.yml)，选择该分支最近一次成功运行，在 Artifacts 中下载 APK。不要从全仓 artifact 列表猜测「最新」包。
 
-## 安装
+## 怎么装
 
 有 root 时，在 Termux 执行：
 
@@ -39,7 +39,7 @@ su -c 'am force-stop com.tencent.mobileqq'
 
 没有 root 时，在文件管理器中打开下载的 APK 安装。随后在 LSPosed 中启用 Qself，确认作用域为 QQ，再强行停止并重新打开 QQ。安装日志可用 `logcat -s Qself` 查看；某项显示安装失败时，其余独立功能仍可继续工作。
 
-## 卸载
+## 怎么删
 
 先在 LSPosed 中停用 Qself，再执行：
 
@@ -51,4 +51,4 @@ rm -rf /storage/emulated/0/Download/Qself
 
 也可以在 Android 应用设置中卸载 Qself，并在 LSPosed 中移除模块启用状态。
 
-遵循 [Sumicya/selfs](https://github.com/Sumicya/selfs) 的最新 [GLOBAL.md](https://github.com/Sumicya/selfs/blob/main/GLOBAL.md)。
+规范：https://github.com/Sumicya/selfs/blob/main/GLOBAL.md

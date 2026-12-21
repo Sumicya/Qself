@@ -187,7 +187,7 @@ def self_test() -> int:
         got = len(scan_text(code))
         ok = got == expect
         bad += 0 if ok else 1
-        print(f"{name}：期望命中 {expect}，实得 {got} —— {'红 ✓' if ok else '✗ 与手写常量不符'}")
+        print(f"{name}：期望命中 {expect}，实得 {got} —— {'通过' if ok else '失败：与手写常量不符'}")
 
     # 文件级：Miuix.kt 整文件豁免；同树 Bad/Good 分别命中与干净。
     with tempfile.TemporaryDirectory() as tmp:
@@ -202,7 +202,7 @@ def self_test() -> int:
         hits = scan_files(tmp)
         ok = len(hits) == 2 and all("Miuix.kt" not in h for h in hits)
         bad += 0 if ok else 1
-        print(f"文件级豁免与命中：期望 2 条且不含 Miuix.kt，实得 {len(hits)} 条 —— {'红 ✓' if ok else '✗'}")
+        print(f"文件级豁免与命中：期望 2 条且不含 Miuix.kt，实得 {len(hits)} 条 —— {'通过' if ok else '失败'}")
 
     print(f"自检：{len(SELF_CASES) + 1} 组，{len(SELF_CASES) + 1 - bad} 组符合，{bad} 组不符")
     return 1 if bad else 0

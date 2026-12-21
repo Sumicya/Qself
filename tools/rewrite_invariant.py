@@ -171,7 +171,7 @@ def self_test(tmpdir: str) -> int:
         got_red = check_quiet(case, base)
         ok = got_red == expect_red
         print('%s：期望%s，实得%s —— %s' % (
-            name, '红' if expect_red else '绿', '红' if got_red else '绿', '✓' if ok else '✗ 与手写常量不符'))
+            name, '红' if expect_red else '绿', '红' if got_red else '绿', '通过' if ok else '失败：与手写常量不符'))
         bad += 0 if ok else 1
     print('自检：%d 组，%d 组符合，%d 组不符' % (len(FIXTURES), len(FIXTURES) - bad, bad))
     return 1 if bad else 0

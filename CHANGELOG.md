@@ -1,3 +1,11 @@
+## 26.12.21 — README 结构、构建 job 名与失败摘要对齐生效规范
+
+- 按生效 GLOBAL.md `9f58b1c`（19,099 B，2026-12-21 19:20:02 +08:00 采样）执行：README 二级标题改为 `## 从哪下`、`## 怎么装`、`## 怎么删`，末行原样写 `规范：https://github.com/Sumicya/selfs/blob/main/GLOBAL.md`，不钉 SHA。
+- build.yml 构建 job name 由「出包」改为「构建」；失败摘要由三行纯文本改为规定三项 Markdown 列表：`- 结论：……`、`- 命令：` 后接行内代码、`- 摘录：` 后接 text 代码块。
+- tools/dimscan.py、tools/number_source.py、tools/rewrite_invariant.py 自检输出的 ✓✗ 改为文字「通过／失败」；恢复 `ccfc3e32` 意外丢失的 tools/check.sh 执行位（仅 mode，无内容改动）。
+- 本轮起手按 §7 并入 `origin/main`（`ca3ccdcf`…`0a229481` 五笔，17:52–18:04）：HomeTopBar、MessageRun、RunAvatarOverlay 冲突取 main 侧——较新且 run #551/#553/#554 已验；CHANGELOG 三方条目按时间倒序全保。
+- 验证：`./tools/check.sh` exit 0 —— 112 Kotlin tests/184 classes、deadcode 问题 0、dimscan 自检 19/19 实扫 0、附录 B 自查通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK；主码 `wc -l` 13,166。
+
 ## 26.12.21 — 补齐合并头像跨行缓存身份校验
 
 - Face 同时记录来源行、RunBinding、RunLayout、Drawable 与 ImageView 的矩阵/padding/尺寸；活动帧必须仍绑定原行，短暂解绑缓存仅在原图像快照完全一致时保留，避免 RecyclerView 复用后把新头像绘制到旧分组。

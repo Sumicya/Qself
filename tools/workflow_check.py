@@ -13,7 +13,7 @@
   6. 每个 job、每个 step 必须有中文 name；禁止无 name 的 uses / run；
   7. 产物步骤三件套：retention-days / if-no-files-found: error / overwrite: true；
   8. uses 一律钉 40 位 commit SHA（不许 @vN 裸引用）；
-  9. 失败时步骤摘要固定三行：结论、命令、摘录。
+  9. 失败时步骤摘要固定三项列表：- 结论：……、- 命令： 后接行内代码、- 摘录： 后接 text 代码块。
   10. workflow 级锁覆盖完整 build+cleanup 周期，避免 cleanup 替换下一轮 pending build。
 
 说明：第 8 条比附录 B 原文更严（原文只要求字段齐备，没规定 uses 的引用形式）。
@@ -150,10 +150,10 @@ def check_file(path: Path) -> list[str]:
         if not SHA.match(ver):
             bad.append(f'附录B8 uses 未钉 40 位 SHA：{ref}（应写成 action@<commit-sha>  # vN）')
 
-    # 9 失败时步骤摘要固定三行：结论、命令、摘录
+    # 9 失败时步骤摘要固定三项列表：结论、命令、摘录
     if re.search(r'if:\s*failure\(\)', text):
         if not all(k in text for k in ('结论：', '命令：', '摘录：')):
-            bad.append('附录B9 有 if: failure() 步骤，但缺「结论／命令／摘录」三行摘要')
+            bad.append('附录B9 有 if: failure() 步骤，但缺「结论／命令／摘录」三项列表摘要')
 
     if "if: failure()" in text:
         if 'GITHUB_STEP_SUMMARY' not in text or 'tail -n 12' not in text:

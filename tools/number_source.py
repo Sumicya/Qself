@@ -133,7 +133,7 @@ def self_test() -> int:
     bad = 0
     for name, text, expect in FIXTURES:
         got = len(scan(text))
-        print(f'{name}：期望命中 {expect}，实得 {got} —— {"红 ✓" if got == expect else "✗ 与手写常量不符"}')
+        print(f'{name}：期望命中 {expect}，实得 {got} —— {"通过" if got == expect else "失败：与手写常量不符"}')
         bad += got != expect
     print(f'自检：{len(FIXTURES)} 组，{len(FIXTURES) - bad} 组符合，{bad} 组不符')
     return 1 if bad else 0
