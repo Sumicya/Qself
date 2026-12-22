@@ -7,6 +7,13 @@
 - 不挂：相机预览、WebView 内部、QQ 系统级弹窗——LSPosed 触不到，保持原生。
 - 设计审计：无新增依赖；UI 颜色只来自 `Palette.roles()` 与 `Glass` 着色常量；`dimscan` 0；`dexcheck` 704 条符号 0 对不上。
 
+## 当前状态（2026-12-22；时间进气泡 / 头像不合并轮）
+
+- 消息时间改为气泡内底部绘制：`BubbleStamp` 弱表，`NagramBubbleDrawable` 画文字，底部留 `STAMP_H_DP`；不再改兄弟视图的宽度/gravity。
+- 连发组合并不再隐藏头像；每条消息保留原生头像，昵称只留组首。
+- 称号/昵称样式草案：`docs/evidence/msg-nick-title-draft.svg`，未动 QQ 原生称号图标。
+- 交付：main `54d759b25679c1f8863f4c1309155454cba27a17`；run #566（ID `51071613786`）成功，产物 `Qself-26.12.22.7.566`，Artifact ID `17553375437`，zip 437,201 B，APK 951,121 B。
+
 ## 当前状态（2026-12-22；气泡裁剪限定轮）
 
 - 分支：`main`；规范仍为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B）。上游已同步。
