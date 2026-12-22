@@ -140,8 +140,10 @@ internal class BubbleSurface(
     quote: View? = null,
     private val compactPadding: Boolean = false,
     private val fasterWrappers: List<Any> = emptyList(),
+    clipTarget: View? = null,
 ) {
     private val surface = WeakReference(surface)
+    private val clipView = WeakReference(clipTarget ?: surface)
     private val innerClears = java.util.concurrent.CopyOnWriteArrayList(
         collectBubbleInners(surface, quote, innerClears).map(::InnerClearState)
     )
@@ -151,8 +153,8 @@ internal class BubbleSurface(
     private val savedSurfaceMin = intArrayOf(surface.minimumWidth, surface.minimumHeight)
     private val savedSurfaceIncludePad = (surface as? android.widget.TextView)?.includeFontPadding
     private val savedSurfaceFasterPad = getFasterIncludePad(surface)
-    private val savedClipToOutline = surface.clipToOutline
-    private val savedOutlineProvider = surface.outlineProvider
+    private val savedClipToOutline = (clipTarget ?: surface).clipToOutline
+    private val savedOutlineProvider = (clipTarget ?: surface).outlineProvider
     private var lastSelf = false
     private var lastContinued = false
     private var lastContinues = false
@@ -183,9 +185,11 @@ internal class BubbleSurface(
         if (active) restoreInnerState()
         active = true
         lastSelf = self; lastContinued = continued; lastContinues = continues
-        if (v.outlineProvider !== bubbleOutline) v.outlineProvider = bubbleOutline
-        if (!v.clipToOutline) v.clipToOutline = true
-        v.invalidateOutline()
+        (clipView.get() ?: v).let { c ->
+            if (c.outlineProvider !== bubbleOutline) c.outlineProvider = bubbleOutline
+            if (!c.clipToOutline) c.clipToOutline = true
+            c.invalidateOutline()
+        }
         val dp = v.dp
         val roles = Palette.roles()
         // QQ 原生消息内容保持原样，浅色容器避免用饱和强调色直接垫在正文下。
@@ -343,11 +347,14 @@ internal class BubbleSurface(
             (it as? ViewGroup)?.let { group -> restoreArkOverflow(group) }
             if (it is android.widget.TextView && savedSurfaceIncludePad != null) it.includeFontPadding = savedSurfaceIncludePad
             savedSurfaceFasterPad?.let { pad -> setFasterIncludePad(it, pad) }
+        }
+        clipView.get()?.let {
             it.outlineProvider = savedOutlineProvider
             it.clipToOutline = savedClipToOutline
         }
         restoreInnerState()
     }
+
     /**
      * 把底板补到 Ark 卡片实际画到的宽度。
      *

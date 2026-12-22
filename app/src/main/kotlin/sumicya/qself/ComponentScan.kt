@@ -76,7 +76,7 @@ internal class ComponentScan(private val w: GroupRunWiring) {
                             (q as? ViewGroup)?.findViewById<View>(0x7f0a5c11)?.let(inners::add)
                             q
                         } else null
-                        bubbles.add(BubbleSurface(rootView, inners, quote, fasterWrappers = wrappers))
+                        bubbles.add(BubbleSurface(rootView, inners, quote, fasterWrappers = wrappers, clipTarget = bubbleView))
                     } else if (w.textType.isInstance(c) && (rootView ?: bubbleView) != null) {
                         val tmc = runCatching { w.textContentGetter.invoke(c) }.getOrNull()
                         val fg = runCatching { tmc?.let { w.textFgField.get(it) as? View } }.getOrNull()
@@ -91,15 +91,16 @@ internal class ComponentScan(private val w: GroupRunWiring) {
                                 surfaceTarget,
                                 listOfNotNull(bubbleView, fg, sel, linear, rel, tv),
                                 fasterWrappers = listOfNotNull(wrapper),
+                                clipTarget = bubbleView,
                             )
                         )
                     } else if (w.pttType.isInstance(c) && (bubbleView ?: rootView) != null) {
                         val surfaceTarget = rootView ?: bubbleView!!
                         val inners = if (rootView != null && bubbleView != null && rootView !== bubbleView) listOf(bubbleView) else emptyList()
-                        bubbles.add(BubbleSurface(surfaceTarget, inners))
+                        bubbles.add(BubbleSurface(surfaceTarget, inners, clipTarget = bubbleView))
                     } else if (w.unsupportType.isInstance(c)) {
                         (runCatching { w.unsupportTextGetter.invoke(c) as? View }.getOrNull())?.let { tv ->
-                            bubbles.add(BubbleSurface(tv, compactPadding = true))
+                            bubbles.add(BubbleSurface(tv, compactPadding = true, clipTarget = tv))
                         }
                     }
                 }
