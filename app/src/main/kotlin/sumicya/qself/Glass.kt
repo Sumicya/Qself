@@ -149,6 +149,16 @@ internal object BackdropRecorder {
 
     /** 当前线程是否已经在录。用于「明知在录就别开第二条路」的判断。 */
     fun busy(): Boolean = (depth.get() ?: 0) > 0
+
+    /** 一进一出必须配对；调用方只关心这一层是不是顶层。 */
+    inline fun <T> record(who: String, block: (top: Boolean) -> T): T {
+        val top = begin(who)
+        try {
+            return block(top)
+        } finally {
+            end()
+        }
+    }
 }
 
 class Glass(
@@ -173,7 +183,6 @@ class Glass(
     private val there = IntArray(2)
     private var key = 0L
     private var keyAccent = 0
-    private var busy = false
     private var drawableAlpha = 255
     private var drawableColorFilter: ColorFilter? = null
     private var lastFailureKey = Long.MIN_VALUE
@@ -210,7 +219,7 @@ class Glass(
     private fun stopAnimations() {
         kernel?.stop()
         pressAnim.cancel(); anim.cancel(); press = 0f; pressed = false; target = null
-        busy = false; key = 0L; recordValid = false; node.discardDisplayList()
+        key = 0L; recordValid = false; node.discardDisplayList()
     }
     fun dispose() {
         stopAnimations()
@@ -267,12 +276,12 @@ class Glass(
         // 每块玻璃都退化纯色罩，backdrop/kernel 整条材质路径静默死掉。判据（纯函数）没变，
         // 错的是接线：真机没验过，全绿的单测也钉不住求值顺序。
         val busyBefore = BackdropRecorder.busy()
-        val top = BackdropRecorder.begin("Glass.draw")
-        try {
-            drawInner(canvas, record = top, busy = busyBefore)
-        } finally {
-            BackdropRecorder.end()
-            CostMeter.add(COST_GLASS, started)
+        BackdropRecorder.record("Glass.draw") { top ->
+            try {
+                drawInner(canvas, record = top, busy = busyBefore)
+            } finally {
+                CostMeter.add(COST_GLASS, started)
+            }
         }
     }
 
@@ -337,34 +346,29 @@ class Glass(
             canvas.drawRenderNode(node)
             return true
         }
-        busy = true
-        try {
-            val w = b.width() + 2 * pad
-            val h = b.height() + 2 * pad
-            val accent = Palette.roles(night).surfaceContainerLowest
-            val blurRadius = glassBlurDp() * dp
-            val blurKey = (blurRadius * 100f).toLong()
-            val k = (w.toLong() shl 32) or ((h.toLong() and 0xFFFFL) shl 16) or
-                ((blurKey and 0x7FFFL) shl 1) or (if (night) 1L else 0L)
-            if (k != key || accent != keyAccent) {
-                node.setRenderEffect(effect(w, h, night, accent, blurRadius))
-                key = k; keyAccent = accent; recordValid = false
-            }
-            node.setPosition(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
-            val rc = node.beginRecording(w, h)
-            try {
-                rc.translate((pad - b.left).toFloat(), (pad - b.top).toFloat())
-                behind(rc)
-            } finally {
-                node.endRecording()
-            }
-            canvas.drawRenderNode(node)
-            recordValid = true
-            lastRecordDraw = draws
-            return true
-        } finally {
-            busy = false
+        val w = b.width() + 2 * pad
+        val h = b.height() + 2 * pad
+        val accent = Palette.roles(night).surfaceContainerLowest
+        val blurRadius = glassBlurDp() * dp
+        val blurKey = (blurRadius * 100f).toLong()
+        val k = (w.toLong() shl 32) or ((h.toLong() and 0xFFFFL) shl 16) or
+            ((blurKey and 0x7FFFL) shl 1) or (if (night) 1L else 0L)
+        if (k != key || accent != keyAccent) {
+            node.setRenderEffect(effect(w, h, night, accent, blurRadius))
+            key = k; keyAccent = accent; recordValid = false
         }
+        node.setPosition(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
+        val rc = node.beginRecording(w, h)
+        try {
+            rc.translate((pad - b.left).toFloat(), (pad - b.top).toFloat())
+            behind(rc)
+        } finally {
+            node.endRecording()
+        }
+        canvas.drawRenderNode(node)
+        recordValid = true
+        lastRecordDraw = draws
+        return true
     }
 
     private fun effect(w: Int, h: Int, night: Boolean, accent: Int, blurRadius: Float): RenderEffect {
@@ -399,12 +403,7 @@ class Glass(
         // HeaderPillsDrawable 是直接调 recordBehind 录共享底图的，那一刻 draw() 的深度还是 0，
         // 底图里遇到的每一颗玻璃都会拿到「最外层」身份，各自又把整页录一遍 —— 一页三颗胶囊
         // 就是三份整页底图叠在一起。录制期间遇到的玻璃一律降级纯色罩（见 drawInner）。
-        BackdropRecorder.begin("Glass.recordBehind")
-        try {
-            recordBehindInner(rc, useTightBounds)
-        } finally {
-            BackdropRecorder.end()
-        }
+        BackdropRecorder.record("Glass.recordBehind") { recordBehindInner(rc, useTightBounds) }
     }
 
     private fun recordBehindInner(rc: Canvas, useTightBounds: Boolean) {

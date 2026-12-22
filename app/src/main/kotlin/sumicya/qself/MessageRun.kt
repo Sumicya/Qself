@@ -3,7 +3,6 @@ package sumicya.qself
 
 import android.graphics.drawable.Drawable
 import android.util.SparseArray
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import java.lang.ref.WeakReference
@@ -11,15 +10,14 @@ import java.util.WeakHashMap
 import kotlin.math.roundToInt
 
 /**
- * 消息连发（TG 式成组）：同一个人连续发几条时，昵称与头像只留在组首，续条收紧上间距；
- * 头像在组内用浮动方式跟着内容中心走。
+ * 消息连发（TG 式成组）：同一个人连续发几条时，昵称只留在组首，续条收紧上间距；
+ * 头像只保留组内最后一条的原生头像，前面各行藏掉，随该行一起滚动。
  *
  * 判据（动手前定，可复算）：这批代码围绕一张「视图 → 组绑定」表（runMeasurements /
- * runVisibilities / runIndexes / runAvatars），绑定、测量、布局、还原四步共用同一份
+ * runVisibilities / runIndexes），绑定、测量、布局、还原四步共用同一份
  * 状态。groupRuns() 装钩子，refreshChatLayout/resetChatLayout 是它的开关口，
  * 三者必须同文件，否则「谁记的账谁还原」就跨文件了。气泡表面与行约束几何独立放在
- * MessageBubbleLayout.kt；头像浮绘绘制器独立放在 RunAvatarOverlay.kt。两处只消费本文件
- * 的绑定与布局状态，不另建一套状态账本。
+ * MessageBubbleLayout.kt。
  * 实测：搬出符号被 Chat.kt 引用 2 处（runSenderPair/continuesMessageRun），
  * 向内依赖 Chat.kt 的 msgId/isSelfMsg/follows/record 四条小工具（无回路）。
  * 边数：对外四个纯几何函数（runTopGap / compactMessageTop / nagramBubbleRadii / nagramRowMargins）加一个运行组安装入口；气泡圆角与内边距的读数也在这里，只有设置页写它们。
@@ -81,152 +79,21 @@ private class RunSpacing(view: View) {
     }
 }
 
-/** 模块覆盖与 QQ 原生可见性分开，原生异步刷新不能把续条昵称/重复头像重新亮出来。 */
-internal fun runVisibility(native: Int, override: Int?): Int =
-    if (override == View.INVISIBLE && native != View.VISIBLE) native else override ?: native
-
-/** 复用的行会把上一轮我们自己写的 INVISIBLE 当成原生状态带回来；松手时按可见处理，否则新消息永远没有头像。 */
-internal fun releasedRunVisibility(native: Int): Int = if (native == View.INVISIBLE) View.VISIBLE else native
-
-/** 浮绘头像源必须已有 drawable；INVISIBLE 仍可绘制，GONE 与未加载状态跳过。 */
-internal fun runAvatarSourceAvailable(imageVisibility: Int, hasDrawable: Boolean): Boolean =
-    imageVisibility != View.GONE && hasDrawable
-
-/** 缓存 Face 必须仍属于原绑定、原布局、原 drawable 与原 ImageView 几何。 */
-internal fun runAvatarSnapshotCurrent(
-    bindingValid: Boolean, groupMatches: Boolean, layoutMatches: Boolean,
-    viewAttached: Boolean, targetAttached: Boolean, imageVisible: Boolean,
-    drawableMatches: Boolean, imageMatrixMatches: Boolean, imagePaddingMatches: Boolean,
-    cropToPaddingMatches: Boolean, imageSizeMatches: Boolean, avatarRegistered: Boolean,
-): Boolean = bindingValid && groupMatches && layoutMatches && viewAttached && targetAttached &&
-    imageVisible && drawableMatches && imageMatrixMatches && imagePaddingMatches &&
-    cropToPaddingMatches && imageSizeMatches && avatarRegistered
-
-/** 活动 Face 还要确认 View 行仍登记在原 RunBinding/RunLayout 下。 */
-internal fun runAvatarActiveBindingCurrent(
-    snapshotCurrent: Boolean, rowBindingMatches: Boolean, layoutBindingMatches: Boolean,
-): Boolean = snapshotCurrent && rowBindingMatches && layoutBindingMatches
-
-/**
- * 这次 `setVisibility` 是不是 QQ 在「回声」我们自己写下的隐藏。
- *
- * 三个条件同时成立才算：我们正占着隐藏、视图上现在也正是隐藏、QQ 传来的值还是隐藏。
- * 这时它只是把我们的值原样报回来，**不能**记成原生状态——否则 `native` 被污染成
- * 「本来就要藏」，松手时 [releasedRunVisibility] 会把整组头像点亮。
- */
-internal fun isEchoOfOurHide(override: Int?, shown: Int?, value: Int): Boolean =
-    override == View.INVISIBLE && shown == View.INVISIBLE && value == View.INVISIBLE
-
 private val runMeasurements = WeakHashMap<View, WeakReference<RunBinding>>()
-private val runVisibilities = WeakHashMap<View, RunVisibility>()
-/**
- * 已拆账、但视图上还留着我们写的 INVISIBLE 的记录：下一轮 [RunVisibility] 靠它分清谁写的。
- *
- * 存 [Recording] 而不是直接存 [RunVisibility]：弱键回收后要能从 [Recording.gone] 看出「视图没了」，
- * 不能把一份没有视图的记录当成「还占着 INVISIBLE」继续传给下一轮。
- */
-private val releasedVisibilities = WeakHashMap<View, Recording>()
-private class Recording(val owner: RunVisibility)
-internal class RunVisibility(view: View) {
-    private val view = WeakReference(view)
-    /** 上一轮登记（同一视图）留给我们的「最后写入值」：用来分辨这 INVISIBLE 是谁写的。 */
-    private var lastWritten: Int? = (runVisibilities[view] ?: releasedVisibilities.remove(view)?.owner)?.lastWritten
-    /** 上一轮是否正占着 INVISIBLE（拆账时留下的记录）：是则视图上的 INVISIBLE 算我们写的。 */
-    private val inheritedInvisible = lastWritten == View.INVISIBLE
-    /**
-     * 此刻这个视图本来的可见性。视图上若挂着 `INVISIBLE` 而我们记着「是最后一次写的是 INVISIBLE」，
-     * 那就是我们自己写的，原值应当按 VISIBLE 记；否则它可能来自 QQ 自己的一次异步刷新 ——
-     * 那种情况**原样保留**。以前无差别把 INVISIBLE 当 VISIBLE，会把 QQ 主动藏掉的头像永久点亮。
-     */
-    var native: Int = runVisibilities[view]?.native
-        ?: if (view.visibility == View.INVISIBLE && inheritedInvisible) View.VISIBLE else view.visibility
-    private var override: Int? = null
-    var writing = false
-    init { runVisibilities[view] = this }
-    /**
-     * QQ 自己调 `setVisibility`。
-     *
-     * 关键在「这值是谁写的」：QQ 内部大量路径是 `if (x) setVisibility(VISIBLE) else setVisibility(GONE)`，
-     * 它读到的「旧值」往往是我们刚写下的 INVISIBLE。把它当原生值记下来，`native` 就被污染成
-     * 「用户/QQ 本来就要藏」——松手时 [releasedRunVisibility] 再把它点亮，整组头像一起冒出来。
-     *
-     * 口径：我们正占着 INVISIBLE 且视图上仍是 INVISIBLE 时，这次回调视为 QQ 在回应我们的写入，
-     * **不改 `native`**；其余情况（我们没占，或视图已被 QQ 改成别的值）按 QQ 说的记。
-     */
-    fun receive(value: Int): Int {
-        val echo = isEchoOfOurHide(override, view.get()?.visibility, value)
-        if (!echo) native = value
-        return runVisibility(native, override)
-    }
-    /** 这个视图现在不可见，是不是我们自己写的。真·原生藏（QQ 本来就没有头像）不该被当成可画源。 */
-    val hiddenByUs: Boolean get() = override == View.INVISIBLE || lastWritten == View.INVISIBLE
-    fun apply(value: Int?) {
-        // 只在我们**确实占着**隐藏、且视图上那个 INVISIBLE 是**我们写的**时，才把原值恢复成可见。
-        // 以前无条件 releasedRunVisibility(native)：native 只要曾是 INVISIBLE 就被洗成 VISIBLE，
-        // 于是 QQ 自己藏掉的头像被我们永久点亮，而且这个 VISIBLE 还会被下一轮当成「原生值」继承下去
-        //（capture→dispose→recreate 每轮都洗一次）——整组每行冒头像就是这么来的。
-        if (value == null && override == View.INVISIBLE && lastWritten == View.INVISIBLE) {
-            native = releasedRunVisibility(native)
-        }
-        override = value
-        view.get()?.let {
-            val target = runVisibility(native, override)
-            if (it.visibility != target) {
-                writing = true
-                try { it.visibility = target; lastWritten = target } finally { writing = false }
-            }
-        }
-    }
-    /**
-     * 拆账：从登记表摘掉自己，**不碰视图可见性**，「谁还占着 INVISIBLE」这件事要留给下一轮。
-     *
-     * 表按视图存、一个视图只留一个主人；但下一轮接管时 `lastWritten` 得读得到，
-     * 否则它会把我们写的 INVISIBLE 误当成 QQ 自己藏的（或反过来洗成 VISIBLE）。所以摘表之前
-     * 把本对象挂进 `releasedVisibilities`，下一轮构造时优先从那里继承。
-     */
-    fun release() {
-        val key = view.get()
-        if (key == null || runVisibilities[key] !== this) return
-        // 只在「我们确实占着 INVISIBLE 且视图上仍是 INVISIBLE」时才留记录：
-        // 这时下一轮必须知道这 INVISIBLE 是我们写的（否则会当成 QQ 自己藏的、或洗成 VISIBLE）。
-        if (override == View.INVISIBLE && key.visibility == View.INVISIBLE) {
-            releasedVisibilities[key] = Recording(this)
-            if (releasedVisibilities.size > 128) {
-                releasedVisibilities.entries.removeAll { (k, _) -> !k.isAttachedToWindow }
-            }
-        } else if (releasedVisibilities[key]?.owner === this) {
-            releasedVisibilities.remove(key)
-        }
-        runVisibilities.remove(key)
-        override = null
-    }
-
-    /** 真还原（关功能/重置）：把我们写的可见性还回原值，再拆账。 */
-    fun restoreAndRelease() {
-        apply(null)
-        release()
-    }
-}
-internal class RunAvatar(container: View, image: View) {
-    val container = WeakReference(container)
-    val image = WeakReference(image)
-    val visibility = RunVisibility(container)
-    fun hide() = visibility.apply(View.INVISIBLE)
-    fun restore() = visibility.apply(null)
-}
 internal class RunLayout(val avatars: List<RunAvatar>, nicks: List<View>, contents: List<View>, slots: List<View>,
     root: View, avatarSlots: List<View>, val bubbles: List<BubbleSurface> = emptyList(),
     val rowGeometry: RowGeometry? = null, var self: Boolean = false, var continues: Boolean = false) {
     private val root = WeakReference(root)
     val avatarSlots = avatarSlots.map { WeakReference(it) }
     private var compact = false
+    private var measuredContinues: Boolean? = null
     private val spacing = slots.map(::RunSpacing)
     val nicks = nicks.map(::RunVisibility)
     val contents = contents.map { WeakReference(it) }
-    val contentSlots = slots.map { WeakReference(it) }
     fun apply(continued: Boolean, enabled: Boolean) {
         val next = enabled && continued
         if (compact != next) { compact = next; root.get()?.requestLayout() }
+        if (measuredContinues != continues) { measuredContinues = continues; root.get()?.requestLayout() }
         spacing.forEach { it.apply(enabled && continued) }
         // 先更新昵称可见性，使 RowGeometry.apply() 能依据当前是否显示组首 ID 计算正文上边距；自己与他人在组首均显示 ID。
         nicks.forEach { it.apply(if (enabled && continued) View.GONE else null) }
@@ -234,7 +101,7 @@ internal class RunLayout(val avatars: List<RunAvatar>, nicks: List<View>, conten
         val bubbleOn = on("气泡统一")
         bubbles.forEach { it.apply(self, continued, continues, bubbleOn) }
         // NagramXF 规则：多格块里只有底边那一格画头像（ChatMessageCell.java:7081）。
-        // 对应到 QQ 连发组：只有组内最后一条保留原生头像，前面各行藏掉；浮绘由 RunFloat 按组底统一画一颗。
+        // 对应到 QQ 连发组：只有组内最后一条保留原生头像，前面各行藏掉。
         val avatarOn = avatarVisibleInRun(continues, enabled)
         avatars.forEach { if (avatarOn) it.restore() else it.hide() }
     }
@@ -262,7 +129,7 @@ internal class RunLayout(val avatars: List<RunAvatar>, nicks: List<View>, conten
      *
      * 这里曾经调 [restore]，于是 `capture()` 每次重绑（滚动、正文异步更新、组件重扫）
      * 都先把组里所有头像写成 VISIBLE，再由新 `RunVisibility` 读回 `native = VISIBLE`。
-     * 净效果：每个续条行的原生头像都被点亮，而浮绘又在组底画一颗 —— 屏幕上就是一头像一摞。
+     * 净效果：每个续条行的原生头像都被点亮 —— 屏幕上就是一头像一摞。
      * 拆账不是还原：可见性由下一次 [apply] 按本帧的 `continues` 重算。
      */
     fun dispose() {
@@ -280,9 +147,7 @@ internal class RunBinding(var item: Any, adapter: Any, var index: Int, var group
 }
 private val bindingRun = ThreadLocal<Pair<View, RunBinding>>()
 private val runIndexes = WeakHashMap<Any, Pair<WeakReference<List<*>>, RunStarts>>()
-private val pendingAttachments = WeakHashMap<View, View.OnAttachStateChangeListener>()
 private val pendingRun = WeakHashMap<View, RunBinding>()
-private val runAvatars = WeakHashMap<ViewGroup, RunAvatars>()
 
 fun groupRuns() {
     // 始终跟踪复用；昵称/间距在绑定和开关变化时处理，绘制器只跟随滚动。
@@ -310,32 +175,16 @@ fun groupRuns() {
         val bindingVB = ThreadLocal<Boolean>()
         var reported = false
         var warned = false
-        fun unbind(row: View) = runAvatars.values.forEach { it.unbind(row) }
-        fun register(row: View, run: RunBinding) {
-            if (!row.isAttachedToWindow || pendingRun[row] !== run || run.layout == null) return
-            val host = generateSequence(row.parent) { it.parent }.filterIsInstance<ViewGroup>()
-                .firstOrNull { parent -> generateSequence<Class<*>>(parent.javaClass) { it.superclass }
-                    .any { it.name == "androidx.recyclerview.widget.RecyclerView" } } ?: return
-            val renderer = runAvatars[host] ?: RunAvatars(host).also { runAvatars[host] = it }
-            renderer.bind(row, run)
+        fun register(run: RunBinding) {
             val layout = run.layout ?: return
             if (!reported && layout.avatars.isNotEmpty() && layout.contents.isNotEmpty()) {
                 reported = true
                 log("TG连发定位：原头像容器=${layout.avatars.size}，实际内容=${layout.contents.size}，昵称=${layout.nicks.size}；头像只留组内最后一条")
             }
         }
-        fun capture(binder: Any, row: View, run: RunBinding) {
-            // 先摘账再拆旧布局。顺序反了会出两种病：
-            //  1) RunAvatars.rows 仍握着旧 RunLayout，下一次 bind 判定「layout 变了」走 unbind→state.detach()，
-            //     把已拆过账的旧布局再 restore 一次（气泡/昵称的保存值早被新一轮覆盖）；
-            //  2) 旧布局的 avatar 登记残留在浮绘里，与新登记指向同一批视图，一帧画两颗。
-            // unbind(row) 已经把这个 run 的旧布局摘账并 restore 过；这里再 dispose 一遍就是重复还原：
-            // bubble 的保存值会以「第一次还原后的状态」为基准被覆盖，第二次再也还不回去。
-            // 所以只在旧布局**没挂在任何行上**时才补一次 dispose（例如行刚被复用走、登记已空）。
-            // 先摘账，再看这个旧布局是否还有别的行挂着（同一 layout 不该被两行共用，但复用竞态下可能）。
-            unbind(row)
-            val stillBound = runAvatars.values.any { it.holds(run) }
-            if (!stillBound) run.layout?.dispose()
+        fun capture(binder: Any, run: RunBinding) {
+            // 先拆旧账再建新布局。dispose 只摘账、不动视图；可见性由下一次 apply 按本帧 continues 重算。
+            run.layout?.dispose()
             run.layout = runCatching {
                 scan.run(binder)
                 val avatars = scan.avatars
@@ -347,7 +196,7 @@ fun groupRuns() {
                 val rootView = w.vbRoot.invoke(binder) as View
                 val tpl = runCatching { w.vbTemplate.get(binder) }.getOrNull()
                 val isBubbleRow = tpl != null && (w.tplReceiver.isInstance(tpl) || w.tplSender.isInstance(tpl))
-                // 居中灰字提示（template.m，含撤回后的「你撤回了一条消息」）不生成 RunLayout，保持原生居中且不进入连发浮绘。
+                // 居中灰字提示（template.m，含撤回后的「你撤回了一条消息」）不生成 RunLayout，保持原生居中且不进入连发分组。
                 if (!isBubbleRow) {
                     runMeasurements.remove(rootView)
                     null
@@ -366,7 +215,7 @@ fun groupRuns() {
             }.onFailure { if (!warned) { warned = true; log("TG连发定位：组件读取失败，未改该消息布局", it) } }.getOrNull()
             run.layout?.let { runMeasurements[w.vbRoot.invoke(binder) as View] = WeakReference(run) }
             run.layout?.apply(run.continued, on("连发合并"))
-            if (run.layout != null) register(row, run) else unbind(row)
+            register(run)
         }
         fun context(binder: Any): Pair<View, RunBinding>? {
             bindingRun.get()?.let { return it }
@@ -377,11 +226,10 @@ fun groupRuns() {
         hook(w.vb.method("k1")) { chain ->
             if (!w.vb.isInstance(chain.thisObject)) return@hook chain.proceed()
             val context = context(chain.thisObject)
-            context?.first?.let(::unbind)
             val previous = bindingVB.get()
             bindingVB.set(true)
             try { chain.proceed().also {
-                context?.let { (row, run) -> capture(chain.thisObject, row, run) }
+                context?.let { (_, run) -> capture(chain.thisObject, run) }
             } } finally { if (previous == null) bindingVB.remove() else bindingVB.set(previous) }
         }
         // 延后激活昵称等附加组件也要登记，不能只拍第一次 k1 的组件快照。
@@ -389,8 +237,7 @@ fun groupRuns() {
             if (bindingVB.get() == true ||
                 (w.extras.get(chain.thisObject) as SparseArray<*>).get(chain.getArg(0) as Int) != null) return@hook chain.proceed()
             val context = context(chain.thisObject)
-            context?.first?.let(::unbind)
-            chain.proceed().also { context?.let { (row, run) -> capture(chain.thisObject, row, run) } }
+            chain.proceed().also { context?.let { (_, run) -> capture(chain.thisObject, run) } }
         }
         hook(w.vb.getDeclaredMethod("H1", w.msgItemClass)) { chain ->
             chain.proceed().also {
@@ -403,15 +250,15 @@ fun groupRuns() {
             if (state == null || state.writing) chain.proceed()
             else chain.proceed(arrayOf<Any?>(state.receive(chain.getArg(0) as Int)))
         }
-        // 原生头像保持已测量以供浮绘，但续条行高不再被头像槽撑大。
+        // 原生头像保持已测量，但续条行高不再被头像槽撑大。
         // 直接采用 ConstraintLayout.onLayout 使用的 w.widget Y/height，不猜子视图坐标。
         hook(w.constraints.getDeclaredMethod("onMeasure", Integer.TYPE, Integer.TYPE)) { chain ->
             chain.proceed().also {
                 val row = chain.thisObject as ViewGroup
                 val run = runMeasurements[row]?.get() ?: return@also
                 val layout = run.layout ?: return@also
-                if (!run.valid || !run.continued || !on("连发合并") ||
-                    View.MeasureSpec.getMode(chain.getArg(1) as Int) == View.MeasureSpec.EXACTLY) return@also
+                if (!shouldCompactRunHeight(run.valid, run.continues, on("连发合并"),
+                        View.MeasureSpec.getMode(chain.getArg(1) as Int) == View.MeasureSpec.EXACTLY)) return@also
                 val excluded = layout.avatarSlots.mapNotNull { it.get() }
                 var bottom = 0
                 for (i in 0 until row.childCount) {
@@ -516,7 +363,7 @@ fun groupRuns() {
         } }
         hook(w.adapter.method("n0")) { chain ->
             val row = runCatching { chain.getArg(0)?.get("itemView") as? View }.getOrNull()
-            row?.let { pendingRun.remove(it); unbind(it) }
+            row?.let { pendingRun.remove(it)?.layout?.dispose() }
             val source = w.data.invoke(chain.thisObject)
             if (source != null) w.differAdapters[source] = WeakReference(chain.thisObject)
             val list = source?.let { w.current.invoke(it) as? List<*> }
@@ -540,74 +387,26 @@ fun groupRuns() {
                                 ?: (WeakReference(list) to RunStarts(list.size)).also { runIndexes[chain.thisObject] = it }
                             regroup(chain.thisObject, list, cache.second)
                         }
-                        if (row.isAttachedToWindow) register(row, run) else if (!pendingAttachments.containsKey(row)) {
-                            // 同步接入首次 attach，在这一帧 pre-draw 前定位，不排主线程 post 队列。
-                            val listener = object : View.OnAttachStateChangeListener {
-                                override fun onViewAttachedToWindow(view: View) {
-                                    view.removeOnAttachStateChangeListener(this)
-                                    pendingAttachments.remove(view)
-                                    pendingRun[view]?.let { register(view, it) }
-                                }
-                                override fun onViewDetachedFromWindow(view: View) = Unit
-                            }
-                            pendingAttachments[row] = listener
-                            row.addOnAttachStateChangeListener(listener)
-                        }
+                        register(run)
                     }
                 }
             } finally { bindingRun.set(previous) }
         }
-        // 浮绘头像盖住的那一块不吃列表的手势：按下就记下面，抬手指或长按原样转给最后一行那颗原生头像；
-        // 移动超过阈值就当滑动交还列表。关闭「连发合并」时第 3 行直接返回 false，等于没装。
-        hook(ViewGroup::class.java.getDeclaredMethod("dispatchTouchEvent", MotionEvent::class.java),
-            counted = false) { chain ->
-            val renderer = (chain.thisObject as? ViewGroup)?.let { runAvatars[it] }
-            if (renderer != null && renderer.touch(chain.getArg(0) as MotionEvent)) true else chain.proceed()
-        }
     } finally { feature = owner }
 }
 
-internal fun floatingRunAvatarTop(groupTop: Float, groupBottom: Float, viewportTop: Float,
-    viewportBottom: Float, height: Float, gap: Float): Float? {
-    if (!groupTop.isFinite() || !groupBottom.isFinite() || !height.isFinite() || height <= 0f ||
-        !viewportTop.isFinite() || !viewportBottom.isFinite() || viewportBottom <= viewportTop ||
-        !gap.isFinite() || gap < 0f || groupTop > groupBottom) return null
-    if (groupBottom <= viewportTop || groupTop >= viewportBottom) return null
-    // 头像只能落在「本组的纵向范围」与「可视区」的交集里。原来的 minOf 只夹了上界：
-    // 组刚滚到屏幕底部时（组首在可视区下沿之上不到一个头像高），它会算到可视区底部那个 y，
-    // 而那个 y 在组首之上 —— 头像跑到上一组的内容上，压在别人气泡的文字上，这就是「一坨」。
-    // 下界因此必须是组首与可视区上沿的较大者：宁可头像贴住组首，也不许越出本组去画。
-    val low = maxOf(groupTop, viewportTop)
-    val high = minOf(groupBottom, viewportBottom - gap) - height
-    // 组本身比可视区矮、却被夹掉时（组首在可视区上沿附近、组底刚好在视口下沿之外），
-    // 旧实现返回 low＝贴组首，头像就压到本组第一条的文字上，看着像「错位」。
-    // 居底是规则：只要组底还在屏幕里，就贴组底；组底真的出了屏幕，才夹到可视区下沿。
-    if (high <= low) return maxOf(low, minOf(groupBottom, viewportBottom - gap) - height)
-    return (groupBottom - height).coerceIn(low, high)
-}
-
 fun refreshChatLayout() {
-    runAvatars.values.forEach { it.refresh() }
     pendingRun.values.forEach { run -> run.layout?.apply(run.continued, on("连发合并")) }
 }
 
 fun resetChatLayout() {
     // 关功能是「真还原」：先把每行登记里的头像/昵称可见性写回原值，再拆表。
     // 只 dispose（拆账不动视图）会让关掉开关后头像仍然缺席——那些 INVISIBLE 是我们写的。
-    runAvatars.values.forEach { it.dispose() }
-    pendingAttachments.entries.toList().forEach { (view, listener) -> view.removeOnAttachStateChangeListener(listener) }
-    // pendingRun 里可能还有没进 runAvatars 登记的行（刚绑上、还没 attach）：同样真还原。
     pendingRun.values.forEach { it.layout?.releaseToNative() }
-    runAvatars.clear(); pendingRun.clear(); runIndexes.clear(); pendingAttachments.clear()
-    runVisibilities.clear(); releasedVisibilities.clear(); runMeasurements.clear(); bindingRun.remove()
+    pendingRun.clear(); runIndexes.clear()
+    resetRunAvatarState(); runMeasurements.clear(); bindingRun.remove()
 }
 
-/**
- * 连发组里这一行要不要保留原生头像。NagramXF 的判据是「多格块的底边那一格画头像」，
- * 换到 QQ 的连发组就是「这一行后面没有同组的下一条」（`continues == false`）。
- * 关掉「连发合并」时全部还原，和改前的原生表现一致。
- */
-internal fun avatarVisibleInRun(continues: Boolean, enabled: Boolean): Boolean = !enabled || !continues
 
 /** 只有双方共有的标识才能比较；不能一条用 UID、另一条用后来才补齐的 UIN。 */
 internal fun runSenderPair(uid: String?, uin: Long?, self: Boolean, previousUid: String?, previousUin: Long?,
@@ -624,6 +423,10 @@ internal fun runItemIndex(list: List<*>, item: Any, previous: Int): Int {
     val id = msgId(item)?.takeIf { it != 0L } ?: return -1
     return list.indexOfFirst { msgId(it) == id }
 }
+
+/** 只有藏掉头像的行才收紧高度；最后一条要留出原生头像的高度。 */
+internal fun shouldCompactRunHeight(valid: Boolean, continues: Boolean, enabled: Boolean, exact: Boolean): Boolean =
+    valid && continues && enabled && !exact
 
 internal fun compactRunHeight(nativeHeight: Int, contentBottom: Int, paddingBottom: Int, minimum: Int): Int =
     if (contentBottom <= 0) nativeHeight else minOf(nativeHeight, maxOf(minimum, contentBottom + paddingBottom))

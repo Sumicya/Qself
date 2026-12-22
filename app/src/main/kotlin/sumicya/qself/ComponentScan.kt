@@ -39,9 +39,9 @@ internal class ComponentScan(private val w: GroupRunWiring) {
             when {
                 w.avatarType.isInstance(c) -> {
                     val view = w.componentRoot.invoke(c) as? View ?: continue
-                    val image = w.avatarImage.invoke(c) as? View ?: continue
+                    w.avatarImage.invoke(c) as? View ?: continue
                     (w.componentSlot.invoke(c) as? View)?.let { avatarSlots.add(it) }
-                    if (avatars.none { it.container.get() === view }) avatars.add(RunAvatar(view, image))
+                    if (avatars.none { it.container.get() === view }) avatars.add(RunAvatar(view))
                 }
                 (w.nickType.isInstance(c) || w.slotNickType.isInstance(c)) -> (w.componentSlot.invoke(c) as? View)?.let { nicks.add(it) }
                 w.contentType.isInstance(c) -> {

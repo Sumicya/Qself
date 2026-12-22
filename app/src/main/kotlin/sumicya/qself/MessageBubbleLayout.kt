@@ -169,7 +169,7 @@ internal class BubbleSurface(
         val roles = Palette.roles()
         // QQ 原生消息内容保持原样，浅色容器避免用饱和强调色直接垫在正文下。
         val fill = if (self) roles.primaryContainer else roles.surfaceContainerHigh
-        val pad = bubblePaddingPlan(dp, bubblePaddingDp()).outerPx
+        val pad = bubblePaddingPlan(dp, bubblePaddingDp()).edgePx
         val curDrawable = drawable
         if (curDrawable == null) {
             val created = NagramBubbleDrawable(fill, self, continued, continues, dp)

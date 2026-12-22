@@ -1,3 +1,11 @@
+## 26.12.22 — 重写连发头像、气泡内边距与玻璃录制
+
+- **需求**：用户选定 b/c 允许不等价、以 `./tools/check.sh` 全绿为验收、界面遵循 Miuix 令牌，并要求推送与出包。
+- **改动**：连发头像移除浮绘 overlay 与触摸转发，组内只保留最后一条原生头像；`RunAvatarOverlay.kt` 改为只持有可见性账本。气泡 `BubblePaddingPlan` 收成单一 `edgePx`，skin／富文本／回复／引用内层全部归零，去掉外层与富文本底部的双份留白。玻璃 `BackdropRecorder.record` 统一 begin/end 配对，删除 `Glass.busy` 死字段；`HeaderStyle` 共享底图改走同一入口。
+- **验证**：`./tools/check.sh` exit 0——108 Kotlin tests/178 classes、deadcode 问题 0、dimscan 自检 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK；主码 `wc -l` 13,231 → 12,649（`MessageRun.kt` 653 → 456、`RunAvatarOverlay.kt` 490 → 138、`BubblePadding.kt` 116 → 85）。
+- **测试调整**：删除 5 个只覆盖已移除浮绘函数的断言（源可用性、快照身份、浮绘居底）；保留原生头像规则与续条高度测试，新增「只有藏头像的行才收紧高度」1 条。Kotlin 测试数 112 → 108。
+- **未验证**：Android 真机视觉与触控；本轮改动了头像、气泡与玻璃三条绘制路径，需安装后按实际截图复核。
+
 ## 26.12.22 — 重构 Looks 钩子安装并重写 README 对齐生效规范
 
 - **需求**：用户要求重构重写；本轮生效规范由 `9f58b1cc643bd60db09539e1b4f18e3e59b681ca`（19,099 B）换为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B，2026-12-21T13:41:01Z），要求项目 README 不超过 30 行、给用户的命令只用可任意目录执行的 `gh api` 或下载命令。

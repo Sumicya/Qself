@@ -10,21 +10,6 @@ import org.junit.Test
 
 /** 纯逻辑回归检查：防撤回 protobuf 判断与 99+ 精确数字替换条件。 */
 class ProtoTest {
-    @Test fun mergedAvatarSkipsUnloadedAndGoneSources() {
-        assertFalse(runAvatarSourceAvailable(android.view.View.VISIBLE, false))
-        assertFalse(runAvatarSourceAvailable(android.view.View.GONE, true))
-        assertTrue(runAvatarSourceAvailable(android.view.View.INVISIBLE, true))
-        assertTrue(runAvatarSourceAvailable(android.view.View.VISIBLE, true))
-    }
-
-    @Test fun mergedAvatarSnapshotRejectsReusedDrawableAndRowBinding() {
-        assertTrue(runAvatarSnapshotCurrent(true, true, true, true, true, true, true, true, true, true, true, true))
-        assertFalse(runAvatarSnapshotCurrent(true, true, true, true, true, true, false, true, true, true, true, true))
-        assertFalse(runAvatarSnapshotCurrent(true, true, true, true, true, true, true, false, true, true, true, true))
-        assertFalse(runAvatarActiveBindingCurrent(true, false, true))
-        assertFalse(runAvatarActiveBindingCurrent(true, true, false))
-    }
-
     @Test fun badgeRisesHalfAGlyphFromOriginalPositionWithoutLayoutDrift() {
         assertEquals(-7f,raisedBadgeTranslation(0f,14))
         assertEquals(-3.5f,raisedBadgeTranslation(4f,15))
@@ -268,13 +253,6 @@ class ProtoTest {
         assertEquals(1f, -30f + barTouchOffset(-30f, 800))
     }
 
-    @Test fun avatarOverlaySkipsMissingDrawablesButAcceptsInvisibleLoadedImages() {
-        assertFalse(runAvatarSourceAvailable(android.view.View.VISIBLE, false))
-        assertFalse(runAvatarSourceAvailable(android.view.View.GONE, true))
-        assertTrue(runAvatarSourceAvailable(android.view.View.INVISIBLE, true))
-        assertTrue(runAvatarSourceAvailable(android.view.View.VISIBLE, true))
-    }
-
     @Test fun onlyTheLastRowOfARunKeepsTheAvatar() {
         // NagramXF `ChatMessageCell.java:7081`：多格块只有底边那一格画头像。
         // 映射到连发组：只有 `continues == false` 的那一行保留原生头像。
@@ -289,28 +267,20 @@ class ProtoTest {
         assertTrue(avatarVisibleInRun(continues = false, enabled = false))
     }
 
+    @Test fun onlyRowsThatHideTheAvatarCompactTheirHeight() {
+        assertTrue(shouldCompactRunHeight(valid = true, continues = true, enabled = true, exact = false))
+        assertFalse(shouldCompactRunHeight(valid = true, continues = false, enabled = true, exact = false))
+        assertFalse(shouldCompactRunHeight(valid = true, continues = true, enabled = false, exact = false))
+        assertFalse(shouldCompactRunHeight(valid = false, continues = true, enabled = true, exact = false))
+        assertFalse(shouldCompactRunHeight(valid = true, continues = true, enabled = true, exact = true))
+    }
+
     @Test fun continuationHeightUsesContentNotTheInvisibleAvatarSlot() {
         assertEquals(22, compactRunHeight(44, 22, 0, 0))
         assertEquals(26, compactRunHeight(44, 22, 4, 0))
         assertEquals(32, compactRunHeight(44, 22, 0, 32))
         assertEquals(80, compactRunHeight(80, 80, 0, 0))
         assertEquals(44, compactRunHeight(44, 0, 0, 0))
-    }
-
-    @Test fun mergedAvatarHugsGroupBottomNeverTheGroupTop() {
-        // 「居底」是规则：组整体还在屏幕内、整组比可视区矮时，头像底边必须贴组底。
-        assertEquals(700f - 40f, floatingRunAvatarTop(500f, 700f, 0f, 2000f, 40f, 8f))
-        // 组底刚滑到视口下沿之外、但组本身远矮于视口：也不许跳到组首压第一条文字，
-        // 应当贴着可视区底（留 gap）—— 这正是症状④「静态错位」的那一档。
-        val y = floatingRunAvatarTop(1900f, 2100f, 0f, 2000f, 40f, 8f)!!
-        assertEquals(2000f - 8f - 40f, y)
-        // 组比视口高（整段滚过）：贴可视区底跟着走。
-        assertEquals(2000f - 8f - 40f, floatingRunAvatarTop(-300f, 2400f, 0f, 2000f, 40f, 8f))
-        // 整组在视口外：不画。
-        assertEquals(null, floatingRunAvatarTop(2100f, 2200f, 0f, 2000f, 40f, 8f))
-        assertEquals(null, floatingRunAvatarTop(-200f, -100f, 0f, 2000f, 40f, 8f))
-        // 组首在视口上沿之下但组底在视口内：正常居底。
-        assertEquals(1500f - 40f, floatingRunAvatarTop(1400f, 1500f, 0f, 2000f, 40f, 8f))
     }
 
     @Test fun avatarCornerOnlyUsUpToTheFullMark() {
@@ -515,29 +485,6 @@ class ProtoTest {
         assertEquals(0, releasedRunVisibility(4))
         assertEquals(0, releasedRunVisibility(0))
         assertEquals(8, releasedRunVisibility(8))
-    }
-
-    @Test fun mergedRunAvatarHugsTheGroupBottomAndFloatsAtTheViewportBottom() {
-        // 整组可见：头像底边贴住组内容底边（居底），组首 100、组底 400、头像高 40 → 顶点 360。
-        assertEquals(360f, floatingRunAvatarTop(100f, 400f, 0f, 900f, 40f, 4f)!!)
-        // 组比屏幕高：贴可视区底部浮动（留 4px），与内容中心无关——函数根本没有中心这个入参。
-        assertEquals(900f - 40f - 4f, floatingRunAvatarTop(0f, 2000f, 0f, 900f, 40f, 4f)!!)
-        // 组底刚进可视区：仍旧贴组底，不提前吸到底部，也不按最后一格的高度重新居中。
-        assertEquals(600f, floatingRunAvatarTop(100f, 640f, 0f, 900f, 40f, 4f)!!)
-        // 整组在可视区下方或上方：不画。
-        assertEquals(null, floatingRunAvatarTop(900f, 1200f, 0f, 900f, 40f, 4f))
-        assertEquals(null, floatingRunAvatarTop(-200f, 0f, 0f, 900f, 40f, 4f))
-        // 组首掉到视口上方：仍只按组底算，不被拉到视口上方。
-        assertTrue(floatingRunAvatarTop(-300f, 500f, 0f, 900f, 40f, 4f)!! >= 0f)
-
-        // 组从屏幕底部升进来：组底离视口下沿还有一个头像高以上时，理想位置在组底；
-        // 组底进入视口底部那一段（gap 内）时，旧实现会一路算到视口底部那个 y，
-        // 而那个 y 在组首之上 —— 头像被画到上一组的内容上，真机上就是那「一坨」。
-        // 新判据：位置必须落在「本组范围 ∩ 可视区」内，越界就夹回组首。
-        for (groupTop in listOf(870f, 880f, 886f, 890f, 895f)) {
-            val top = floatingRunAvatarTop(groupTop, 2000f, 0f, 900f, 40f, 4f)!!
-            assertTrue("组首=$groupTop 算出的头像顶=$top 压到了组外", top >= groupTop)
-        }
     }
 
     @Test fun messageTimestampFormatsSecondsAndRejectsInvalidPatterns() {
@@ -1263,7 +1210,7 @@ class ProtoTest {
         // 截断后仍是同一条记录：再合并一次不产生增量
         assertEquals(0, reportDeltaRecords(m, mergeDiagnosticReports(m, rep)))
     }
-    @Test fun bubblePaddingPlanUsesOneConfiguredEdgeAcrossOuterAndRichTextLayers() {
+    @Test fun bubblePaddingPlanUsesOneEdge() {
         for ((density, dp, expected) in listOf(
             Triple(1f, 8f, 8),
             Triple(1.5f, 8f, 12),
@@ -1272,23 +1219,16 @@ class ProtoTest {
             Triple(3f, -4f, 0),
             Triple(3f, 40f, 48),
         )) {
-            val plan = bubblePaddingPlan(density, dp)
-            assertEquals(expected, plan.outerPx)
-            assertEquals(expected, plan.richBottomPx)
-            assertEquals(0, plan.skinPx)
-            assertEquals(0, plan.replyTextTopPx)
-            assertEquals(0, plan.quoteInnerPx)
+            assertEquals(expected, bubblePaddingPlan(density, dp).edgePx)
         }
     }
 
     @Test fun bubblePaddingPlanRejectsInvalidDensityAndNormalizesNonFinitePreference() {
-        assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(0f, 8f))
-        assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(-1f, 8f))
-        assertEquals(BubblePaddingPlan(0, 0, 0, 0, 0), bubblePaddingPlan(Float.NaN, 8f))
-        assertEquals(16,
-            bubblePaddingPlan(2f, Float.NaN).outerPx)
-        assertEquals(16,
-            bubblePaddingPlan(2f, Float.POSITIVE_INFINITY).richBottomPx)
+        assertEquals(BubblePaddingPlan(0), bubblePaddingPlan(0f, 8f))
+        assertEquals(BubblePaddingPlan(0), bubblePaddingPlan(-1f, 8f))
+        assertEquals(BubblePaddingPlan(0), bubblePaddingPlan(Float.NaN, 8f))
+        assertEquals(16, bubblePaddingPlan(2f, Float.NaN).edgePx)
+        assertEquals(16, bubblePaddingPlan(2f, Float.POSITIVE_INFINITY).edgePx)
     }
 
 
