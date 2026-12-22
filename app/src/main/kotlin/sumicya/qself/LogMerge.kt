@@ -12,6 +12,8 @@ package sumicya.qself
 
 internal const val LOG_FILE_NAME = "qq-diag.txt"
 internal const val LOG_FILE_PREFIX = "qq-diag"
+/** 公共 Download 下的固定子目录；导出、清理和历史迁移都只认这一处。 */
+internal const val LOG_SUBDIR = "QQ"
 
 /** 上一版文件名里的尾巴；只用来删掉 Download 里的历史副本，删完即失效。 */
 internal const val LOG_FILE_LEGACY = "full-log"

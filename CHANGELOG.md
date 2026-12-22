@@ -1,3 +1,10 @@
+## 26.12.22 — 组首 ID/称号恢复，导出改到 Download/QQ
+
+- **组首 ID/称号**：续条用 `GONE` 隐藏昵称根（昵称、ID、称号一起隐藏），但旧 `RunVisibility.apply(null)` 只恢复 `INVISIBLE`，复用到组首后昵称根仍停 `GONE`。现在把“上一轮写下的可见性”连同 `native` 一起继承，`GONE` 与 `INVISIBLE` 都在松手时回到 `native`；`release()` 也保留 `GONE` 账，避免复用时把自家隐藏当成 QQ 原生状态。
+- **导出目录**：公共文件从 `Download/qq-diag.txt` 改到 `Download/QQ/qq-diag.txt`；MediaStore 查询同时按 `DISPLAY_NAME` 与 `RELATIVE_PATH` 命中，旧根目录副本仍由导出前清理删除。
+- **qq-diag 读证**：`qq-diag.zip` 头为 #572、7,509,262 B；`Switches` 仍是 `连发合并=OFF`，最新启动段没有打开 AIO，因此这份日志不能证明组首 ID/称号或浮动头像的真机表现。39 条 `UNCAUGHT EXCEPTION` 全部来自 `com.fanhua...`，不是 Qself。
+- **验证**：`./tools/check.sh` exit 0——105 Kotlin tests/184 classes、deadcode 0、dimscan 0、不变量完好、Python 33 项 OK。Android 构建与真机视觉未在本机执行。
+
 ## 26.12.22 — 导出改 MediaStore 写 Download；浮动头像减闪动
 
 - **导出路径**：`targetSdk 37` 下直接 `File(Download/qq-diag.txt).writeBytes()` 会静默失败，代码又用 `runCatching` 吞掉，Toast 只能报私有目录。改为 `MediaStore.Downloads`：先按 `DISPLAY_NAME` 找同名，miss 则 `insert`（`RELATIVE_PATH=Download`、`IS_PENDING=1`），`openOutputStream(..., "wt")` 写入后清 pending；返回 `/storage/emulated/0/Download/qq-diag.txt`。别家应用占着同名文件时记 `RecoverableSecurityException` 的授权 IntentSender，交给现有弹窗流程。

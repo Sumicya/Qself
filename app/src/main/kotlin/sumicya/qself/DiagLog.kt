@@ -472,7 +472,7 @@ private fun writeLogFiles(
 
 
 /**
- * 公共 Download 只能经 MediaStore 写。返回给用户看的绝对路径；失败返回 null。
+ * 公共 Download/QQ 只能经 MediaStore 写。返回给用户看的绝对路径；失败返回 null。
  * 同名文件存在时优先覆盖自己的记录；别的应用写的那份会抛 RecoverableSecurityException，
  * 这里记下授权 IntentSender，由导出的 Toast 流程弹一次系统授权。
  */
@@ -480,11 +480,13 @@ private fun writeDownloadCopy(ctx: Context, bytes: ByteArray): String? {
     val resolver = ctx.contentResolver
     val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
     val name = LOG_FILE_NAME
+    val relative = "${Environment.DIRECTORY_DOWNLOADS}/$LOG_SUBDIR/"
     var item: android.net.Uri? = null
     runCatching {
         resolver.query(
             collection, arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DISPLAY_NAME}=?", arrayOf(name), null,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+            arrayOf(name, relative), null,
         )?.use { c -> if (c.moveToFirst()) item = ContentUris.withAppendedId(collection, c.getLong(0)) }
     }
     var pending = false
@@ -493,7 +495,7 @@ private fun writeDownloadCopy(ctx: Context, bytes: ByteArray): String? {
             item = resolver.insert(collection, ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relative)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             })
         }
@@ -510,7 +512,7 @@ private fun writeDownloadCopy(ctx: Context, bytes: ByteArray): String? {
     if (pending) runCatching {
         resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
     }
-    return "/storage/emulated/0/${Environment.DIRECTORY_DOWNLOADS}/$name"
+    return "/storage/emulated/0/${Environment.DIRECTORY_DOWNLOADS}/$LOG_SUBDIR/$name"
 }
 
 fun exportFullQqLog(ctx: Context, currentActivity: Activity? = null) {
@@ -538,10 +540,10 @@ fun exportFullQqLog(ctx: Context, currentActivity: Activity? = null) {
         // 2. 只把本次相对上一次导出的新增记录镜像到 LSPosed 日志，重复导出不再刷屏
         val delta = runCatching { reportDeltaRecords(prior, fullReport) }.getOrDefault(0)
         runCatching {
-            val note = if (delta == 0) "无新增记录，完整累计日志见 /sdcard/Download/$LOG_FILE_NAME" else "新增 $delta 条记录"
+            val note = if (delta == 0) "无新增记录，完整累计日志见 /sdcard/Download/$LOG_SUBDIR/$LOG_FILE_NAME" else "新增 $delta 条记录"
             xposed.log(Log.INFO, "Diag", "[合并导出] $note", null)
         }
-        // 3. 写入 Download/qq-diag.txt 与外部应用目录（已经合并过，不再合第二遍），然后回主线程提示与分享
+        // 3. 写入 Download/QQ/qq-diag.txt 与外部应用目录（已经合并过，不再合第二遍），然后回主线程提示与分享
         val paths = runCatching {
             writeLogFiles(ctx, includeLogcat = false, prebuiltReport = fullReport, priorLength = prior?.length ?: -1)
         }.getOrDefault(emptyList())

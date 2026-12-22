@@ -322,6 +322,19 @@ class ProtoTest {
         assertEquals(8, runVisibility(8, null))
     }
 
+    @Test fun foldedNickGoneIsRestoredOnTheNextGroupHead() {
+        // 续条用 GONE 藏昵称根（ID/称号/昵称一起藏）；复用到组首时必须回到 native。
+        assertEquals(0, releasedVisibility(0, 8, 8, 8))
+        // 新实例 override 还是 null，但继承的 lastWritten 仍能认出这是我们的 GONE。
+        assertEquals(0, releasedVisibility(0, null, 8, 8))
+        // QQ 原生就是 GONE 的昵称不许被点亮。
+        assertEquals(8, releasedVisibility(8, 8, 8, 8))
+        // 头像仍按 INVISIBLE 口径恢复；QQ 已经改过的视图不再由我们写。
+        assertEquals(0, releasedVisibility(4, 4, 4, 4))
+        assertEquals(4, releasedVisibility(4, 4, 4, 0))
+        assertEquals(4, releasedVisibility(4, null, null, 4))
+    }
+
     @Test fun prependingHistoryAndReplacementUpdateBoundMessageIndex() {
         val item = PendingMessage(7)
         assertEquals(2, runItemIndex(listOf(PendingMessage(3), PendingMessage(4), item), item, 0))

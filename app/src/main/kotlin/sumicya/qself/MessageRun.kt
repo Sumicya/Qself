@@ -88,6 +88,14 @@ internal fun runVisibility(native: Int, override: Int?): Int =
 /** 复用的行会把上一轮我们自己写的 INVISIBLE 当成原生状态带回来；松手时按可见处理，否则新消息永远没有头像。 */
 internal fun releasedRunVisibility(native: Int): Int = if (native == View.INVISIBLE) View.VISIBLE else native
 
+/** 松手时恢复成谁写的值：只有视图上仍是我们写的那个值，才回到 native；GONE 也要恢复。 */
+internal fun releasedVisibility(native: Int, override: Int?, lastWritten: Int?, shown: Int?): Int {
+    val owner = override ?: lastWritten
+    return if (owner != null && shown == lastWritten) {
+        if (owner == View.INVISIBLE && native == View.INVISIBLE) releasedRunVisibility(native) else native
+    } else native
+}
+
 /** 浮绘头像源必须已有 drawable；INVISIBLE 仍可绘制，GONE 与未加载状态跳过。 */
 internal fun runAvatarSourceAvailable(imageVisibility: Int, hasDrawable: Boolean): Boolean =
     imageVisibility != View.GONE && hasDrawable
@@ -129,17 +137,14 @@ private val releasedVisibilities = WeakHashMap<View, Recording>()
 private class Recording(val owner: RunVisibility)
 internal class RunVisibility(view: View) {
     private val view = WeakReference(view)
-    /** 上一轮登记（同一视图）留给我们的「最后写入值」：用来分辨这 INVISIBLE 是谁写的。 */
-    private var lastWritten: Int? = (runVisibilities[view] ?: releasedVisibilities.remove(view)?.owner)?.lastWritten
-    /** 上一轮是否正占着 INVISIBLE（拆账时留下的记录）：是则视图上的 INVISIBLE 算我们写的。 */
-    private val inheritedInvisible = lastWritten == View.INVISIBLE
+    private val inherited = runVisibilities[view] ?: releasedVisibilities.remove(view)?.owner
+    /** 上一轮登记（同一视图）留给我们的「最后写入值」：用来分辨这 INVISIBLE/GONE 是谁写的。 */
+    private var lastWritten: Int? = inherited?.lastWritten
     /**
-     * 此刻这个视图本来的可见性。视图上若挂着 `INVISIBLE` 而我们记着「是最后一次写的是 INVISIBLE」，
-     * 那就是我们自己写的，原值应当按 VISIBLE 记；否则它可能来自 QQ 自己的一次异步刷新 ——
-     * 那种情况**原样保留**。以前无差别把 INVISIBLE 当 VISIBLE，会把 QQ 主动藏掉的头像永久点亮。
+     * 此刻这个视图本来的可见性。上一轮把 native 留在了 Recording 里，复用行必须继承它；
+     * 否则昵称被我们写成 GONE 后，下一轮会把 GONE 当成 QQ 原生状态，组首的 ID/称号就再也回不来。
      */
-    var native: Int = runVisibilities[view]?.native
-        ?: if (view.visibility == View.INVISIBLE && inheritedInvisible) View.VISIBLE else view.visibility
+    var native: Int = inherited?.native ?: view.visibility
     private var override: Int? = null
     var writing = false
     init { runVisibilities[view] = this }
@@ -161,15 +166,17 @@ internal class RunVisibility(view: View) {
     /** 这个视图现在不可见，是不是我们自己写的。真·原生藏（QQ 本来就没有头像）不该被当成可画源。 */
     val hiddenByUs: Boolean get() = override == View.INVISIBLE || lastWritten == View.INVISIBLE
     fun apply(value: Int?) {
-        // 只在我们**确实占着**隐藏、且视图上那个 INVISIBLE 是**我们写的**时，才把原值恢复成可见。
-        // 以前无条件 releasedRunVisibility(native)：native 只要曾是 INVISIBLE 就被洗成 VISIBLE，
-        // 于是 QQ 自己藏掉的头像被我们永久点亮，而且这个 VISIBLE 还会被下一轮当成「原生值」继承下去
-        //（capture→dispose→recreate 每轮都洗一次）——整组每行冒头像就是这么来的。
-        if (value == null && override == View.INVISIBLE && lastWritten == View.INVISIBLE) {
-            native = releasedRunVisibility(native)
+        val v = view.get()
+        // 只在我们**确实占着**隐藏、且视图上那个值仍是**我们写的**时，才恢复。
+        // 昵称用 GONE、头像用 INVISIBLE；旧实现只认 INVISIBLE，导致组首的 ID/称号
+        // 一旦被续条隐藏过，复用到组首时永远回不来。
+        // 新实例的 override 从 null 开始，但 lastWritten 会从上一轮继承；所以这里认
+        // lastWritten，不认 override——否则复用到组首时仍会跳过恢复。
+        if (value == null && v != null && lastWritten != null && lastWritten == v.visibility) {
+            native = releasedVisibility(native, override, lastWritten, v.visibility)
         }
         override = value
-        view.get()?.let {
+        v?.let {
             val target = runVisibility(native, override)
             if (it.visibility != target) {
                 writing = true
@@ -187,9 +194,10 @@ internal class RunVisibility(view: View) {
     fun release() {
         val key = view.get()
         if (key == null || runVisibilities[key] !== this) return
-        // 只在「我们确实占着 INVISIBLE 且视图上仍是 INVISIBLE」时才留记录：
-        // 这时下一轮必须知道这 INVISIBLE 是我们写的（否则会当成 QQ 自己藏的、或洗成 VISIBLE）。
-        if (override == View.INVISIBLE && key.visibility == View.INVISIBLE) {
+        // 只在「我们确实占着隐藏且视图上仍是我们写的值」时才留记录：
+        // 下一轮必须知道这个 INVISIBLE/GONE 是我们写的，并继承 native，否则会把隐藏当成 QQ 原生状态。
+        // 新实例可能还没 apply（override=null），但 lastWritten 已从上一轮继承，同样要留记录。
+        if (lastWritten != null && key.visibility == lastWritten) {
             releasedVisibilities[key] = Recording(this)
             if (releasedVisibilities.size > 128) {
                 releasedVisibilities.entries.removeAll { (k, _) -> !k.isAttachedToWindow }

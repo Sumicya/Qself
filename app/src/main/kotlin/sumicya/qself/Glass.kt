@@ -74,7 +74,7 @@ internal fun glassMayRecordBackdrop(recordingAllowed: Boolean, busy: Boolean): B
  * 这轮不猜，先埋点让导出的日志说话——先判清是哪条路、哪层深度在开录，再动判定代码。
  *
  * 可导出：走 [log] → [recordQselfEvent] 环形缓冲，随「导出全量日志」按钮进报告 [4] Events 节、
- * 剪贴板与 /storage/emulated/0/Download/qq-diag.txt。
+ * 剪贴板与 /storage/emulated/0/Download/QQ/qq-diag.txt。
  *
  * 量控：录制一帧要开好几次，逐次全记会把 1500 行缓冲几秒冲垮、反而毁证据；同一入口
  * 首 [FIRST_FULL] 次逐次记全字段，之后 [QUIET_MS] 内只汇总一行（累计次数＋深度区间）。
