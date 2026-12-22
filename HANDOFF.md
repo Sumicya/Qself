@@ -6,6 +6,7 @@
 - 本轮：主页保留 QQ 完整安全区（167px）；聊天 AIO 安全区保留高度、背景透明；二级页同步。`safeTopWithShift` 只允许额外下移，不再压安全区。
 - 另修：`BubbleSurface` 复用同一行时，上一条消息对引用树做的隐藏与边距没有还回去，隐藏条会粘到下一条消息上。
 - 验收：`./tools/check.sh` exit 0——108 Kotlin tests / 178 classes、deadcode 0、dimscan 0、不变量完好、Python 33。
+- 交付：main `27b23f7a6bb9d9806ef4331403c3aac55f8d5fbb` 已推送；run #559（ID `51031184314`）成功，产物 `Qself-26.12.22.2.559`，Artifact ID `17536025581`，zip 439,271 B，APK 955,913 B。
 - 未验证：真机；主页顶部仍是 `StatusFadeDrawable` 渐变，尚未换 Glass；消息自绘其余症状待截图。
 - 下一轮：c 方案继续，先定 MD3E 取色来源（系统角色色 / 壁纸自取色）与消息气泡策略（自绘 / 原生）。
 
