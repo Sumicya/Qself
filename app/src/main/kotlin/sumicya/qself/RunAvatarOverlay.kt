@@ -320,7 +320,12 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 // 位置仍按本帧算出的组边界定——以前搬上一帧的 dy，滚动中它会滞后，下一帧弹回组底，
                 // 看着就是头像「跳一下」；只有组边界这一帧都拿不到时，才退回旧偏移把它留在原地。
                 val old = faces.firstOrNull { it.group == key && isCurrent(it) }
-                    ?: lastFaces[key]?.takeIf { it.snapshotStillCurrent() }
+                    ?: lastFaces[key]?.takeIf {
+                        // 图像异步刷新时 drawable 会短暂为空/换引用；只要行和绑定还属于这一组，
+                        // 就先接着画上一帧，别把组首原生头像点亮再熄灭，那看起来就是整颗头像闪一下。
+                        it.view.isAttachedToWindow && it.target.isAttachedToWindow &&
+                            rows[it.row]?.run === it.binding && rows[it.row]?.layout === it.layout
+                    }
                 if (old != null && old.view.isAttachedToWindow) {
                     val matrix = inHost(old.view)
                     val rect = rectangle(old.view, matrix)
@@ -351,9 +356,10 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                     reportAvatarDrift(face.rect.bottom, anchorBottom)
                 }
             }
-            else if (merged) group.forEach { st ->
-                if (st.run.continued) st.layout.avatars.forEach { a -> a.hide() }
-                else st.layout.avatars.forEach { a -> a.restore() }
+            else if (merged) {
+                // 浮绘源短暂缺失时也不要点亮组首原生头像：下一帧浮绘接上会再藏一次，
+                // 一明一灭就是「头像闪动」。整组先保持藏，等浮绘源回来。
+                group.forEach { st -> st.layout.avatars.forEach { a -> a.hide() } }
             }
             else avatars.forEach { it.restore() }
         }
@@ -410,7 +416,9 @@ private class RunFloat(private val host: ViewGroup, private val source: () -> Ma
                 }
                 canvas.translate(face.imagePadding.left.toFloat(), face.imagePadding.top.toFloat())
                 canvas.concat(face.imageMatrix)
-                face.drawable.draw(canvas)
+                // 优先画 ImageView 当前 drawable：QQ 异步换头像时同一个 drawable 可能被原地更新，
+                // 只抓着采样时的旧引用会把上一个人的头像留在这一组上（错乱）。
+                (image.drawable ?: face.drawable).draw(canvas)
             }
             canvas.restoreToCount(save)
         }

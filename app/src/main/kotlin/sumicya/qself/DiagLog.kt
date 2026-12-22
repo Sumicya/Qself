@@ -8,6 +8,7 @@ import android.content.ClipData
 import android.app.RecoverableSecurityException
 import android.content.ClipboardManager
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
@@ -463,16 +464,53 @@ private fun writeLogFiles(
         }
     }
     if (!privateOnly) {
-        // 只有主人点了「导出全量日志」才往 Download 写；同名直接覆盖，不新建副本。
-        runCatching {
-            val dl = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), LOG_FILE_NAME)
-            dl.writeBytes(bytes)
-            savedPaths.add(dl.absolutePath)
-        }
+        // Android 10+ 的公共 Download 不能再用 File.writeBytes 直写；targetSdk 37 会静默 EACCES。
+        writeDownloadCopy(ctx, bytes)?.let(savedPaths::add)
     }
-    // 以前这里还往 MediaStore 插一条同名记录：Download 里已有同名文件时，MediaStore 每次都另存一份
-    // qq-diag (1).txt、(2).txt…… 主人那儿堆到 (9) 就是这么来的。直接文件覆盖就够了，这整块删掉。
     return savedPaths.distinct()
+}
+
+
+/**
+ * 公共 Download 只能经 MediaStore 写。返回给用户看的绝对路径；失败返回 null。
+ * 同名文件存在时优先覆盖自己的记录；别的应用写的那份会抛 RecoverableSecurityException，
+ * 这里记下授权 IntentSender，由导出的 Toast 流程弹一次系统授权。
+ */
+private fun writeDownloadCopy(ctx: Context, bytes: ByteArray): String? {
+    val resolver = ctx.contentResolver
+    val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+    val name = LOG_FILE_NAME
+    var item: android.net.Uri? = null
+    runCatching {
+        resolver.query(
+            collection, arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?", arrayOf(name), null,
+        )?.use { c -> if (c.moveToFirst()) item = ContentUris.withAppendedId(collection, c.getLong(0)) }
+    }
+    var pending = false
+    if (item == null) {
+        runCatching {
+            item = resolver.insert(collection, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            })
+        }
+        pending = item != null
+    }
+    val target = item ?: return null
+    val wrote = runCatching {
+        resolver.openOutputStream(target, "wt")?.use { it.write(bytes) } != null
+    }.getOrElse { e ->
+        if (e is RecoverableSecurityException) pendingCleanupConsent = e.userAction.actionIntent.intentSender
+        false
+    }
+    if (!wrote) return null
+    if (pending) runCatching {
+        resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    }
+    return "/storage/emulated/0/${Environment.DIRECTORY_DOWNLOADS}/$name"
 }
 
 fun exportFullQqLog(ctx: Context, currentActivity: Activity? = null) {

@@ -1,3 +1,9 @@
+## 26.12.22 — 导出改 MediaStore 写 Download；浮动头像减闪动
+
+- **导出路径**：`targetSdk 37` 下直接 `File(Download/qq-diag.txt).writeBytes()` 会静默失败，代码又用 `runCatching` 吞掉，Toast 只能报私有目录。改为 `MediaStore.Downloads`：先按 `DISPLAY_NAME` 找同名，miss 则 `insert`（`RELATIVE_PATH=Download`、`IS_PENDING=1`），`openOutputStream(..., "wt")` 写入后清 pending；返回 `/storage/emulated/0/Download/qq-diag.txt`。别家应用占着同名文件时记 `RecoverableSecurityException` 的授权 IntentSender，交给现有弹窗流程。
+- **浮动头像**：浮绘源短暂缺失时不再点亮组首原生头像，整组保持隐藏，避免一明一灭；绘制时优先取 `ImageView` 当前 drawable，避免 QQ 原地换图后旧引用把上一个人的头像留在本组；行/绑定仍属于本组时允许续用上一帧，减少异步加载窗口的消失。
+- **行数**：`DiagLog.kt` 592→630（+38），`RunAvatarOverlay.kt` 490→498（+8）。
+- **验证**：`./tools/check.sh` exit 0（104 Kotlin tests/184 classes、deadcode 0、dimscan 0、不变量完好、Python 33 项 OK）。导出落盘与真机头像闪动/错乱未在真机复验。
 ## 26.12.22 — 修 README 下载命令，核对 qq-diag 版本
 
 - **下载命令**：旧命令先取“最近一次成功 run”的 `artifacts[0]`，遇到只跑测试/文档、不上传产物的 run 会拿错或取空。改为 `repos/.../actions/artifacts?per_page=100` 过滤 `expired=false` 且 `workflow_run.head_branch=main`，按 `created_at` 倒序取最新，落到 `/storage/emulated/0/Download/Qself`，先 `unzip -t` 再解包。已在 `/tmp/Download/Qself` 实测解出 `Qself-26.12.22.9.569.apk`。

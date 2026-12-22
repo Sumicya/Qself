@@ -8,6 +8,9 @@
 - 设计审计：无新增依赖；UI 颜色只来自 `Palette.roles()` 与 `Glass` 着色常量；`dimscan` 0；`dexcheck` 704 条符号 0 对不上。
 
 ## 当前状态（2026-12-22；浮动头像 / 称号归组首 / 进页弹簧轮）
+- 导出 Download 改走 MediaStore；直写公共目录在 targetSdk 37 下静默失败。
+- 浮绘源缺失时不再点亮组首原生头像；绘制取当前 drawable，减少串图/闪动。真机未复验。
+
 
 - README 下载命令已改为按 main + 未过期 + created_at 倒序选最新 artifact；旧命令在测试/文档 run 无产物时会拿错。
 - `qq-diag.zip` 读证：`Version 26.12.22.6.565`，`22:06:34 +0800`，`连发合并=OFF`，`页面进入 透明0→1 200ms`；截图不是 569。
