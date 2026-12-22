@@ -39,11 +39,15 @@ internal class ComponentScan(private val w: GroupRunWiring) {
             when {
                 w.avatarType.isInstance(c) -> {
                     val view = w.componentRoot.invoke(c) as? View ?: continue
-                    w.avatarImage.invoke(c) as? View ?: continue
+                    val image = w.avatarImage.invoke(c) as? View ?: continue
                     (w.componentSlot.invoke(c) as? View)?.let { avatarSlots.add(it) }
-                    if (avatars.none { it.container.get() === view }) avatars.add(RunAvatar(view))
+                    if (avatars.none { it.container.get() === view }) avatars.add(RunAvatar(view, image))
                 }
-                (w.nickType.isInstance(c) || w.slotNickType.isInstance(c)) -> (w.componentSlot.invoke(c) as? View)?.let { nicks.add(it) }
+                (w.nickType.isInstance(c) || w.slotNickType.isInstance(c)) -> {
+                    // 昵称根里还有等级/称号 block；根和 slot 都登记，续条才能把 ID+称号一起藏掉。
+                    (w.componentRoot.invoke(c) as? View)?.let { nicks.add(it) }
+                    (w.componentSlot.invoke(c) as? View)?.let { if (nicks.none { n -> n === it }) nicks.add(it) }
+                }
                 w.contentType.isInstance(c) -> {
                     val rootView = w.componentRoot.invoke(c) as? View
                     val bubbleView = runCatching { w.componentBubble.invoke(c) as? View }.getOrNull()

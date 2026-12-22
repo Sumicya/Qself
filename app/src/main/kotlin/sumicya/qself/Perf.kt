@@ -21,6 +21,7 @@ internal const val TOUCH_CANCEL = 3          // MotionEvent.ACTION_CANCEL
 internal const val COST_GLASS = 0
 internal const val COST_LIST = 1
 internal const val COST_HEADER = 2
+internal const val COST_AVATAR = 3
 
 /** 每帧各环节耗时归因。写方主线程；line() 还可能被 exportFullQqLog 的后台线程调，故用逐槽 AtomicLong。 */
 internal object CostMeter {

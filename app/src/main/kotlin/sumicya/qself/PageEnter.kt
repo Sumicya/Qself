@@ -41,20 +41,17 @@ internal fun backScale(progress: Float): Float = 1f - 0.06f * progress.coerceIn(
 internal fun backShift(progress: Float, width: Int, edgeLeft: Boolean): Float =
     (if (edgeLeft) 1f else -1f) * width.coerceAtLeast(0) * 0.10f * progress.coerceIn(0f, 1f)
 
-// 进页参数照抄 NagramXF（Telegram 分支）`ActionBarLayout.presentFragment` 的 useAlphaAnimations 那一支：
-// alpha 0→1、SCALE_X/SCALE_Y 0.9→1（各向同性，没有 0.86/0.90 那种宽高不等）、200ms、
-// CubicBezierInterpolator.EASE_OUT_QUINT = (.23, 1, .32, 1)，pivot 用视图自身的中心。
-// 源码锚 `Keeperorowner/NagramXF@1af8d9b4` 的 TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java：
-// 打开那一支 :2339-2367；关闭那一支（alpha 1→0、1→0.9、accelerateDecelerate、200ms）：:2948-2972。
-private const val ENTER_MS = 200L
+// 进页参数按 Miuix：SCALE_X/SCALE_Y 0.9→1（各向同性），220ms，
+// cubic-bezier(0.34, 1.56, 0.64, 1)，pivot 用视图自身的中心。
+// 不再从 alpha 0 开始：整页透明会把窗口底色（暗色安全区）透出来，正是截图里那条暗带。
+private val ENTER_MS = Miuix.ENTER_MS.toLong()
 private const val ENTER_SCALE = 0.9f
-/** 关闭那一支的终点比例（与开启那支同为上游的 0.9）。 */
+/** 关闭那一支的终点比例（与开启那支同为 0.9）。 */
 private const val EXIT_SCALE = 0.9f
-private const val EXIT_MS = 200L
-private const val EASE_OUT_QUINT_X1 = 0.23f
-private const val EASE_OUT_QUINT_Y1 = 1f
-private const val EASE_OUT_QUINT_X2 = 0.32f
-private const val EASE_OUT_QUINT_Y2 = 1f
+private val EXIT_MS = Miuix.EXIT_MS.toLong()
+
+/** Miuix 弹簧曲线：不是 Material 的 emphasized，也不是 NagramXF 的 EASE_OUT_QUINT。 */
+private fun spring() = android.view.animation.PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
 
 /** 同一个根 700ms 内只展开一次：Activity 恢复与 AIO 建页会同时来报同一个页面。 */
 private val enteredPages = WeakHashMap<View, Long>()
@@ -119,8 +116,8 @@ internal fun pageEnter(view: View?, source: String, wholePage: Boolean = false) 
 }
 
 /**
- * 进页：整段照 NagramXF 的进页动画做——alpha 0→1、scale 0.9→1、200ms、EASE_OUT_QUINT、pivot 居中。
- * 不按点按位置取原点（那是我们自己加的，上游没有），也没有宽高不等的 0.86/0.90。
+ * 进页：按 Miuix 弹簧做——scale 0.9→1、220ms、cubic-bezier(0.34, 1.56, 0.64, 1)、pivot 居中。
+ * 不从 alpha 0 开始：整页透明会把窗口底色透出来，暗色安全区就会在顶部闪一条。
  */
 private fun playEnter(v: View, source: String) {
     if (!on("页面过渡动效")) return recordEnterSkip("开关未开", source)
@@ -141,14 +138,10 @@ private fun playEnter(v: View, source: String) {
     v.translationX = 0f
     v.scaleX = ENTER_SCALE
     v.scaleY = ENTER_SCALE
-    v.alpha = 0f
-    v.animate().alpha(1f).scaleX(1f).scaleY(1f)
+    v.alpha = 1f
+    v.animate().scaleX(1f).scaleY(1f)
         .setDuration(ENTER_MS)
-        .setInterpolator(
-            android.view.animation.PathInterpolator(
-                EASE_OUT_QUINT_X1, EASE_OUT_QUINT_Y1, EASE_OUT_QUINT_X2, EASE_OUT_QUINT_Y2,
-            ),
-        )
+        .setInterpolator(spring())
         // 收尾不能写在 withEndAction 里：ViewPropertyAnimator 被 cancel 时会把 endAction 从表里删掉
         //（AOSP ViewPropertyAnimator.java:1091-1096），页面就永久停在半截，下一次进来是「缩着、四周留边」。
         // setListener 的 onAnimationEnd 在 cancel 之后仍会回调（ValueAnimator.cancel → endAnimation →
@@ -182,7 +175,7 @@ private fun playEnter(v: View, source: String) {
         .start()
     recordQselfEvent(
         "页面进入 : 来源=$source 尺寸=${v.width}x${v.height} " +
-            "${ENTER_SCALE}→1 透明0→1 ${ENTER_MS}ms 清位移=${leftoverShift.roundToInt()}px",
+            "${ENTER_SCALE}→1 透明1 ${ENTER_MS}ms 清位移=${leftoverShift.roundToInt()}px",
     )
 }
 
@@ -247,11 +240,7 @@ private fun backApply(root: View, progress: Float, edgeLeft: Boolean) {
 private fun backSettle(root: View) {
     root.animate().scaleX(1f).scaleY(1f).alpha(1f).translationX(0f)
         .setDuration(ENTER_MS)
-        .setInterpolator(
-            android.view.animation.PathInterpolator(
-                EASE_OUT_QUINT_X1, EASE_OUT_QUINT_Y1, EASE_OUT_QUINT_X2, EASE_OUT_QUINT_Y2,
-            ),
-        )
+        .setInterpolator(spring())
         // 同上：withEndAction 会在 cancel 时被丢弃，改用 setListener 才保证复位跑到。
         .setListener(object : android.animation.AnimatorListenerAdapter() {
             private var cancelled = false
@@ -280,7 +269,7 @@ private fun backSettle(root: View) {
 }
 
 /**
- * 退页：按关闭那一支收成 alpha 0、scale 0.9（200ms、`AccelerateDecelerateInterpolator`），
+ * 退页：按关闭那一支收成 scale 0.9（160ms、Miuix 弹簧），不把整页透明掉；
  * 收尾之后才把返回交回 QQ——上游把 `removeFragmentFromStackInternal` 放进
  * `onCloseAnimationEndRunnable`（ActionBarLayout.java:2955-2962），动画没跑完不摘页。
  * 改前这里直接调 `backSettle`：把滑到一半的页面弹回 1.0 再让 QQ 摘掉，肉眼看是「先缩一下又弹回原大小」。
@@ -307,9 +296,9 @@ private fun backClose(root: View, handoff: () -> Unit) {
     root.animate().cancel()
     root.pivotX = root.width / 2f          // 关闭那一支不重取 pivot；容器铺满窗口，中心即 pivot
     root.pivotY = root.height / 2f
-    root.animate().alpha(0f).scaleX(EXIT_SCALE).scaleY(EXIT_SCALE).translationX(0f)
+    root.animate().scaleX(EXIT_SCALE).scaleY(EXIT_SCALE).translationX(0f)
         .setDuration(EXIT_MS)
-        .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+        .setInterpolator(spring())
         .setListener(object : android.animation.AnimatorListenerAdapter() {
             private var cancelled = false
 

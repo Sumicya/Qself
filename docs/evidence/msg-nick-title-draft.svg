@@ -2,21 +2,22 @@
   <!-- Qself 消息称号/昵称样式草案 · Miuix 形状 × MD3E 角色色 · 2026-12-22 -->
   <rect width="900" height="760" fill="#FEF7FF"/>
   <text x="40" y="56" font-size="28" font-weight="bold" fill="#1D1B20">消息称号与昵称 · 样式草案</text>
-  <text x="40" y="84" font-size="14" fill="#49454F">只重绘 QQ 已有的称号与昵称，不造文案、不换群主/管理图标；头像不浮动，所以每条消息都保留头像。</text>
+  <text x="40" y="84" font-size="14" fill="#49454F">ID/等级与称号是符号，不是正文：和昵称一起只放组首；连发组用一颗浮动头像，不逐条重复。</text>
 
   <!-- 他人：组首 -->
   <g>
     <text x="40" y="140" font-size="13" fill="#49454F">他人 · 组首</text>
     <circle cx="72" cy="206" r="20" fill="#6750A4"/>
-    <text x="104" y="190" font-size="12" font-weight="500" fill="#49454F">林深</text>
-    <rect x="140" y="177" width="38" height="18" rx="8" fill="#E8DEF8"/>
-    <text x="146" y="190" font-size="10" fill="#1D192B">龙王</text>
+    <rect x="104" y="177" width="30" height="18" rx="8" fill="#E8DEF8"/>
+    <text x="109" y="190" font-size="10" fill="#1D192B">LV7</text>
+    <text x="140" y="190" font-size="12" font-weight="500" fill="#49454F">MOYear</text>
+    <text x="190" y="190" font-size="10" fill="#79747E">青铜</text>
     <rect x="104" y="200" width="300" height="86" rx="18" fill="#ECE6F0"/>
     <text x="120" y="226" font-size="14" fill="#1D1B20">下午的图我传了，</text>
     <text x="120" y="246" font-size="14" fill="#1D1B20">你看下这版留白。</text>
     <text x="120" y="274" font-size="11" fill="#79747E">14:20</text>
-    <text x="424" y="190" font-size="11" fill="#79747E">昵称 12sp · onSurfaceVariant 80%</text>
-    <text x="424" y="208" font-size="11" fill="#79747E">称号 10sp · secondaryContainer 胶囊 8dp</text>
+    <text x="424" y="190" font-size="11" fill="#79747E">ID/等级 + 称号 + 昵称同一行，只在组首</text>
+    <text x="424" y="208" font-size="11" fill="#79747E">ID chip 10sp · secondaryContainer · 8dp</text>
     <text x="424" y="226" font-size="11" fill="#79747E">时间 11sp · 气泡内底部 8dp</text>
   </g>
 
@@ -27,7 +28,7 @@
     <rect x="104" y="390" width="240" height="52" rx="18" fill="#ECE6F0"/>
     <text x="120" y="414" font-size="14" fill="#1D1B20">收到，我晚点改。</text>
     <text x="120" y="434" font-size="11" fill="#79747E">14:21</text>
-    <text x="360" y="414" font-size="11" fill="#79747E">续条不再隐藏头像</text>
+    <text x="360" y="414" font-size="11" fill="#79747E">续条不重复 ID/称号/昵称</text>
   </g>
 
   <!-- 自己 -->
