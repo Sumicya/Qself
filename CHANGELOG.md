@@ -1,7 +1,16 @@
+## 26.12.22 — 恢复浮动头像、称号/ID 归组首、进页动画按 Miuix
+
+- **连发浮动头像恢复**：恢复 `RunAvatars/RunFloat` 浮绘层，整组只画一颗头像，居底、随组滚动；上一轮“头像不合并”是误改，已撤回。
+- **称号/ID 归组首**：昵称组件根与 slot 都登记进 `nicks`，续条整块隐藏，等级/称号/昵称一起只留组首；不再把称号画成正文 chip。
+- **进页动画按规范**：`PageEnter` 改 Miuix 弹簧 `cubic-bezier(0.34,1.56,0.64,1)`、220/160ms；进页不再从 alpha 0 开始，避免窗口底色（暗色安全区）透出来。
+- **暗色安全区复扫**：聊天页每次 `applyStyle` 沿祖先链重扫并清底色，通知横幅/群待办插入新祖先时也会记入还原表，不再“有概率复出”。
+- **验证**：`./tools/check.sh` exit 0——103 Kotlin tests/184 classes、deadcode 0、dimscan 0、不变量完好、Python 33 项 OK。
+- **交付**：main `86f8fa600c2062595a8bb513e1b2477cbfaa37c4` 触发 run #569（ID `51075387997`）成功；产物 `Qself-26.12.22.9.569`，Artifact ID `17554436204`，zip 453,314 B，APK 986,309 B。
+
 ## 26.12.22 — 时间进气泡、头像不合并、称号/昵称草案
 
 - **时间进气泡**：`BubbleStamp` 弱表 + `NagramBubbleDrawable` 在气泡底部左/右绘制；气泡底部留 `STAMP_H_DP`，文字 `TEXT_XXS`、`onSurfaceVariant` 80%。删掉 `ExternalStamp` 的兄弟 TextView 与 `WRAP_CONTENT`/gravity 改写，`restoreAppliedOverride` 一并移除。
-- **头像不合并**：连发组不再隐藏续条头像，每条消息保留自己的原生头像；昵称仍只留组首、续条收紧间距。删除 `avatarVisibleInRun` 与对应测试。
+- **头像不合并（已撤回）**：该轮曾把连发组改成每条保留原生头像；下一轮已恢复为整组一颗浮动头像。
 - **称号/昵称草案**：`docs/evidence/msg-nick-title-draft.svg`。昵称 12sp `onSurfaceVariant` 80%、称号 10sp `secondaryContainer` 8dp chip、时间 11sp 气泡内底部；不造文案、不换群主/管理图标。
 - **验证**：`./tools/check.sh` exit 0——103 Kotlin tests/178 classes、deadcode 0、dimscan 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。
 - **交付**：main `54d759b25679c1f8863f4c1309155454cba27a17` 触发 run #566（ID `51071613786`）成功；产物 `Qself-26.12.22.7.566`，Artifact ID `17553375437`，zip 437,201 B，APK 951,121 B。

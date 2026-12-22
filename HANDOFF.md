@@ -7,6 +7,13 @@
 - 不挂：相机预览、WebView 内部、QQ 系统级弹窗——LSPosed 触不到，保持原生。
 - 设计审计：无新增依赖；UI 颜色只来自 `Palette.roles()` 与 `Glass` 着色常量；`dimscan` 0；`dexcheck` 704 条符号 0 对不上。
 
+## 当前状态（2026-12-22；浮动头像 / 称号归组首 / 进页弹簧轮）
+
+- 连发合并恢复浮绘头像：`RunAvatars/RunFloat` 整组只画一颗，居底、随组滚动；不再逐条保留头像。
+- 昵称组件根与 slot 都登记，续条整块隐藏，等级/称号/昵称一起只留组首。
+- `PageEnter` 改 Miuix 弹簧 `cubic-bezier(0.34,1.56,0.64,1)`、220/160ms，进页不再从 alpha 0 开始；聊天页祖先底色每次重扫，通知横幅插入后也不会复出暗带。
+- 交付：main `86f8fa600c2062595a8bb513e1b2477cbfaa37c4`；run #569（ID `51075387997`）成功，产物 `Qself-26.12.22.9.569`，Artifact ID `17554436204`，zip 453,314 B，APK 986,309 B。
+
 ## 当前状态（2026-12-22；时间进气泡 / 头像不合并轮）
 
 - 消息时间改为气泡内底部绘制：`BubbleStamp` 弱表，`NagramBubbleDrawable` 画文字，底部留 `STAMP_H_DP`；不再改兄弟视图的宽度/gravity。
