@@ -213,7 +213,7 @@ internal fun homeTopBar(bar: ViewGroup) {
         for ((iv, _) in homeTopIconRecorded) iv.imageTintList = homeTopIconTints[iv]
         return
     }
-    // 0x7f0a6cfa 是整条 0..194 的顶栏容器（原本透明、在列表之后绘制）：安全区渐变就挂在它自己的背景上。
+    // 0x7f0a6cfa 是整条 0..194 的顶栏容器（原本透明、在列表之后绘制）：玻璃直接挂在它自己的背景上。
     if (bar.id == 0x7f0a6cfa) {
         val glass = homeTopGlasses.getOrPut(bar) { Glass(bar, 0f, kernelSurface = true) }
         if (bar.background !== glass) {
