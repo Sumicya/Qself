@@ -1,3 +1,9 @@
+## 26.12.22 — 修 README 下载命令，核对 qq-diag 版本
+
+- **下载命令**：旧命令先取“最近一次成功 run”的 `artifacts[0]`，遇到只跑测试/文档、不上传产物的 run 会拿错或取空。改为 `repos/.../actions/artifacts?per_page=100` 过滤 `expired=false` 且 `workflow_run.head_branch=main`，按 `created_at` 倒序取最新，落到 `/storage/emulated/0/Download/Qself`，先 `unzip -t` 再解包。已在 `/tmp/Download/Qself` 实测解出 `Qself-26.12.22.9.569.apk`。
+- **qq-diag 核对**：`qq-diag.txt` 头部 `Version: 26.12.22.6.565`、`Time: 2026-12-22 22:06:34.504 +0800`；`Switches` 为 `连发合并=OFF`；`页面进入` 仍是 `透明0→1 200ms`。这三项都对应 569 之前的包，不是本轮浮动头像/弹簧版本。
+- **复核**：`./tools/check.sh` exit 0（104 Kotlin tests/184 classes、deadcode 0、dimscan 0、不变量完好、Python 33 项 OK）；README 29 行。
+
 ## 26.12.22 — selfs 规范对齐（浮动头像轮）
 
 - 生效规范：`Sumicya/selfs@3ad5b85010998da66feea6cd4f25cae8793a37d8`；`GLOBAL.md` 19,258 B，sha256 `2e4b5d357520a575f09775dda56274d082a40940d989867b3d37f6d013015c30`，2026-12-22 22:0x +08:00 读取。`main` 与生效头相同，未把 main 冒充别的版本。

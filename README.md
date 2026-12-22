@@ -6,10 +6,10 @@ Qself 是给 NT QQ 使用的 LSPosed 模块，改造消息外观、连发合并�
 仅针对仓库锁定的 QQ 构建、Android 平台与 libxposed 接口；QQ 更新后需重核反射落点。部分功能需重新进入页面或重启 QQ。「系统 WebView」「停止统计上报」默认关闭，开启曾观察到掉线。模块不联网、不含原生 `.so`；许可证 GPL-3.0-or-later，第三方来源见 [NOTICE](third_party/NOTICE.md)，全文见 [LICENSE](LICENSE)。
 
 ## 从哪下
-在 Termux 登录 GitHub CLI 后执行，取 build 工作流最近一次成功运行的 APK：
+在 Termux 登录 GitHub CLI 后执行，取 main 上最新未过期的 APK 产物：
 
 ```sh
-( set -e; RUN_ID=$(gh api "repos/Sumicya/Qself/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id'); AID=$(gh api "repos/Sumicya/Qself/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[0].id'); D=/storage/emulated/0/Download/Qself; rm -rf "$D"; mkdir -p "$D"; gh api "repos/Sumicya/Qself/actions/artifacts/$AID/zip" > "$D/qself.zip"; unzip -o "$D/qself.zip" -d "$D"; find "$D" -name '*.apk' )
+( set -e; D=/storage/emulated/0/Download/Qself; AID=$(gh api "repos/Sumicya/Qself/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | reverse | .[0].id'); test -n "$AID"; rm -rf "$D"; mkdir -p "$D"; gh api "repos/Sumicya/Qself/actions/artifacts/$AID/zip" > "$D/qself.zip"; unzip -t "$D/qself.zip" >/dev/null; unzip -o "$D/qself.zip" -d "$D" >/dev/null; find "$D" -name '*.apk' -print )
 ```
 
 ## 怎么装
