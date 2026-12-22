@@ -1,3 +1,10 @@
+## 26.12.22 — 气泡裁剪限定到气泡本身
+
+- **问题**：上一轮把 `clipToOutline` 挂在内容根上，尾巴、状态、昵称等气泡外内容也会被圆角轮廓裁掉。
+- **改动**：`BubbleSurface` 新增 `clipTarget`，只对实际气泡子 View 设轮廓；文本/混合/语音/不支持消息分别传 `bubbleView` 或 `tv`，没有气泡子 View 时退回内容根。
+- **验证**：`./tools/check.sh` exit 0——106 Kotlin tests/178 classes、deadcode 0、dimscan 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。
+- **交付**：main `54385002c5124226d7acc2ebce0cf50279537e91` 触发 run #564（ID `51039145329`）成功；产物 `Qself-26.12.22.5.564`，Artifact ID `17538132840`，zip 437,584 B，APK 952,529 B。
+
 ## 26.12.22 — 气泡圆角裁剪：子 View 不再画出气泡外
 
 - **设计依据**：Miuix 圆角容器 + MD3E 表面角色色；玻璃只挂外层，子内容由外层轮廓裁剪。

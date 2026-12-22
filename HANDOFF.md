@@ -1,5 +1,13 @@
 # 交接记录：历史基线与当前状态
 
+## 当前状态（2026-12-22；气泡裁剪限定轮）
+
+- 分支：`main`；规范仍为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B）。上游已同步。
+- 本轮：`BubbleSurface` 新增 `clipTarget`，`clipToOutline` 只作用于实际气泡子 View，避免裁掉尾巴/状态/昵称；无气泡子 View 时退回内容根。
+- 验收：`./tools/check.sh` exit 0——106 Kotlin tests / 178 classes、deadcode 0、dimscan 0、不变量完好、Python 33。
+- 交付：main `54385002c5124226d7acc2ebce0cf50279537e91`；run #564（ID `51039145329`）成功，产物 `Qself-26.12.22.5.564`，Artifact ID `17538132840`，zip 437,584 B，APK 952,529 B。
+- 下一轮：按 Miuix 规范继续处理消息格式覆盖；等用户给具体气泡现象/截图。
+
 ## 当前状态（2026-12-22；气泡裁剪轮）
 
 - 分支：`main`；规范仍为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B）。上游已同步。
