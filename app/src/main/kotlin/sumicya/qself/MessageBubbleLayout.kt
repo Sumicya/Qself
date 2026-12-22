@@ -99,7 +99,7 @@ private class NagramBubbleDrawable(
         if (b.isEmpty) return
         rect.set(b)
         val radii = nagramBubbleRadii(self, continued, continues, dp, b.height())
-        val r = radii.topLeft.toFloat()
+        val r = radii.topLeft.toFloat().coerceAtMost(minOf(b.width(), b.height()) / 2f)
         canvas.drawRoundRect(rect, r, r, paint)
     }
     override fun setAlpha(alpha: Int) { paint.alpha = alpha }
@@ -158,8 +158,11 @@ internal class BubbleSurface(
     private var lastContinues = false
     private val bubbleOutline = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
+            val w = view.width.coerceAtLeast(1)
+            val h = view.height.coerceAtLeast(1)
             val r = nagramBubbleRadii(lastSelf, lastContinued, lastContinues, view.dp).topLeft.toFloat()
-            outline.setRoundRect(0, 0, view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), r)
+                .coerceAtMost(minOf(w, h) / 2f)
+            outline.setRoundRect(0, 0, w, h, r)
         }
     }
     private val savedQuoteBg = quote?.background
