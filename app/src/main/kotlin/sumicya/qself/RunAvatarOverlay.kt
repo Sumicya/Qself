@@ -6,11 +6,11 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * 连发组头像的可见性账本。
+ * 连发组可见性账本。
  *
- * 浮绘层已移除：组内最后一条保留原生头像，前面各行由 [RunVisibility] 藏掉。
- * 本文件只回答「这个视图现在的可见性是谁写的」，不持有布局与绘制状态。
- * 文件名沿用历史名；浮绘层已移除。
+ * 头像不合并：没有浮绘层，也没有「只留组内最后一条头像」的隐藏。
+ * 本文件只回答「这个视图现在的可见性是谁写的」，当前主要服务续条昵称。
+ * 文件名沿用历史名。
  */
 
 /** 模块覆盖与 QQ 原生可见性分开，原生异步刷新不能把续条昵称/重复头像重新亮出来。 */
@@ -126,13 +126,6 @@ internal fun resetRunAvatarState() {
 internal class RunAvatar(container: View) {
     val container = WeakReference(container)
     val visibility = RunVisibility(container)
-    fun hide() = visibility.apply(View.INVISIBLE)
     fun restore() = visibility.apply(null)
 }
-/**
- * 连发组里这一行要不要保留原生头像。NagramXF 的判据是「多格块的底边那一格画头像」，
- * 换到 QQ 的连发组就是「这一行后面没有同组的下一条」（`continues == false`）。
- * 关掉「连发合并」时全部还原，和改前的原生表现一致。
- */
-internal fun avatarVisibleInRun(continues: Boolean, enabled: Boolean): Boolean = !enabled || !continues
 

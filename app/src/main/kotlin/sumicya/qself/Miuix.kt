@@ -185,6 +185,8 @@ internal object Miuix {
     // ---- 气泡与头像 ----
     /** 消息气泡的内边距。原来写死 5dp，实测中文行高下偏挤，MIUIX 的卡片内留白是 8dp 档。 */
     const val BUBBLE_PAD_DP = 8f
+    /** 气泡内时间行高（11sp × 1.2 折成 dp 的语义档），只给底部留白用。 */
+    const val STAMP_H_DP = 13.2f
     /** 消息头像直径。 */
     const val AVATAR_DP = 40f
     /** 真包 QQ 默认头像边长兜底：布局、测量、LayoutParams 都取不到时用它。 */

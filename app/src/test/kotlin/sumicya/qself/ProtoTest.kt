@@ -253,21 +253,8 @@ class ProtoTest {
         assertEquals(1f, -30f + barTouchOffset(-30f, 800))
     }
 
-    @Test fun onlyTheLastRowOfARunKeepsTheAvatar() {
-        // NagramXF `ChatMessageCell.java:7081`：多格块只有底边那一格画头像。
-        // 映射到连发组：只有 `continues == false` 的那一行保留原生头像。
-        val run = List(5) { avatarVisibleInRun(continues = it < 4, enabled = true) }
-        assertEquals(listOf(false, false, false, false, true), run)
-        assertTrue(avatarVisibleInRun(continues = false, enabled = true))
-        assertFalse(avatarVisibleInRun(continues = true, enabled = true))
-    }
-
-    @Test fun turningOffMergeRestoresEveryNativeAvatar() {
-        assertTrue(avatarVisibleInRun(continues = true, enabled = false))
-        assertTrue(avatarVisibleInRun(continues = false, enabled = false))
-    }
-
-    @Test fun onlyRowsThatHideTheAvatarCompactTheirHeight() {
+    @Test fun avatarIsNotMergedInRuns() {
+        // 头像不浮动就不合并：每条消息都保留自己的头像，连发组只处理昵称与间距。
         assertTrue(shouldCompactRunHeight(valid = true, continues = true, enabled = true, exact = false))
         assertFalse(shouldCompactRunHeight(valid = true, continues = false, enabled = true, exact = false))
         assertFalse(shouldCompactRunHeight(valid = true, continues = true, enabled = false, exact = false))
@@ -499,24 +486,6 @@ class ProtoTest {
         assertFalse(validTimePattern("HH:mm\nss"))
         assertTrue(validTimePattern("'" + "x".repeat(90) + "'"))
         assertTrue(validTimePattern("MM-dd HH:mm:ss"))
-    }
-
-    @Test fun externalTimestampRestoresOnlyItsOwnGravityOverride() {
-        val original = android.view.Gravity.START
-        val applied = android.view.Gravity.END
-        assertEquals(original, restoreAppliedOverride(applied, original, applied))
-        assertEquals(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-            restoreAppliedOverride(android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
-        assertEquals(120,
-            restoreAppliedOverride(120, android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
-        // QQ 在标签启用期间主动改过布局，关闭标签不能把新值覆盖回旧值。
-        val nativeUpdate = android.view.Gravity.CENTER_HORIZONTAL
-        assertEquals(nativeUpdate, restoreAppliedOverride(nativeUpdate, original, applied))
-        // 左右切换时仍保留第一次记录的原生值。
-        assertEquals(original, restoreAppliedOverride(applied, original, applied))
     }
 
     @Test fun avatarRadiusIsBoundedAndScalesWithTheRealImageSize() {

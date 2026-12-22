@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 
 /**
  * 消息连发（TG 式成组）：同一个人连续发几条时，昵称只留在组首，续条收紧上间距；
- * 头像只保留组内最后一条的原生头像，前面各行藏掉，随该行一起滚动。
+ * 头像不合并——没有浮绘层，每条消息保留自己的原生头像，避免「头像一摞」的错位。
  *
  * 判据（动手前定，可复算）：这批代码围绕一张「视图 → 组绑定」表（runMeasurements /
  * runVisibilities / runIndexes），绑定、测量、布局、还原四步共用同一份
@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
  * 实测：搬出符号被 Chat.kt 引用 2 处（runSenderPair/continuesMessageRun），
  * 向内依赖 Chat.kt 的 msgId/isSelfMsg/follows/record 四条小工具（无回路）。
  * 边数：对外四个纯几何函数（runTopGap / compactMessageTop / nagramBubbleRadii / nagramRowMargins）加一个运行组安装入口；气泡圆角与内边距的读数也在这里，只有设置页写它们。
- *     顶距的唯一定义是 runTopGap：气泡行边距、行间距收紧、消息外时间标签上边距三处都调它，别处不许再写一遍 1/2 这个判断。
+ *     顶距的唯一定义是 runTopGap：气泡行边距与行间距收紧都调它，别处不许再写一遍 1/2 这个判断。
  * 失败语义：取不到行或边界为 0 时不动布局，保持 QQ 原生几何。
  */
 
@@ -50,8 +50,8 @@ internal class RunStarts(val size: Int) {
 
 /**
  * 续条与组首共用的顶距：组首 2dp、续条 1dp。全仓只有这一处写死这两个数——
- * 气泡行边距（[nagramRowMargins]）、行间距收紧（[compactMessageTop]）、
- * 消息外时间标签的上边距（`MessageStyle`）都从它取值，改一处即改全部。
+ * 气泡行边距（[nagramRowMargins]）与行间距收紧（[compactMessageTop]）都从它取值，
+ * 改一处即改全部。
  */
 internal fun runTopGap(continued: Boolean, density: Float): Int =
     ((if (continued) 1 else 2) * density).roundToInt()
@@ -100,10 +100,8 @@ internal class RunLayout(val avatars: List<RunAvatar>, nicks: List<View>, conten
         rowGeometry?.apply(self, continued, enabled)
         val bubbleOn = on("气泡统一")
         bubbles.forEach { it.apply(self, continued, continues, bubbleOn) }
-        // NagramXF 规则：多格块里只有底边那一格画头像（ChatMessageCell.java:7081）。
-        // 对应到 QQ 连发组：只有组内最后一条保留原生头像，前面各行藏掉。
-        val avatarOn = avatarVisibleInRun(continues, enabled)
-        avatars.forEach { if (avatarOn) it.restore() else it.hide() }
+        // 头像不浮动就不合并：每条消息保留自己的头像，只有昵称和间距按连发组处理。
+        avatars.forEach { it.restore() }
     }
     fun applyBubblesOnly() {
         val bubbleOn = on("气泡统一")
@@ -179,7 +177,7 @@ fun groupRuns() {
             val layout = run.layout ?: return
             if (!reported && layout.avatars.isNotEmpty() && layout.contents.isNotEmpty()) {
                 reported = true
-                log("TG连发定位：原头像容器=${layout.avatars.size}，实际内容=${layout.contents.size}，昵称=${layout.nicks.size}；头像只留组内最后一条")
+                log("TG连发定位：原头像容器=${layout.avatars.size}，实际内容=${layout.contents.size}，昵称=${layout.nicks.size}；头像不合并")
             }
         }
         fun capture(binder: Any, run: RunBinding) {

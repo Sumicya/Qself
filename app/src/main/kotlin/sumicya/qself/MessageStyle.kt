@@ -2,23 +2,20 @@
 package sumicya.qself
 
 import android.graphics.Canvas
-import android.text.TextUtils
 import android.view.View
-import android.widget.TextView
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * 消息外时间标签（`ExternalStamp`）、头像圆角（`AvatarCorners`）与它们的刷新/还原入口。
+ * 气泡内时间标签（`BubbleStamp`）、头像圆角（`AvatarCorners`）与它们的刷新/还原入口。
  *
  * 这个文件原来还装着三样不相干的东西，都已搬走：
  * - 时间格式的解析与求值（纯字符串 + `java.time`）→ `MessageStamp.kt`，单测直接调；
  * - @ 可点（表、点击段、资料卡跳转）→ `MentionTap.kt`；
  * - 气泡圆角/内边距的读数（受设置页驱动、给气泡几何用）→ `MessageRun.kt`，离用它的地方近。
  *
- * 判据：两张「视图 → 状态」的弱表（`externalStamps`、`corners`）与一张「视图 → 原可见性」
- * 的弱表（`timestampSlots`）都只由本文件写；每张表的 apply 与 dispose 必须成对出现，
- * `resetMessageStyle()` 里逐个 clear。命令：数本文件里 `getOrPut` 与 `clear()` 的出现位置。
+ * 判据：`bubbleStamps` 由本文件写入、气泡绘制读取；`timestampSlots` 记原生时间条的原可见性；
+ * `corners` 记头像圆角。每张表都有对应的清理口，`resetMessageStyle()` 里逐个 clear。
  *
  * 失败语义：钩子装不上（类名/方法名变了）时 `cls`/`getMethod` 直接抛，由 `Qself` 的装配层
  * 捕获并按「这一族不生效」处理；单条消息取不到时间、取不到头像组件时静默跳过该条，不影响其它消息。
@@ -56,7 +53,6 @@ private val CONTENT_COMPONENTS = arrayOf(
     "com.tencent.mobileqq.aio.msglist.holder.component.video.AIOVideoContentComponent",
 )
 
-private val externalStamps = WeakHashMap<android.view.ViewGroup, ExternalStamp>()
 private val timestampSlots = WeakHashMap<View, Int>()
 
 /**
@@ -79,137 +75,7 @@ internal fun isArkCard(v: android.view.View): Boolean {
     return false
 }
 
-/** 只撤销本模块仍然持有的布局覆盖；QQ 后续改过的值必须保留。 */
-internal fun restoreAppliedOverride(current: Int, original: Int, applied: Int): Int =
-    if (current == applied) original else current
-
-/** 消息外独立时间标签：挂在 msgContent（BubbleLayoutCompatPress）底部，他人左对齐、自己右对齐，适配全部消息类型。 */
-private class ExternalStamp(host: android.view.ViewGroup) {
-    private val host = WeakReference(host)
-    private val childGravities = WeakHashMap<View, Pair<Int, Int>>()
-    private val childWidths = WeakHashMap<View, Pair<Int, Int>>()
-    private val labelView = TextView(host.context).apply {
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Miuix.TEXT_XXS)
-        setSingleLine(true)
-        ellipsize = TextUtils.TruncateAt.END
-        includeFontPadding = false
-        isClickable = false
-        isFocusable = false
-    }
-    var seconds = 0L
-    var self = false
-    var uin = 0L
-    var seq = 0L
-    /** 卡片 (Ark) 内容根必须留在原生 MATCH_PARENT：改成 WRAP_CONTENT 后 QQ 用 AT_MOST 量它，
-     *  卡片按自己的宽度排版、却按量到的宽度裁剪，真机上右侧一列按钮和链接图标会被卡片底切掉。 */
-    var keepWidth = false
-    fun restore() {
-        // QQ 可能在两次 bind 之间移除/替换内容节点；遍历弱账本可同时还原已脱离容器的旧节点。
-        childWidths.forEach { (ch, saved) ->
-            val lp = ch.layoutParams
-            if (lp != null) {
-                val restored = restoreAppliedOverride(lp.width, saved.first, saved.second)
-                if (restored != lp.width) {
-                    lp.width = restored
-                    ch.layoutParams = lp
-                }
-            }
-        }
-        childWidths.clear()
-        childGravities.forEach { (ch, saved) ->
-            val lp = ch.layoutParams as? android.widget.LinearLayout.LayoutParams
-            if (lp != null) {
-                val restored = restoreAppliedOverride(lp.gravity, saved.first, saved.second)
-                if (restored != lp.gravity) {
-                    lp.gravity = restored
-                    ch.layoutParams = lp
-                }
-            }
-        }
-        childGravities.clear()
-        (labelView.parent as? android.view.ViewGroup)?.removeView(labelView)
-    }
-    fun apply() {
-        val container = host.get() ?: return
-        if (!on("消息时间")) {
-            restore()
-            return
-        }
-        val text = messageStamp(store()?.getString(TIME_PATTERN, "HH:mm") ?: "HH:mm", seconds, uin, seq)
-        if (text.isEmpty()) {
-            restore()
-            return
-        }
-        val dp = container.dp
-        val align = if (self) android.view.Gravity.END else android.view.Gravity.START
-        // BaseContentComponent.d1 调用 msgContent.addView(componentRoot) 时未传 LayoutParams，
-        // LinearLayout 默认生成 width=MATCH_PARENT；一旦同容器加入 WRAP_CONTENT 的时间标签，
-        // LinearLayout.measureVertical 的 allFillParent 变 false 并触发 forceUniformWidth，把图片/表情/卡片/短文本压成时间宽度。
-        // 因此把兄弟内容根的 MATCH_PARENT 改为 WRAP_CONTENT 并按发送方向对齐。
-        for (i in 0 until container.childCount) {
-            val ch = container.getChildAt(i) ?: continue
-            if (ch === labelView) continue
-            val chLp = ch.layoutParams
-            if (chLp != null) {
-                var changed = false
-                if (keepWidth || isArkCard(ch)) {
-                    val saved = childWidths.remove(ch)
-                    if (saved != null && chLp.width == saved.second) {
-                        chLp.width = saved.first
-                        changed = true
-                    }
-                } else if (chLp.width == android.view.ViewGroup.LayoutParams.MATCH_PARENT) {
-                    val original = childWidths[ch]?.first ?: chLp.width
-                    childWidths[ch] = original to android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                    chLp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                    changed = true
-                }
-                if (chLp is android.widget.LinearLayout.LayoutParams && chLp.gravity != align) {
-                    val original = childGravities[ch]?.first ?: chLp.gravity
-                    childGravities[ch] = original to align
-                    chLp.gravity = align
-                    changed = true
-                }
-                if (changed) ch.layoutParams = chLp
-            }
-        }
-        // MD3 的次要文字只有两个来源：onSurfaceVariant 与它的低透明度；不再写灰。
-        val textColor = tint(Palette.roles().onSurfaceVariant, 0xCC)
-        if (labelView.text?.toString() != text) labelView.text = text
-        if (labelView.currentTextColor != textColor) labelView.setTextColor(textColor)
-        if (labelView.gravity != align) labelView.gravity = align
-        // 组首顶距跟气泡行共用同一个定义，不再在这里写死一个 2。
-        val targetTop = runTopGap(false, dp)
-        val curLp = labelView.layoutParams as? android.widget.LinearLayout.LayoutParams
-        if (curLp == null || curLp.gravity != align || curLp.topMargin != targetTop ||
-            curLp.bottomMargin != 0 || curLp.leftMargin != 0 || curLp.rightMargin != 0 ||
-            curLp.marginStart != 0 || curLp.marginEnd != 0) {
-            val lp = curLp ?: android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            lp.gravity = align
-            lp.topMargin = targetTop
-            lp.bottomMargin = 0
-            lp.leftMargin = 0
-            lp.rightMargin = 0
-            lp.marginStart = 0
-            lp.marginEnd = 0
-            labelView.layoutParams = lp
-        }
-        if (labelView.parent !== container) {
-            (labelView.parent as? android.view.ViewGroup)?.removeView(labelView)
-            container.addView(labelView)
-        } else if (container.getChildAt(container.childCount - 1) !== labelView) {
-            container.removeView(labelView)
-            container.addView(labelView)
-        }
-        if (labelView.visibility != View.VISIBLE) labelView.visibility = View.VISIBLE
-    }
-    fun dispose() = restore()
-}
-
-/** 覆盖全部消息类型（文字、图片、文件、引用、混排、语音、表情、卡片、视频、合并转发等）的消息外时间与顶部时间条折叠。 */
+/** 覆盖全部消息类型（文字、图片、文件、引用、混排、语音、表情、卡片、视频、合并转发等）的气泡内时间与顶部时间条折叠。 */
 fun messageTimestamps() {
     val component = cls("com.tencent.mobileqq.aio.msglist.holder.component.c")
     val slot = component.getMethod("i1")
@@ -221,45 +87,40 @@ fun messageTimestamps() {
     val tplContent = templateClass.getDeclaredMethod("b")
     val tplReceiver = cls("com.tencent.mobileqq.aio.msglist.holder.template.g")
     val tplSender = cls("com.tencent.mobileqq.aio.msglist.holder.template.l")
-    fun bindSlot(slotView: android.view.ViewGroup, item: Any?, arkCard: Boolean = false) {
+    fun bindSlot(slotView: android.view.ViewGroup, item: Any?, rootView: View? = null, bubbleView: View? = null) {
         val rec = msgRecordOf(item)
         val time = rec?.get("msgTime") as? Long ?: 0L
-        val self = isSelfMsgOf(item)
-        externalStamps.getOrPut(slotView) { ExternalStamp(slotView) }.also {
-            it.seconds = time
-            it.self = self
-            it.uin = (rec?.get("senderUin") as? Number)?.toLong() ?: 0L
-            it.seq = (rec?.get("msgSeq") as? Number)?.toLong() ?: 0L
-            it.keepWidth = arkCard
-            it.apply()
+        val uin = (rec?.get("senderUin") as? Number)?.toLong() ?: 0L
+        val seq = (rec?.get("msgSeq") as? Number)?.toLong() ?: 0L
+        val text = if (on("消息时间")) {
+            messageStamp(store()?.getString(TIME_PATTERN, "HH:mm") ?: "HH:mm", time, uin, seq)
+        } else ""
+        for (v in listOfNotNull(rootView, bubbleView, slotView)) {
+            if (text.isEmpty()) bubbleStamps.remove(v) else bubbleStamps[v] = BubbleStamp(text)
+            refreshBubbleStampPadding(v)
         }
     }
+    val componentRoot = component.getMethod("f1")
+    val componentBubble = component.getMethod("h1")
     for (name in CONTENT_COMPONENTS) {
         val bind = cls(name).getDeclaredMethod("d1", Integer.TYPE, dataType, List::class.java)
         hook(bind, gated = false) { chain ->
-            val previousSlot = runCatching { slot.invoke(chain.thisObject) as? android.view.ViewGroup }.getOrNull()
-            // 先撤掉上一轮标签与布局覆盖，再让 QQ 重新绑定；这样原生更新不会被我们自己的
-            // WRAP_CONTENT / gravity / 时间标签兄弟节点污染。
-            previousSlot?.let { externalStamps[it]?.restore() }
             chain.proceed().also {
                 val slotView = runCatching { slot.invoke(chain.thisObject) as? android.view.ViewGroup }.getOrNull() ?: return@also
                 val item = chain.args.getOrNull(1) ?: runCatching { msgItem.invoke(chain.thisObject) }.getOrNull()
-                bindSlot(slotView, item, arkCard = name.endsWith(".AIOArkContentComponent"))
+                val rootView = runCatching { componentRoot.invoke(chain.thisObject) as? View }.getOrNull()
+                val bubbleView = runCatching { componentBubble.invoke(chain.thisObject) as? View }.getOrNull()
+                bindSlot(slotView, item, rootView, bubbleView)
             }
         }
     }
     hook(vb.method("k1"), gated = false) { chain ->
-        val beforeTemplate = runCatching { vbTemplate.get(chain.thisObject) }.getOrNull()
-        if (beforeTemplate != null && (tplReceiver.isInstance(beforeTemplate) || tplSender.isInstance(beforeTemplate))) {
-            runCatching { tplContent.invoke(beforeTemplate) as? android.view.ViewGroup }.getOrNull()
-                ?.let { externalStamps[it]?.restore() }
-        }
         chain.proceed().also {
             if (!vb.isInstance(chain.thisObject)) return@also
             val tpl = runCatching { vbTemplate.get(chain.thisObject) }.getOrNull() ?: return@also
             if (!tplReceiver.isInstance(tpl) && !tplSender.isInstance(tpl)) return@also
             val slotView = runCatching { tplContent.invoke(tpl) as? android.view.ViewGroup }.getOrNull() ?: return@also
-            bindSlot(slotView, chain.args.getOrNull(1))
+            bindSlot(slotView, chain.args.getOrNull(1), slotView)
         }
     }
     val topStamp = cls("com.tencent.mobileqq.aio.msglist.holder.component.timestamp.AIOTimestampComponent")
@@ -617,7 +478,7 @@ fun customAvatarCorners() {
 }
 
 fun refreshMessageStyle() {
-    externalStamps.values.toList().forEach { it.apply() }
+    bubbleStamps.keys.toList().forEach { refreshBubbleStampPadding(it) }
     timestampSlots.entries.toList().forEach { (slot, saved) ->
         if (!slot.isAttachedToWindow) timestampSlots.remove(slot)
         else slot.visibility = if (on("消息时间")) View.GONE else saved
@@ -627,7 +488,7 @@ fun refreshMessageStyle() {
     refreshChatLayout()
 }
 fun resetMessageStyle() {
-    externalStamps.values.toList().forEach { it.dispose() }; externalStamps.clear()
+    bubbleStamps.clear()
     timestampSlots.entries.toList().forEach { (slot, saved) -> slot.visibility = saved }; timestampSlots.clear()
     corners.values.toList().forEach { it.dispose() }; corners.clear()
     resetMentionSpans()

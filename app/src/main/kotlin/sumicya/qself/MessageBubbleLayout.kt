@@ -7,6 +7,7 @@ import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.text.TextPaint
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -74,14 +75,37 @@ internal fun nagramRowMargins(self: Boolean, density: Float, continued: Boolean 
         )
     }
 
-private class NagramBubbleDrawable(
+/** 气泡内底部的时间文字；只存文本，方向与颜色由气泡自己决定。 */
+internal data class BubbleStamp(val text: String)
+
+/** 键是气泡表面（`BubbleSurface` 的 host），值是该条消息要画的时间。 */
+internal val bubbleStamps = WeakHashMap<View, BubbleStamp>()
+
+/** 时间文字写进气泡后，底部要让出这一行；只在真正的气泡表面上改内边距。 */
+internal fun refreshBubbleStampPadding(v: View) {
+    if (v.background !is NagramBubbleDrawable) return
+    val dp = v.dp
+    val pad = bubblePaddingPlan(dp, bubblePaddingDp()).edgePx
+    val space = if (bubbleStamps[v]?.text?.isNotEmpty() == true) {
+        (Miuix.STAMP_H_DP * dp + Miuix.GAP_HAIR * dp).roundToInt()
+    } else 0
+    if (v.paddingLeft != pad || v.paddingTop != pad || v.paddingRight != pad || v.paddingBottom != pad + space) {
+        v.setPadding(pad, pad, pad, pad + space)
+    }
+    v.invalidate()
+}
+
+internal class NagramBubbleDrawable(
     private var fill: Int,
     private var self: Boolean,
     private var continued: Boolean,
     private var continues: Boolean,
     private var dp: Float,
+    private val sp: Float,
+    private val stamp: () -> BubbleStamp?,
 ) : Drawable() {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fill }
+    private val stampPaint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private var cachedCornerDp = Float.NaN
     fun update(nextFill: Int, nextSelf: Boolean, nextContinued: Boolean, nextContinues: Boolean, nextDp: Float): Boolean {
@@ -101,6 +125,16 @@ private class NagramBubbleDrawable(
         val radii = nagramBubbleRadii(self, continued, continues, dp, b.height())
         val r = radii.topLeft.toFloat().coerceAtMost(minOf(b.width(), b.height()) / 2f)
         canvas.drawRoundRect(rect, r, r, paint)
+        val text = stamp()?.text ?: return
+        if (text.isEmpty()) return
+        val inset = (bubblePaddingDp() * dp).coerceAtLeast(Miuix.GAP_XS * dp)
+        stampPaint.textSize = Miuix.TEXT_XXS * sp
+        stampPaint.color = tint(Palette.roles().onSurfaceVariant, 0xCC)
+        val tw = stampPaint.measureText(text)
+        val fm = stampPaint.fontMetrics
+        val x = if (self) b.right - inset - tw else b.left + inset
+        val y = b.bottom - inset - fm.descent
+        canvas.drawText(text, x, y, stampPaint)
     }
     override fun setAlpha(alpha: Int) { paint.alpha = alpha }
     override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
@@ -195,23 +229,26 @@ internal class BubbleSurface(
         // QQ 原生消息内容保持原样，浅色容器避免用饱和强调色直接垫在正文下。
         val fill = if (self) roles.primaryContainer else roles.surfaceContainerHigh
         val pad = bubblePaddingPlan(dp, bubblePaddingDp()).edgePx
+        val stampSpace = if (bubbleStamps[v]?.text?.isNotEmpty() == true) {
+            (Miuix.STAMP_H_DP * dp + Miuix.GAP_HAIR * dp).roundToInt()
+        } else 0
         val curDrawable = drawable
         if (curDrawable == null) {
-            val created = NagramBubbleDrawable(fill, self, continued, continues, dp)
+            val created = NagramBubbleDrawable(fill, self, continued, continues, dp, v.resources.displayMetrics.scaledDensity) { bubbleStamps[v] }
             drawable = created
             v.background = created
         } else {
             curDrawable.update(fill, self, continued, continues, dp)
             if (v.background !== curDrawable) v.background = curDrawable
         }
-        if (v.paddingLeft != pad || v.paddingTop != pad || v.paddingRight != pad || v.paddingBottom != pad) {
-            v.setPadding(pad, pad, pad, pad)
+        if (v.paddingLeft != pad || v.paddingTop != pad || v.paddingRight != pad || v.paddingBottom != pad + stampSpace) {
+            v.setPadding(pad, pad, pad, pad + stampSpace)
         }
         if (v.minimumWidth != 0) v.minimumWidth = 0
         if (v.minimumHeight != 0) v.minimumHeight = 0
         // Ark 卡片按自己排版后的宽度整块绘制，真机上右侧成排按钮会画到底板外面（截图逐像素量到 19px）。
         // 裁掉会把按钮右边缘切掉，比现状更难看；正确做法是让底板长到卡片那么宽，见 [fitArkOverflow]。
-        if (v is ViewGroup && isArkCard(v)) v.post { fitArkOverflow(v, pad) }
+        if (v is ViewGroup && isArkCard(v)) v.post { fitArkOverflow(v, pad, pad + stampSpace) }
         if (v is android.widget.TextView && v.includeFontPadding) v.includeFontPadding = false
         setFasterIncludePad(v, false)
         val qView = quote.get()
@@ -363,17 +400,17 @@ internal class BubbleSurface(
      * （气泡是 `WRAP_CONTENT`，加右内边距等于把底板加宽）。补完再量一次：还在溢出说明卡片按固定宽度
      * 画、加宽不解决问题，那就退回原值，不折腾也不留隐患；两种情况都写一行日志，下次导出能核对。
      */
-    private fun fitArkOverflow(v: ViewGroup, pad: Int) {
+    private fun fitArkOverflow(v: ViewGroup, pad: Int, bottom: Int = pad) {
         if (!active || arkOverflowPx != 0) return
         val over = arkOverflow(v)
         if (over <= 0 || over > (Miuix.ARK_OVERFLOW_MAX_DP * v.dp).toInt()) return
         arkOverflowPx = over
-        v.setPadding(pad, pad, pad + over, pad)
+        v.setPadding(pad, pad, pad + over, bottom)
         v.post {
             if (!active) return@post
             if (arkOverflow(v) > 0) {
                 arkOverflowPx = 0
-                v.setPadding(pad, pad, pad, pad)
+                v.setPadding(pad, pad, pad, bottom)
                 recordQselfEvent("Ark 底板补齐无效，已退回（溢 ${over}px）")
             } else {
                 recordQselfEvent("Ark 底板已按卡片宽度补齐 ${over}px")
