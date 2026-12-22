@@ -368,9 +368,11 @@ internal class SearchBarState(val bar: ViewGroup) {
     private val getInputBg = runCatching { bar.javaClass.getDeclaredMethod("getInputBg").apply { isAccessible = true } }.getOrNull()
     private val inputBg = runCatching { getInputBg?.invoke(bar) as? View }.getOrNull()
     private val origBarBg = bar.background
+    private val origInputBg = inputBg?.background
     private val origInputOutline = inputBg?.outlineProvider
     private val origInputClip = inputBg?.clipToOutline ?: false
     private val shape = capsule()
+    private val glass = inputBg?.let { Glass(it, Float.MAX_VALUE, kernelSurface = true) }
     private val savedIconTints = WeakHashMap<android.widget.ImageView, android.content.res.ColorStateList?>()
     private val recordedIconTints = WeakHashMap<android.widget.ImageView, Boolean>()
     private val savedTextColors = WeakHashMap<TextView, Int>()
@@ -399,6 +401,7 @@ internal class SearchBarState(val bar: ViewGroup) {
         if (!on("玻璃底栏") && !on("输入栏药丸")) { restore(); return }
         bar.background = null
         inputBg?.let {
+            if (it.background !== glass) it.background = glass
             if (it.outlineProvider !== shape) it.outlineProvider = shape
             if (!it.clipToOutline) it.clipToOutline = true
         }
@@ -407,9 +410,11 @@ internal class SearchBarState(val bar: ViewGroup) {
     fun restore() {
         bar.background = origBarBg
         inputBg?.let {
+            it.background = origInputBg
             it.outlineProvider = origInputOutline
             it.clipToOutline = origInputClip
         }
+        glass?.dispose()
         for ((iv, _) in recordedIconTints) iv.imageTintList = savedIconTints[iv]
         savedIconTints.clear(); recordedIconTints.clear()
         for ((tv, col) in savedTextColors) tv.setTextColor(col)

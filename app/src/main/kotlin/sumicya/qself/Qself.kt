@@ -24,7 +24,7 @@ val features = listOf(
     Feature("输入栏药丸", true, "原生输入框与发送按钮独立药丸化，保留全部按钮", ::inputLayout),
     Feature("输入区按导航栏留白", true, "快捷栏显示时输入区仍按导航栏留白；关掉则随 QQ 原始内边距（快捷栏没显示时两种一样）", {}),
     Feature("侧栏精简", true, "藏一起听/一起看和侧栏会员那排", ::drawerMenu),
-    Feature("气泡统一", true, "充值气泡归零，按默认画", ::plainBubble),
+    Feature("气泡统一", true, "充值/个性气泡底图归零，统一玻璃底板", ::plainBubble),
     Feature("字体统一", true, "魔法字体归零", ::plainFont),
     Feature("隐藏头像挂件", true, "消息头像不画挂件", ::noPendant),
     Feature("防撤回", true, "撤回的消息留下，插灰字", ::antiRecall),

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import kotlin.math.roundToInt
 
 /**
@@ -33,6 +35,13 @@ internal class BubblePadding(private val w: GroupRunWiring) {
             hook(skinBgInfoClass.getDeclaredMethod(getter)) { chain ->
                 if (on("气泡统一")) 0 else chain.proceed()
             }
+        }
+
+        // 皮肤底图在 QQ 生成气泡时就被换透明，外层玻璃才是唯一底板；
+        // 逐 View 清背景保留为兜底，不再承担主路径。
+        val skinDrawableClass = cls("com.tencent.mobileqq.aio.msglist.holder.skin.AIOBubbleSkinInfo\$b")
+        hook(skinDrawableClass.getDeclaredMethod("a")) { chain ->
+            if (on("气泡统一")) ColorDrawable(Color.TRANSPARENT) else chain.proceed()
         }
 
         for (getter in listOf("a", "b", "c", "d")) {
