@@ -1,3 +1,10 @@
+## 26.12.22 — 气泡圆角裁剪：子 View 不再画出气泡外
+
+- **设计依据**：Miuix 圆角容器 + MD3E 表面角色色；玻璃只挂外层，子内容由外层轮廓裁剪。
+- **改动**：`BubbleSurface` 为宿主设置 `ViewOutlineProvider` 与 `clipToOutline`，圆角半径跟 `nagramBubbleRadii` 同源；Ark 卡片、图片、按钮等子 View 画到气泡外的部分会被裁掉，不再靠逐 View 改内边距兜底。复用行时仍先还原内层与引用树状态。
+- **验证**：`./tools/check.sh` exit 0——106 Kotlin tests/178 classes、deadcode 0、dimscan 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。
+- **未验证**：真机。裁剪是否切到 Ark 右侧按钮需看截图；若切到，保留现有 `fitArkOverflow` 的加宽逻辑即可。
+
 ## 26.12.22 — 主页顶栏换 Glass，删除状态栏渐变
 
 - **需求**：MD3E 取色确认走 A（系统角色色）；消息自绘确认走 A（保留玻璃气泡）；渐变不要了，主页直接 Glass；目标是全面替代原生 UI。

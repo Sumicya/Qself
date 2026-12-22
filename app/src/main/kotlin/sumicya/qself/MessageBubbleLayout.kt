@@ -3,12 +3,14 @@ package sumicya.qself
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
@@ -149,6 +151,17 @@ internal class BubbleSurface(
     private val savedSurfaceMin = intArrayOf(surface.minimumWidth, surface.minimumHeight)
     private val savedSurfaceIncludePad = (surface as? android.widget.TextView)?.includeFontPadding
     private val savedSurfaceFasterPad = getFasterIncludePad(surface)
+    private val savedClipToOutline = surface.clipToOutline
+    private val savedOutlineProvider = surface.outlineProvider
+    private var lastSelf = false
+    private var lastContinued = false
+    private var lastContinues = false
+    private val bubbleOutline = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            val r = nagramBubbleRadii(lastSelf, lastContinued, lastContinues, view.dp).topLeft.toFloat()
+            outline.setRoundRect(0, 0, view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), r)
+        }
+    }
     private val savedQuoteBg = quote?.background
     private val savedQuotePadding = quote?.let { intArrayOf(it.paddingLeft, it.paddingTop, it.paddingRight, it.paddingBottom) }
     private val savedQuoteMargins = (quote?.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
@@ -166,6 +179,10 @@ internal class BubbleSurface(
         if (!enabled) { restore(); return }
         if (active) restoreInnerState()
         active = true
+        lastSelf = self; lastContinued = continued; lastContinues = continues
+        if (v.outlineProvider !== bubbleOutline) v.outlineProvider = bubbleOutline
+        if (!v.clipToOutline) v.clipToOutline = true
+        v.invalidateOutline()
         val dp = v.dp
         val roles = Palette.roles()
         // QQ 原生消息内容保持原样，浅色容器避免用饱和强调色直接垫在正文下。
@@ -323,6 +340,8 @@ internal class BubbleSurface(
             (it as? ViewGroup)?.let { group -> restoreArkOverflow(group) }
             if (it is android.widget.TextView && savedSurfaceIncludePad != null) it.includeFontPadding = savedSurfaceIncludePad
             savedSurfaceFasterPad?.let { pad -> setFasterIncludePad(it, pad) }
+            it.outlineProvider = savedOutlineProvider
+            it.clipToOutline = savedClipToOutline
         }
         restoreInnerState()
     }

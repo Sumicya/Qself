@@ -1,5 +1,14 @@
 # 交接记录：历史基线与当前状态
 
+## 当前状态（2026-12-22；气泡裁剪轮）
+
+- 分支：`main`；规范仍为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B）。上游已同步。
+- 本轮：`BubbleSurface` 设置 `ViewOutlineProvider` + `clipToOutline`，圆角与 `nagramBubbleRadii` 同源；子 View 不再画出气泡外。复用行仍先还原内层/引用树再清理。
+- 设计依据：Miuix 圆角容器 + MD3E 表面角色色；玻璃只挂外层，内容由外层裁剪。
+- 验收：`./tools/check.sh` exit 0——106 Kotlin tests / 178 classes、deadcode 0、dimscan 0、不变量完好、Python 33。
+- 未验证：真机。Ark 右侧按钮是否被裁需截图；若被裁，保留 `fitArkOverflow` 加宽。
+- 下一轮：按设计规范继续补玻璃覆盖；把内层清零逐步迁到 QQ skin 钩子。
+
 ## 当前状态（2026-12-22；Glass 替换轮）
 
 - 分支：`main`；规范仍为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B）。上游已同步。
