@@ -211,7 +211,7 @@ private fun snapshotBody(activity: Activity, reason: String): String {
         append("insets: statusBars=").append(sb?.let { "[${it.left},${it.top},${it.right},${it.bottom}]" } ?: "null")
             .append(" navBars=").append(nb?.let { "[${it.left},${it.top},${it.right},${it.bottom}]" } ?: "null")
             .append(" ime=").append(ime?.let { "[${it.left},${it.top},${it.right},${it.bottom}]" } ?: "null")
-            .append(" reducedSafeTop=").append(reducedSafeTop(sb?.top ?: 140, decor.resources.displayMetrics.density))
+            .append(" safeTopWithShift=").append(safeTopWithShift(sb?.top ?: 140, decor.resources.displayMetrics.density))
             .append("\n")
         appendViewTree(this, decor, 0, AtomicInteger(0), maxNodes = 650, maxDepth = 18)
     }

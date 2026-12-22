@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  * 依据：NagramXF ActionBar.setupGlass(p=6dp, s=46dp, r=23dp) 与
  * ChatAvatarContainer.getVisualWidth(+64dp/+30dp)。
  *
- * 顶部安全区换算（reducedSafeTop）也放这里：它决定胶囊整体下移多少，和几何同源。
+ * 顶部安全区换算（safeTopWithShift）也放这里：它决定胶囊整体下移多少，和几何同源。
  * 判据：本文件不出现 View、不出现反射，只吃整数与密度——所以单测能直接调。
  * 边数：输入四项（宽、高、密度、按钮数），输出三颗胶囊矩形，无隐藏入参。
  * 失败语义：全部是纯函数，入参非正时返回空矩形，由调用方跳过绘制。
@@ -111,22 +111,12 @@ internal fun safeTopShiftDp(): Int = (store()?.getInt(SAFE_TOP_SHIFT, 0) ?: 0).c
  * 顶栏顶部内边距。[origTop] 是 QQ 原本预留的顶部空间（AIO 为 `getStatusBarHeight()`，
  * 主页为 `MainResourceConfig#n()`，二级页为 `QUISecNavBar` 根内边距）。
  *
- * 状态栏照常显示，顶栏就停在 `max(状态栏高, 摄像头挖孔下沿)` 这条线上 —— 用户要的是
- * 「摄像头下面或者原始位置」，不是顶到 y=0 被挖孔压住；[SAFE_TOP_SHIFT] 只在这条线以下再往下让。
- * 还没量到下沿时退回 QQ 原值，绝不把内容推到屏幕最上沿。
+ * 主页、二级页保留 QQ 的完整安全区；聊天页同样保留高度，只把背景透明化。
+ * [SAFE_TOP_SHIFT] 只在原值以下再往下让，任何情况下都不压掉安全区。
  */
-/**
- * 主页三件套共用列表的完整顶部预留作为基准。头像自身的 topMargin 只是其中一段，
- * 不能拿它和状态栏高度比较，否则当头像 margin 小于状态栏时会错误算出 delta=0。
- */
-internal fun homeSafeAreaDelta(origSafeAreaPx: Int, dp: Float, offsetDp: Float = Float.NaN, edgePx: Int = -1): Int =
-    origSafeAreaPx - reducedSafeTop(origSafeAreaPx, dp, offsetDp, edgePx)
-
-internal fun reducedSafeTop(origTop: Int, dp: Float, offsetDp: Float = Float.NaN, edgePx: Int = -1): Int {
+internal fun safeTopWithShift(origTop: Int, dp: Float, offsetDp: Float = Float.NaN): Int {
     if (origTop <= 0) return 0
     val shiftDp = if (offsetDp.isNaN()) safeTopShiftDp().toFloat() else offsetDp
-    // 量到 0 表示这一帧没有状态栏／挖孔（全屏页），此时按 QQ 原值走，绝不把内容推到 y=0。
-    val measured = if (edgePx >= 0) edgePx else topInsetPx
-    val edge = if (edgePx >= 0 || measured > 0) minOf(measured, origTop) else origTop
-    return (edge + shiftDp * dp).roundToInt().coerceIn(0, origTop + (Miuix.HEADER_SHIFT_MAX_DP * dp).roundToInt())
+    return (origTop + shiftDp * dp).roundToInt()
+        .coerceIn(0, origTop + (Miuix.HEADER_SHIFT_MAX_DP * dp).roundToInt())
 }

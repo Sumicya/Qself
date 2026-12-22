@@ -229,6 +229,7 @@ internal class BubbleSurface(
                     q.layoutParams = lp
                 }
             }
+            restoreQuoteState()
             fun cleanQuoteTree(node: View) {
                 if (node is android.widget.TextView && node.includeFontPadding) node.includeFontPadding = false
                 setFasterIncludePad(node, false)
@@ -263,6 +264,19 @@ internal class BubbleSurface(
             cleanQuoteTree(q)
         }
     }
+    /** 复用同一行时先把上一条消息对引用树做的隐藏与边距还回去，否则隐藏条会粘在下一条消息上。 */
+    private fun restoreQuoteState() {
+        for ((view, vis) in hiddenQuoteBars) view.visibility = vis
+        hiddenQuoteBars.clear()
+        for ((view, m) in savedQuoteMsgMargins) {
+            (view.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.leftMargin = m[0]; lp.topMargin = m[1]; lp.rightMargin = m[2]; lp.bottomMargin = m[3]
+                view.layoutParams = lp
+            }
+        }
+        savedQuoteMsgMargins.clear()
+    }
+
     fun restore() {
         if (!active) return
         active = false

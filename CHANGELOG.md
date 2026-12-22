@@ -1,3 +1,10 @@
+## 26.12.22 — 状态栏策略：主页保留安全区，聊天透明化
+
+- **需求**：主页状态栏安全区保留；聊天状态栏安全区透明化；其他页面同理；整体 Miuix 玻璃 + MD3E 取色。
+- **改动**：`reducedSafeTop` 改为 `safeTopWithShift`，保留 QQ 原始顶部预留，只允许额外下移；主页 `MainResourceConfig#n` 与 `homeSafeArea` 不再压掉 26px；聊天 AIO 外层不再挂 `StatusFadeDrawable`，背景置空，安全区高度保留；二级页同步。另修 `BubbleSurface` 复用同一行时引用树隐藏条与边距不复原的残留。
+- **验证**：`./tools/check.sh` exit 0——108 Kotlin tests/178 classes、deadcode 0、dimscan 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。
+- **未验证**：真机。主页顶部仍是 `StatusFadeDrawable` 渐变，尚未换成 Glass；消息自绘只修了引用树复用残留，其余待具体症状。
+
 ## 26.12.22 — 重写连发头像、气泡内边距与玻璃录制
 
 - **需求**：用户选定 b/c 允许不等价、以 `./tools/check.sh` 全绿为验收、界面遵循 Miuix 令牌，并要求推送与出包。

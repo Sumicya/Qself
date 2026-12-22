@@ -237,7 +237,7 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
             }
             val orig = origRootPad
             if (orig != null && orig[1] > 0) {
-                val reduced = reducedSafeTop(orig[1], nav.dp)
+                val reduced = safeTopWithShift(orig[1], nav.dp)
                 lastAppliedRootTop = reduced
                 if (rv.paddingTop != reduced || rv.paddingBottom != 0) {
                     rv.setPadding(orig[0], reduced, orig[2], 0)
@@ -253,7 +253,7 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
                 origNavPad = intArrayOf(nav.paddingLeft, nav.paddingTop, nav.paddingRight, nav.paddingBottom)
             }
             if (origNavPad[1] > 0) {
-                val reduced = reducedSafeTop(origNavPad[1], nav.dp)
+                val reduced = safeTopWithShift(origNavPad[1], nav.dp)
                 if (nav.paddingTop != reduced || nav.paddingBottom != 0) nav.setPadding(origNavPad[0], reduced, origNavPad[2], 0)
                 lastAppliedNavTop = reduced
             } else lastAppliedNavTop = nav.paddingTop
@@ -269,7 +269,7 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
                 origTitleRootPad = intArrayOf(titleRoot.paddingLeft, titleRoot.paddingTop, titleRoot.paddingRight, titleRoot.paddingBottom)
             }
             if (origTitleRootPad[1] > 0) {
-                val reduced = reducedSafeTop(origTitleRootPad[1], titleRoot.dp)
+                val reduced = safeTopWithShift(origTitleRootPad[1], titleRoot.dp)
                 if (titleRoot.paddingTop != reduced || titleRoot.paddingBottom != 0) titleRoot.setPadding(origTitleRootPad[0], reduced, origTitleRootPad[2], 0)
                 lastAppliedTitleRootTop = reduced
             } else lastAppliedTitleRootTop = titleRoot.paddingTop

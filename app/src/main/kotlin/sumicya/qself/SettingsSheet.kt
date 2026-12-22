@@ -30,7 +30,7 @@ private const val TAG_SHEET_CLOSE = 0x5153434C
 internal val sheets: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
 
 private fun safeTopText(shiftDp: Int) =
-    "顶栏再下移：${shiftDp}dp（顶栏固定停在状态栏／摄像头下沿，这里只往下让，不会顶到 y=0）"
+    "顶栏再下移：${shiftDp}dp（保留 QQ 原始安全区，这里只额外往下让）"
 
 /**
  * GPL-3 §5(d)：交互程序要有可点的「关于」入口，里面给出版权、无担保声明与许可全文入口。

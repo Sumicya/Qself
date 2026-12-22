@@ -1,5 +1,14 @@
 # 交接记录：历史基线与当前状态
 
+## 当前状态（2026-12-22；状态栏策略轮）
+
+- 分支：`main`；规范仍为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B）。`origin/main` 无新提交，上游已同步。
+- 本轮：主页保留 QQ 完整安全区（167px）；聊天 AIO 安全区保留高度、背景透明；二级页同步。`safeTopWithShift` 只允许额外下移，不再压安全区。
+- 另修：`BubbleSurface` 复用同一行时，上一条消息对引用树做的隐藏与边距没有还回去，隐藏条会粘到下一条消息上。
+- 验收：`./tools/check.sh` exit 0——108 Kotlin tests / 178 classes、deadcode 0、dimscan 0、不变量完好、Python 33。
+- 未验证：真机；主页顶部仍是 `StatusFadeDrawable` 渐变，尚未换 Glass；消息自绘其余症状待截图。
+- 下一轮：c 方案继续，先定 MD3E 取色来源（系统角色色 / 壁纸自取色）与消息气泡策略（自绘 / 原生）。
+
 ## 当前状态（2026-12-22；子系统重写轮）
 
 - 分支：`main`，起手 HEAD `4e6e9922`；按 GLOBAL §7「已在 main 上修改时禁止新建分支」直接改 main。

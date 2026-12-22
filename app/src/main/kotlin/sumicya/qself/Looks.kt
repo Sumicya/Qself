@@ -142,14 +142,14 @@ private fun installMainResourceConfigHooks() {
             val orig = (chain.proceed() as? Number)?.toInt() ?: 0
             val ctx = chain.args.getOrNull(0) as? android.content.Context
             val out = if (on("玻璃底栏") && orig > 0 && ctx != null) {
-                reducedSafeTop(orig, ctx.resources.displayMetrics.density)
+                safeTopWithShift(orig, ctx.resources.displayMetrics.density)
             } else orig
             recordQselfEvent("MainResourceConfig#n orig=${orig}px -> ${out}px（下沿=${topInsetPx}px，下移=${safeTopShiftDp()}dp）")
             out
         }
         hook(resCfgCls.getDeclaredMethod("p", android.content.Context::class.java, android.graphics.drawable.Drawable::class.java), gated = false) { chain ->
-            val orig = chain.proceed()
-            if (on("玻璃底栏")) null else orig
+            // 主页安全区保留：不再清空 QQ 的状态栏底色。
+            chain.proceed()
         }
     }
 }

@@ -344,8 +344,8 @@ internal class HeaderState(
         (outer as? ViewGroup)?.let { it.clipChildren = false; it.clipToPadding = false }
         root?.background = null
         outer?.background = null
-        // 聊天页同一条规则：顶栏外层（sm1.u#k，从 y=0 铺到标题栏底）自己的背景换成安全区渐变。
-        outer?.let { statusFade(it) }
+        // 聊天页安全区透明化：外层保留高度，但不挂渐变、不铺底色，壁纸直接透上来。
+        outer?.let { dropStatusFade(it); it.background = null }
         (root?.parent as? View)?.background = null
         // 顶部背景板：不只顶栏自己，整条祖先链上任何一层的不透明底色都会把顶上那条盖住，
         // 让消息和壁纸透不上来。逐层清空并记住原值，关开关时按原样还回去。
@@ -359,18 +359,18 @@ internal class HeaderState(
         }
         // 自己挂上去的安全区渐变不算「祖先底色」，别在这一步把它抹掉。
         for (v in ancestorBgs.keys) if (v.background != null && v.background !== statusFades[v]) v.background = null
-        // 动态捕获 AIOTitleVB#Y1 / #A1 延后设置的 statusBarHeight（140px）并按 reducedSafeTop 压缩顶部内边距。
+        // 动态捕获 AIOTitleVB#Y1 / #A1 延后设置的 statusBarHeight（140px）；安全区保留，滑条只额外下移。
         outer?.let { o ->
             if (o.paddingTop != lastAppliedOuterTop && o.paddingTop > 0) {
                 origOuterPad = intArrayOf(o.paddingLeft, o.paddingTop, o.paddingRight, o.paddingBottom)
             }
             val orig = origOuterPad
             if (orig != null && orig[1] > 0) {
-                val reducedTop = reducedSafeTop(orig[1], bar.dp)
+                val reducedTop = safeTopWithShift(orig[1], bar.dp)
                 if (lastAppliedOuterTop != reducedTop) {
                     lastAppliedOuterTop = reducedTop
                     aioSafeTopRemovedPx = (orig[1] - reducedTop).coerceAtLeast(0)
-                    recordQselfEvent("AIO 顶栏 outer 顶部 ${orig[1]}px -> ${reducedTop}px（状态栏/摄像头下沿=${topInsetPx}px，下移=${safeTopShiftDp()}dp）")
+                    recordQselfEvent("AIO 顶栏 outer 顶部 ${orig[1]}px -> ${reducedTop}px（安全区保留，额外下移=${safeTopShiftDp()}dp）")
                     refreshInputLayout()
                 }
                 if (o.paddingTop != reducedTop || o.paddingBottom != 0) o.setPadding(orig[0], reducedTop, orig[2], 0)
@@ -386,10 +386,10 @@ internal class HeaderState(
             }
             val orig = origRootPad
             if (orig != null && orig[1] > 0) {
-                val reducedTop = reducedSafeTop(orig[1], bar.dp)
+                val reducedTop = safeTopWithShift(orig[1], bar.dp)
                 if (lastAppliedRootTop != reducedTop) {
                     lastAppliedRootTop = reducedTop
-                    recordQselfEvent("AIO 顶栏 root 顶部 ${orig[1]}px -> ${reducedTop}px（下沿=${topInsetPx}px，下移=${safeTopShiftDp()}dp）")
+                    recordQselfEvent("AIO 顶栏 root 顶部 ${orig[1]}px -> ${reducedTop}px（安全区保留，额外下移=${safeTopShiftDp()}dp）")
                 }
                 if (r.paddingTop != reducedTop || r.paddingBottom != 0) r.setPadding(orig[0], reducedTop, orig[2], 0)
             }

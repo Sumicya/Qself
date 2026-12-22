@@ -782,28 +782,18 @@ class ProtoTest {
         assertEquals(636, (noRight.textLeft + noRight.textRight) / 2)
         assertTrue(noRight.centerPill.top >= 0)
 
-        // 顶栏停在状态栏／摄像头下沿（真机 141px），不是顶到 y=0：滑条只在它以下再往下让。
+        // 安全区保留：主页、聊天、二级页都不再把 QQ 的顶部预留压到状态栏下沿。
         assertEquals(0, safeTopShiftDp())
-        assertEquals(141, reducedSafeTop(141, 1.9761429f, edgePx = 141))
-        assertEquals(172, reducedSafeTop(141, 1.9761429f, 15.75f, edgePx = 141))  // 15.75dp × 1.976 ≈ 31px
-        assertEquals(200, reducedSafeTop(141, 1.9761429f, 30f, edgePx = 141))     // 30dp × 1.976 ≈ 59px
-        // 下沿比 QQ 预留值还高时，按 QQ 的原值走：绝不把内容推到屏幕最上沿。
-        assertEquals(100, reducedSafeTop(100, 1.9761429f, edgePx = 141))
-        // 未提供 inset（edgePx=-1 且全局尚无有效值）时退回 QQ 原值；显式 0 则由下面的断言单独覆盖。
-        assertEquals(141, reducedSafeTop(141, 1.9761429f))
-        assertEquals(0, reducedSafeTop(0, 1.953125f))
-        assertEquals(331, reducedSafeTop(141, 1.9761429f, 400f, edgePx = 141))    // 夹紧到 141 + 96dp = 331px
+        assertEquals(141, safeTopWithShift(141, 1.9761429f))
+        assertEquals(172, safeTopWithShift(141, 1.9761429f, 15.75f))  // 15.75dp × 1.976 ≈ 31px
+        assertEquals(200, safeTopWithShift(141, 1.9761429f, 30f))     // 30dp × 1.976 ≈ 59px
+        assertEquals(100, safeTopWithShift(100, 1.9761429f))
+        assertEquals(0, safeTopWithShift(0, 1.953125f))
+        assertEquals(331, safeTopWithShift(141, 1.9761429f, 400f))    // 夹紧到 141 + 96dp = 331px
 
-        // 主页三件套：头像 margin 68px 不是完整安全区；列表 paddingTop 167px 才是共同基准。
-        // 状态栏下沿 141px 时应统一上移 26px，而不是因 68px < 141px 算出 0。
-        assertEquals(26, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141))
-        // 0px 是有效的沉浸式窗口 inset，不等于「未测量」；显式 edgePx=0 必须允许完全移除旧预留。
-        assertEquals(167, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 0))
-        assertEquals(0, reducedSafeTop(167, 1.9761429f, 0f, edgePx = 0))
-        assertEquals(42, (68 - homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141)).coerceAtLeast(0))
-        assertEquals(141, 167 - homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 141))
-        assertEquals(0, homeSafeAreaDelta(167, 1.9761429f, 0f, edgePx = 200))
-        assertEquals(-5, homeSafeAreaDelta(167, 1.9761429f, 15.75f, edgePx = 141))
+        // 主页三件套共用列表的完整顶部预留；保留 167px，不再上移 26px。
+        assertEquals(167, safeTopWithShift(167, 1.9761429f, 0f))
+        assertEquals(198, safeTopWithShift(167, 1.9761429f, 15.75f))  // 167 + 31
 
         assertEquals(-85.5f, centeredBarTranslationX(1272, 460, 1.953125f, rtl = false))
         assertEquals(85.5f, centeredBarTranslationX(1272, 460, 1.953125f, rtl = true))

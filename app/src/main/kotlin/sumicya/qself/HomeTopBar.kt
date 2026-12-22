@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
  * homeTopBar / homeListClip / syncStatusBarTintViews 被三层钩子与一次全树遍历驱动，
  * 还原口 resetHomeTopBars 必须把所有表一起清掉，拆开就留下「谁先还原」的跨文件边。
  * 实测边数：搬出符号被原文件引用 9 处，块内引用原文件只剩 View.dp / safeTopShiftDp /
- * reducedSafeTop 三个公开工具，没有回路。
+ * safeTopWithShift 三个公开工具，没有回路。
  *
  * 边界：状态栏渐变的曲线（statusFadeAlpha / statusFadeColors / resetStatusFades）
  * 跟着 StatusFadeDrawable 归在 HeaderStyle.kt，这里只调用 statusFade/dropStatusFade。
@@ -135,7 +135,8 @@ private fun homeSafeArea(bar: ViewGroup): Boolean {
     if (state.appliedContainerTy != null && container.translationY != state.appliedContainerTy) state.origContainerTy = container.translationY
     if (state.appliedListPad != null && list.paddingTop != state.appliedListPad) state.origListPad = list.paddingTop
     // 列表 paddingTop 才是整块共享的安全区高度；头像 topMargin 只是其中一段。
-    val delta = if (on("玻璃底栏")) homeSafeAreaDelta(state.origListPad, bar.dp) else 0
+    // 主页保留 QQ 的完整安全区，不再把列表顶部预留压到状态栏下沿。
+    val delta = 0
     val targetHeadTop = (state.origHeadTop - delta).coerceAtLeast(0)
     if (lp != null) {
         if (lp.topMargin != targetHeadTop) {
