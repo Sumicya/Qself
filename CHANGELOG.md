@@ -3,6 +3,7 @@
 - **设计依据**：Miuix 圆角容器 + MD3E 表面角色色；玻璃只挂外层，子内容由外层轮廓裁剪。
 - **改动**：`BubbleSurface` 为宿主设置 `ViewOutlineProvider` 与 `clipToOutline`，圆角半径跟 `nagramBubbleRadii` 同源；Ark 卡片、图片、按钮等子 View 画到气泡外的部分会被裁掉，不再靠逐 View 改内边距兜底。复用行时仍先还原内层与引用树状态。
 - **验证**：`./tools/check.sh` exit 0——106 Kotlin tests/178 classes、deadcode 0、dimscan 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。
+- **交付**：main `7c0021bed20fb4d1c6c185bd6647b2825770b11b` 触发 run #563（ID `51035821554`）成功；产物 `Qself-26.12.22.4.563`，Artifact ID `17537351619`，zip 437,430 B，APK 952,173 B，含 APK Signing Block。
 - **未验证**：真机。裁剪是否切到 Ark 右侧按钮需看截图；若切到，保留现有 `fitArkOverflow` 的加宽逻辑即可。
 
 ## 26.12.22 — 主页顶栏换 Glass，删除状态栏渐变
