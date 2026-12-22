@@ -12,6 +12,7 @@
 - 消息时间改为气泡内底部绘制：`BubbleStamp` 弱表，`NagramBubbleDrawable` 画文字，底部留 `STAMP_H_DP`；不再改兄弟视图的宽度/gravity。
 - 连发组合并不再隐藏头像；每条消息保留原生头像，昵称只留组首。
 - 称号/昵称样式草案：`docs/evidence/msg-nick-title-draft.svg`，未动 QQ 原生称号图标。
+- 已知边界：气泡内时间由 `NagramBubbleDrawable` 绘制，关掉「气泡统一」时不会画；下一步补独立 overlay。
 - 交付：main `54d759b25679c1f8863f4c1309155454cba27a17`；run #566（ID `51071613786`）成功，产物 `Qself-26.12.22.7.566`，Artifact ID `17553375437`，zip 437,201 B，APK 951,121 B。
 
 ## 当前状态（2026-12-22；气泡裁剪限定轮）
