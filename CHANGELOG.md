@@ -1,3 +1,11 @@
+## 26.12.22 — selfs 规范对齐（浮动头像轮）
+
+- 生效规范：`Sumicya/selfs@3ad5b85010998da66feea6cd4f25cae8793a37d8`；`GLOBAL.md` 19,258 B，sha256 `2e4b5d357520a575f09775dda56274d082a40940d989867b3d37f6d013015c30`，2026-12-22 22:0x +08:00 读取。`main` 与生效头相同，未把 main 冒充别的版本。
+- README 复核：29 行，首行 `# Qself`，二级标题与末行规范链接符合 §8；无 AGENTS.md。
+- 测试修正：`avatarIsNotMergedInRuns` 改为 `runKeepsOnlyTheTailAvatarForTheFloatingOverlay`，断言 `avatarVisibleInRun` 与 `floatingRunAvatarTop`，不再用测试名描述已撤回的行为。
+- 行数：`MessageRun.kt` 454→659（+205），`RunAvatarOverlay.kt` 131→490（+359），`ComponentScan.kt` 110→114（+4）。增长用于恢复用户要求的浮绘头像与昵称根/slot 登记；未做真机帧率采样，性能未验证。
+- 复核命令：`./tools/check.sh` exit 0（104 Kotlin tests / 184 classes、deadcode 0、dimscan 0、不变量完好、Python 33 项 OK）。
+
 ## 26.12.22 — 恢复浮动头像、称号/ID 归组首、进页动画按 Miuix
 
 - **连发浮动头像恢复**：恢复 `RunAvatars/RunFloat` 浮绘层，整组只画一颗头像，居底、随组滚动；上一轮“头像不合并”是误改，已撤回。

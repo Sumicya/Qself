@@ -253,13 +253,23 @@ class ProtoTest {
         assertEquals(1f, -30f + barTouchOffset(-30f, 800))
     }
 
-    @Test fun avatarIsNotMergedInRuns() {
-        // 头像不浮动就不合并：每条消息都保留自己的头像，连发组只处理昵称与间距。
+    @Test fun runKeepsOnlyTheTailAvatarForTheFloatingOverlay() {
+        // 连发合并必须有浮动头像：续条原生头像藏掉，只留组尾那一颗给 RunFloat 画。
+        assertFalse(avatarVisibleInRun(continues = true, enabled = true))
+        assertTrue(avatarVisibleInRun(continues = false, enabled = true))
+        assertTrue(avatarVisibleInRun(continues = true, enabled = false))
+        assertTrue(avatarVisibleInRun(continues = false, enabled = false))
         assertTrue(shouldCompactRunHeight(valid = true, continues = true, enabled = true, exact = false))
-        assertFalse(shouldCompactRunHeight(valid = true, continues = false, enabled = true, exact = false))
-        assertFalse(shouldCompactRunHeight(valid = true, continues = true, enabled = false, exact = false))
-        assertFalse(shouldCompactRunHeight(valid = false, continues = true, enabled = true, exact = false))
         assertFalse(shouldCompactRunHeight(valid = true, continues = true, enabled = true, exact = true))
+    }
+
+    @Test fun floatingAvatarHugsTheGroupBottomAndFloatsAtTheViewportBottom() {
+        assertEquals(360f, floatingRunAvatarTop(100f, 400f, 0f, 900f, 40f, 4f)!!)
+        assertEquals(900f - 40f - 4f, floatingRunAvatarTop(0f, 2000f, 0f, 900f, 40f, 4f)!!)
+        assertEquals(600f, floatingRunAvatarTop(100f, 640f, 0f, 900f, 40f, 4f)!!)
+        assertEquals(null, floatingRunAvatarTop(900f, 1200f, 0f, 900f, 40f, 4f))
+        assertEquals(null, floatingRunAvatarTop(-200f, 0f, 0f, 900f, 40f, 4f))
+        assertTrue(floatingRunAvatarTop(-300f, 500f, 0f, 900f, 40f, 4f)!! >= 0f)
     }
 
     @Test fun continuationHeightUsesContentNotTheInvisibleAvatarSlot() {
