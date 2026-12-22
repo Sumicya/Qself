@@ -1,3 +1,10 @@
+## 26.12.22 — 重构 Looks 钩子安装并重写 README 对齐生效规范
+
+- **需求**：用户要求重构重写；本轮生效规范由 `9f58b1cc643bd60db09539e1b4f18e3e59b681ca`（19,099 B）换为 `3ad5b85010998da66feea6cd4f25cae8793a37d8`（19,258 B，2026-12-21T13:41:01Z），要求项目 README 不超过 30 行、给用户的命令只用可任意目录执行的 `gh api` 或下载命令。
+- **改动**：`app/src/main/kotlin/sumicya/qself/Looks.kt` 的 `looks()` 由约 200 行顺序安装体拆成 11 个按落点命名的私有安装函数（原生底栏绑定、前台恢复、dispatchDraw、触摸、TabFrame、MainResourceConfig、主页标题栏、会话列表裁切、主页分割线、二级导航、状态栏色块），钩子顺序、开关判据与副作用不变。`README.md` 重写为 29 行，下载命令改为用 `gh api` 取 build 工作流最近一次成功运行及其 artifact，安装与卸载命令仍可在 Termux 直接执行。
+- **验证**：`./tools/check.sh` exit 0——112 Kotlin tests/184 classes、deadcode 问题 0、dimscan 自检 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK；主码 `wc -l` 13,166 → 13,231（`Looks.kt` 353 → 418，`looks()` 200 → 15），`wc -l README.md` = 29。
+- **未验证**：Android 真机视觉与触控；本轮只搬函数，不改运行时取值与钩子顺序。
+
 ## 26.12.21 — README 结构、构建 job 名与失败摘要对齐生效规范
 
 - 按生效 GLOBAL.md `9f58b1c`（19,099 B，2026-12-21 19:20:02 +08:00 采样）执行：README 二级标题改为 `## 从哪下`、`## 怎么装`、`## 怎么删`，末行原样写 `规范：https://github.com/Sumicya/selfs/blob/main/GLOBAL.md`，不钉 SHA。

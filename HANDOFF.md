@@ -1,5 +1,14 @@
 # 交接记录：历史基线与当前状态
 
+## 当前状态（2026-12-22；重构轮）
+
+- 分支：`main`，起手 HEAD `4e6e9922`；本轮按 GLOBAL §7「已在 main 上修改时禁止新建分支」直接改 main，未推送。
+- 生效规范：`3ad5b85010998da66feea6cd4f25cae8793a37d8`（`GLOBAL.md` 19,258 B，2026-12-21T13:41:01Z）。上一轮记录的 `9f58b1c` 已过期。
+- 本轮：`Looks.kt` 的 `looks()` 由约 200 行顺序安装体拆成 11 个按落点命名的私有安装函数；钩子顺序、开关判据与副作用不变。`README.md` 按新规范重写为 29 行，下载命令改用 `gh api` 取 build 工作流最近一次成功运行及 artifact。
+- 验收：`./tools/check.sh` exit 0——112 Kotlin tests / 184 classes、deadcode 问题 0、dimscan 自检 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。主码 `wc -l` 13,166 → 13,231；`Looks.kt` 353 → 418，`looks()` 200 → 15；`README.md` 29 行。
+- 未验证：Android 真机视觉与触控（本轮只搬函数，不改运行时取值与钩子顺序）。
+- 下一轮第一件事：确认「重构重写」范围——继续按文件拆分（`Input.kt` 991、`HomeTabBar.kt` 833、`MessageBubbleLayout.kt` 769、`HeaderStyle.kt` 718、`KernelBar.kt` 682），还是重写玻璃/连发头像/气泡三个子系统；后者需要真机症状或导出日志。
+
 ## 当前状态（2026-12-21；规范对齐轮，本地闸门全绿）
 
 - 分支：`arena/8da677b2-qself`。本轮起手先把本地从 `b5188d0` 快进到远端 `683e0034`，再按 §7 并入 `origin/main`（`ca3ccdcf`…`0a229481` 五笔，17:52–18:04 +08:00），合并提交 `d74f563f`：HomeTopBar、MessageRun、RunAvatarOverlay 冲突取 main 侧——较新且 run #551/#553/#554 已验，会话侧三笔（47477830、9b253994、683e0034）的非冲突部分保留；CHANGELOG 三方条目按时间倒序全保。

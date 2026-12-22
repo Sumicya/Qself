@@ -21,7 +21,24 @@ import java.util.WeakHashMap
  */
 
 fun looks() {
-    // 真包 onFinishInflate 将 QQTabLayout 存入 e、ViewPager2 存入 d；a() 直接返回 d。
+    installNativeBarContent()
+    installResumeHook()
+    installDispatchDrawHook()
+    installTouchHook()
+    installTabFrameHooks()
+    installMainResourceConfigHooks()
+    installMainTitleBarHooks()
+    installChatListClipHooks()
+    installHomeDividerHooks()
+    installSecNavHooks()
+    installStatusBarTintHooks()
+    runCatching { aioHeader() }
+    runCatching { nativeMessageMenu() }
+    runCatching { pageAnimations() }
+}
+
+/** 真包 onFinishInflate 将 QQTabLayout 存入 e、ViewPager2 存入 d；a() 直接返回 d。 */
+private fun installNativeBarContent() {
     val frame = cls("com.tencent.mobileqq.tab.TabFrameLayout")
     val tab = frame.getDeclaredField("e").apply { isAccessible = true }
     val content = frame.getDeclaredMethod("a")
@@ -33,6 +50,9 @@ fun looks() {
                 ?.takeIf { it.parent === bar.parent }
         }.onFailure { log("底栏原生绑定读取失败，不猜测手势目标", it) }.getOrNull()
     }
+}
+
+private fun installResumeHook() {
     hook(Instrumentation::class.java.getMethod("callActivityOnResume", Activity::class.java)) { chain ->
         chain.proceed().also {
             val activity = chain.getArg(0) as Activity
@@ -46,9 +66,14 @@ fun looks() {
             if (enteredActivities.put(activity, true) == null) pageEnter(pageContent(activity), "页面")
         }
     }
-    // 这个钩子每个 ViewGroup 每帧都要过一遍（真机日志 23.7 万次/5 小时），所以只留一次字段读：
-    // 「这一层的背景是不是玻璃」。帧率采样不再搭它的车 —— 那个信号由根视图的 OnDrawListener 给，
-    // 一次绘制只来一次；这条钩子也不进钩子计数（counted = false），省掉每次的查表与自增。
+}
+
+/**
+ * 这个钩子每个 ViewGroup 每帧都要过一遍（真机日志 23.7 万次/5 小时），所以只留一次字段读：
+ * 「这一层的背景是不是玻璃」。帧率采样不再搭它的车 —— 那个信号由根视图的 OnDrawListener 给，
+ * 一次绘制只来一次；这条钩子也不进钩子计数（counted = false），省掉每次的查表与自增。
+ */
+private fun installDispatchDrawHook() {
     hook(ViewGroup::class.java.getDeclaredMethod("dispatchDraw", Canvas::class.java), counted = false) { chain ->
         val source = chain.thisObject as? ViewGroup ?: return@hook chain.proceed()
         val background = source.background
@@ -56,6 +81,9 @@ fun looks() {
         else if (floatStates.isEmpty()) null else floatStates[source]?.glass
         if (glass != null && glass.drawKernelContent(chain.getArg(0) as Canvas)) null else chain.proceed()
     }
+}
+
+private fun installTouchHook() {
     hook(ViewGroup::class.java.getDeclaredMethod("dispatchTouchEvent", MotionEvent::class.java)) { chain ->
         // 手势窗口：按下开一段、抬起收一段。最外层先收到事件，所以同一次触摸只会开一段，
         // 子 View 的重复事件在 noteTouch 里按 gOpen 忽略。
@@ -77,7 +105,13 @@ fun looks() {
         if (state == null || source == null) chain.proceed()
         else state.dispatch(source, chain.getArg(0) as MotionEvent) { event -> chain.proceed(arrayOf<Any?>(event)) as Boolean }
     }
-    // 真包 TabFrameControllerImpl#checkEnableTabAnim 会在切换页签/主题恢复时把 0x7f0a67ce (QQTabLayout) 高度重设为 106px (54dp) 并重置 TabDragAnimationView 内边距；在此处同步重套 64dp 胶囊与居中规则。
+}
+
+/**
+ * 真包 TabFrameControllerImpl#checkEnableTabAnim 会在切换页签/主题恢复时把 0x7f0a67ce (QQTabLayout)
+ * 高度重设为 106px (54dp) 并重置 TabDragAnimationView 内边距；在此处同步重套 64dp 胶囊与居中规则。
+ */
+private fun installTabFrameHooks() {
     runCatching {
         val controller = cls("com.tencent.mobileqq.activity.home.impl.TabFrameControllerImpl")
         val frameFrag = cls("com.tencent.mobileqq.app.FrameFragment")
@@ -94,8 +128,14 @@ fun looks() {
             } else chain.proceed()
         }
     }
-    // 真包 MainResourceConfig#n(Context) / #p(Context, Drawable) 决定主页顶栏状态栏安全区高度（140px）与底色，
-    // MainUIHelperApiImpl#updateTitleBar、Leba#updateTitleBar 与 TitleAreaHeadLayout#k 均由此派生顶栏总高度（194px）与列表顶部内边距（a$r）。
+}
+
+/**
+ * 真包 MainResourceConfig#n(Context) / #p(Context, Drawable) 决定主页顶栏状态栏安全区高度（140px）与底色，
+ * MainUIHelperApiImpl#updateTitleBar、Leba#updateTitleBar 与 TitleAreaHeadLayout#k 均由此派生顶栏总高度
+ * （194px）与列表顶部内边距（a$r）。
+ */
+private fun installMainResourceConfigHooks() {
     runCatching {
         val resCfgCls = cls("com.tencent.mobileqq.resconfig.MainResourceConfig")
         hook(resCfgCls.getDeclaredMethod("n", android.content.Context::class.java), gated = false) { chain ->
@@ -112,6 +152,9 @@ fun looks() {
             if (on("玻璃底栏")) null else orig
         }
     }
+}
+
+private fun installMainTitleBarHooks() {
     runCatching {
         val mainUiHelper = cls("com.tencent.mobileqq.main.api.impl.MainUIHelperApiImpl")
         val frameCls = cls("com.tencent.mobileqq.app.Frame")
@@ -141,7 +184,14 @@ fun looks() {
             }
         }
     }
-    // 真包 SkinnableRecycleView#setClipToTopPadding(true) 会在 dispatchDraw 中用 canvas.clipRect(scrollX, scrollY + paddingTop, ...) 硬裁切会话列表顶部 194px 区域；强制关闭以允许列表滚入顶栏下方。
+}
+
+/**
+ * 真包 SkinnableRecycleView#setClipToTopPadding(true) 会在 dispatchDraw 中用
+ * canvas.clipRect(scrollX, scrollY + paddingTop, ...) 硬裁切会话列表顶部 194px 区域；
+ * 强制关闭以允许列表滚入顶栏下方。
+ */
+private fun installChatListClipHooks() {
     runCatching {
         val skinRvCls = cls("com.tencent.qqnt.chats.view.SkinnableRecycleView")
         val clipField = skinRvCls.getDeclaredField("f").apply { isAccessible = true }
@@ -158,7 +208,13 @@ fun looks() {
             chain.proceed()
         }
     }
-    // 真包 SimpleModeHelper#u / #A 会在主页 Conversation 顶栏底部生成并显示 mStatusTitleDivider 分割线；开启无安全区顶栏时隐藏该分割线。
+}
+
+/**
+ * 真包 SimpleModeHelper#u / #A 会在主页 Conversation 顶栏底部生成并显示 mStatusTitleDivider 分割线；
+ * 开启无安全区顶栏时隐藏该分割线。
+ */
+private fun installHomeDividerHooks() {
     runCatching {
         val simpleHelper = cls("com.tencent.mobileqq.utils.SimpleModeHelper")
         hook(simpleHelper.getDeclaredMethod("u", View::class.java), gated = false) { chain ->
@@ -178,7 +234,13 @@ fun looks() {
             }
         }
     }
-    // 真包 QUISecNavBar#T(Activity) / #U(Fragment) 内联调用 W(Window)->X() 重设 mRoot.paddingTop，Z(ImageView, boolean) 为右侧按钮单独套圆底；全部钩住以保持 NagramXF 三段玻璃胶囊。
+}
+
+/**
+ * 真包 QUISecNavBar#T(Activity) / #U(Fragment) 内联调用 W(Window)->X() 重设 mRoot.paddingTop，
+ * Z(ImageView, boolean) 为右侧按钮单独套圆底；全部钩住以保持 NagramXF 三段玻璃胶囊。
+ */
+private fun installSecNavHooks() {
     runCatching {
         val secNavCls = cls("com.tencent.biz.qui.quisecnavbar.QUISecNavBar")
         for (mName in listOf("S", "T", "U", "W", "X", "C", "Q", "R", "Z", "updateView", "setBlur", "setTitleBlurAlpha")) {
@@ -192,7 +254,13 @@ fun looks() {
             }
         }
     }
-    // 真包 SystemBarTintManager 会通过 handleMessage / setStatusBarTintEnabled / setStatusBarAlpha 异步恢复 DecorView 顶部的 140px mStatusBarTintView 色块（遮挡上移后的胶囊上半部）。
+}
+
+/**
+ * 真包 SystemBarTintManager 会通过 handleMessage / setStatusBarTintEnabled / setStatusBarAlpha
+ * 异步恢复 DecorView 顶部的 140px mStatusBarTintView 色块（遮挡上移后的胶囊上半部）。
+ */
+private fun installStatusBarTintHooks() {
     runCatching {
         val tintMgrCls = cls("com.tencent.widget.immersive.SystemBarTintManager")
         val tintViewField = tintMgrCls.getDeclaredField("mStatusBarTintView").apply { isAccessible = true }
@@ -216,9 +284,6 @@ fun looks() {
             chain.proceed().also { syncTintView(chain.thisObject) }
         }
     }
-    runCatching { aioHeader() }
-    runCatching { nativeMessageMenu() }
-    runCatching { pageAnimations() }
 }
 
 val View.dp: Float get() = resources.displayMetrics.density
