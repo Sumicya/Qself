@@ -178,7 +178,6 @@ internal class HeaderState(
     val parentBg = (root?.parent as? View)?.background
     /** 从顶栏一直到 decor 的整条祖先链底色：顶部那块「背景板」就藏在其中某个容器上。 */
     private val ancestorBgs = LinkedHashMap<View, android.graphics.drawable.Drawable?>()
-    private var ancestorScanned = false
     var origOuterPad = outer?.let { intArrayOf(it.paddingLeft, it.paddingTop, it.paddingRight, it.paddingBottom) }
     var lastAppliedOuterTop = -1
     var origRootPad = root?.let { intArrayOf(it.paddingLeft, it.paddingTop, it.paddingRight, it.paddingBottom) }
@@ -346,15 +345,13 @@ internal class HeaderState(
         (root?.parent as? View)?.background = null
         // 顶部背景板：不只顶栏自己，整条祖先链上任何一层的不透明底色都会把顶上那条盖住，
         // 让消息和壁纸透不上来。逐层清空并记住原值，关开关时按原样还回去。
-        if (!ancestorScanned) {
-            ancestorScanned = true
-            var p: View? = bar.parent as? View
-            while (p != null && p !is android.widget.FrameLayout) {
-                ancestorBgs[p] = p.background
-                p = p.parent as? View
-            }
+        // 每次都重扫：通知横幅/群待办会在顶上插入新的祖先，只扫一次的话新底色会复出。
+        var p: View? = bar.parent as? View
+        while (p != null && p !is android.widget.FrameLayout) {
+            if (!ancestorBgs.containsKey(p)) ancestorBgs[p] = p.background
+            if (p.background != null) p.background = null
+            p = p.parent as? View
         }
-        for (v in ancestorBgs.keys) if (v.background != null) v.background = null
         // 动态捕获 AIOTitleVB#Y1 / #A1 延后设置的 statusBarHeight（140px）；安全区保留，滑条只额外下移。
         outer?.let { o ->
             if (o.paddingTop != lastAppliedOuterTop && o.paddingTop > 0) {
@@ -427,7 +424,6 @@ internal class HeaderState(
         (root?.parent as? View)?.background = parentBg
         for ((v, bg) in ancestorBgs) v.background = bg
         ancestorBgs.clear()
-        ancestorScanned = false
         outer?.let { o -> origOuterPad?.let { o.setPadding(it[0], it[1], it[2], it[3]) } }
         root?.takeIf { it !== outer }?.let { r -> origRootPad?.let { r.setPadding(it[0], it[1], it[2], it[3]) } }
         if (dividerLine != null && dividerVis != null) dividerLine.visibility = dividerVis
