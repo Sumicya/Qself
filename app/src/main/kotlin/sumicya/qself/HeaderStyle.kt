@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
-import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.view.Gravity
@@ -225,7 +223,7 @@ internal class HeaderState(
         if (on("玻璃底栏")) {
             val o = outer
             val r = root
-            val outerHasForeignBg = o?.background != null && o.background !== statusFades[o]
+            val outerHasForeignBg = o?.background != null
             if (bar.background !== pills || outerHasForeignBg || r?.background != null ||
                 dividerLine?.visibility == View.VISIBLE || upMask?.visibility == View.VISIBLE ||
                 (o != null && ((lastAppliedOuterTop >= 0 && o.paddingTop != lastAppliedOuterTop) || (lastAppliedOuterTop < 0 && o.paddingTop > 0))) ||
@@ -344,8 +342,7 @@ internal class HeaderState(
         (outer as? ViewGroup)?.let { it.clipChildren = false; it.clipToPadding = false }
         root?.background = null
         outer?.background = null
-        // 聊天页安全区透明化：外层保留高度，但不挂渐变、不铺底色，壁纸直接透上来。
-        outer?.let { dropStatusFade(it); it.background = null }
+        // 聊天页安全区透明化：外层保留高度，但不铺底色，壁纸直接透上来。
         (root?.parent as? View)?.background = null
         // 顶部背景板：不只顶栏自己，整条祖先链上任何一层的不透明底色都会把顶上那条盖住，
         // 让消息和壁纸透不上来。逐层清空并记住原值，关开关时按原样还回去。
@@ -357,8 +354,7 @@ internal class HeaderState(
                 p = p.parent as? View
             }
         }
-        // 自己挂上去的安全区渐变不算「祖先底色」，别在这一步把它抹掉。
-        for (v in ancestorBgs.keys) if (v.background != null && v.background !== statusFades[v]) v.background = null
+        for (v in ancestorBgs.keys) if (v.background != null) v.background = null
         // 动态捕获 AIOTitleVB#Y1 / #A1 延后设置的 statusBarHeight（140px）；安全区保留，滑条只额外下移。
         outer?.let { o ->
             if (o.paddingTop != lastAppliedOuterTop && o.paddingTop > 0) {
@@ -427,7 +423,6 @@ internal class HeaderState(
         if (bar.background === pills) bar.background = barBg
         bar.touchDelegate = origTouchDelegate
         root?.background = rootBg
-        outer?.let(::dropStatusFade)
         outer?.background = outerBg
         (root?.parent as? View)?.background = parentBg
         for ((v, bg) in ancestorBgs) v.background = bg
@@ -559,160 +554,6 @@ internal fun compensateTitleSafeTop(bar: View, removed: Int) {
 }
 
 
-internal class StatusFadeDrawable(val color: Int) : android.graphics.drawable.Drawable() {
-    private val paint = android.graphics.Paint()
-    private var shader: android.graphics.LinearGradient? = null
-    private var builtHeight = -1
-
-    override fun draw(canvas: Canvas) {
-        val h = bounds.height()
-        if (h <= 0 || bounds.width() <= 0) return
-        val live = shader?.takeIf { builtHeight == h } ?: build(h)
-        paint.shader = live
-        canvas.drawRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), paint)
-    }
-
-    private fun build(h: Int): android.graphics.LinearGradient {
-        builtHeight = h
-        val made = android.graphics.LinearGradient(
-            0f, 0f, 0f, h.toFloat(), statusFadeColors(color), null, android.graphics.Shader.TileMode.CLAMP,
-        )
-        shader = made
-        probe(h, made)
-        return made
-    }
-
-    /** 让 Skia 把这条渐变真正渲染成像素再读回来：量的是渲染结果，不是自己验算。 */
-    private fun probe(h: Int, live: android.graphics.Shader) {
-        if (h !in 1..1024) return   // 只给顶栏那一条带子读，别为异常高度分配位图
-        val column = IntArray(h)
-        val rendered = runCatching {
-            val bitmap = android.graphics.Bitmap.createBitmap(1, h, android.graphics.Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val brush = android.graphics.Paint()
-            brush.shader = live
-            canvas.drawRect(0f, 0f, 1f, h.toFloat(), brush)
-            bitmap.getPixels(column, 0, 1, 0, 0, 1, h)
-            bitmap.recycle()
-        }
-        if (rendered.isFailure) {
-            log("状态栏渐变自检没能渲染，跳过读数", rendered.exceptionOrNull())
-            return
-        }
-        var worst = 0
-        var prev = (column[0] ushr 24) and 0xFF
-        for (i in 1 until h) {
-            val a = (column[i] ushr 24) and 0xFF
-            worst = maxOf(worst, kotlin.math.abs(a - prev))
-            prev = a
-        }
-        recordQselfEvent(
-            "状态栏渐变 : 高=${h}px 底色=#${Integer.toHexString(color)} " +
-                "Skia 读数 相邻行不透明度最大差=${worst}/255 亮度上限=${worst}/255 阈值=6",
-        )
-    }
-
-    // 宿主偶尔会对背景做 setAlpha 渐变；这条带子不跟着变，否则安全区又露出来了。
-    override fun setAlpha(alpha: Int) = Unit
-    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) = Unit
-    // 抽象方法必须覆写；API 35 起它已弃用，两条 suppress 与 EdgeFadeDrawable 当年同一处理。
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
-}
-
-// ---- 状态栏安全区：顶栏底下那一段自己变成渐变。
-//
-// 不是「在列表上再叠一层」：载体是顶栏容器自己的背景（原本透明、在列表之后绘制），所以从消息区滚上来的
-// 内容在顶栏底下淡出，标题按钮仍在它之上。曲线取 1 - smoothstep，两端斜率为 0：顶端不硬，底端也不在
-// 容器下沿留折线。整块只有一层 LinearGradient，没有第二层，也没有描边。
-
-private const val STATUS_FADE_STOPS = 13
-
-/** 0..1 上的不透明度：顶端 1、底端 0，两端斜率为 0。 */
-internal fun statusFadeAlpha(t: Float): Float {
-    val x = t.coerceIn(0f, 1f)
-    val y = 1f - x
-    return y * y * (1f + 2f * x)
-}
-
-/** 停靠点颜色：同一个颜色只改 alpha，首尾精确为 255 与 0。 */
-internal fun statusFadeColors(argb: Int, stops: Int = STATUS_FADE_STOPS): IntArray {
-    val n = stops.coerceAtLeast(2)
-    return IntArray(n) { i ->
-        val a = if (i == 0) 255 else if (i == n - 1) 0 else (255 * statusFadeAlpha(i / (n - 1f))).roundToInt()
-        tint(argb, a)
-    }
-}
-
-internal fun resetStatusFades() {
-    statusFades.keys.toList().forEach(::dropStatusFade)
-    statusFades.clear(); statusFadeOrig.clear(); fadedRoots.clear()
-}
-
-internal val statusFades = WeakHashMap<View, StatusFadeDrawable>()
-
-internal fun statusFade(container: View) {
-    if (!on("玻璃底栏")) { dropStatusFade(container); return }
-    // 还没量出尺寸就等下一次（walk 200ms 一次），别在首帧把已经挂好的渐变撤掉。
-    if (container.width <= 0 || container.height <= 0) return
-    val root = container.rootView
-    val owner = fadedRoots[root]
-    if (owner != null && owner !== container) return
-    val (color, source) = fadeColorBehind(container)
-    val existing = statusFades[container]
-    val fade = if (existing != null && existing.color == color) existing else {
-        statusFadeOrig.putIfAbsent(container, container.background)
-        StatusFadeDrawable(color).also {
-            statusFades[container] = it
-            recordQselfEvent(
-                "状态栏渐变 : 挂到 ${container.javaClass.simpleName}@0x${Integer.toHexString(container.id)} " +
-                    "高=${container.height}px 底色=#${Integer.toHexString(color)} 来源=$source",
-            )
-        }
-    }
-    fadedRoots[root] = container
-    if (container.background !== fade) container.background = fade
-}
-
-/** 撤掉这一层的渐变，原背景原样还回去（原来没有背景就还成没有）。 */
-internal fun dropStatusFade(container: View) {
-    val fade = statusFades.remove(container) ?: return
-    val original = statusFadeOrig.remove(container)
-    if (container.background === fade) container.background = original
-    val root = container.rootView
-    if (fadedRoots[root] === container) fadedRoots.remove(root)
-}
-
 internal var topInsetPx = 0
 
-
-internal val fadedRoots = WeakHashMap<View, View>()
-
-/** 这块底下真实的底色：先看同父里排在它前面、铺满整块的实心底，再退到窗口根与 DecorView。 */
-
-
 internal fun topInsetPx(): Int = topInsetPx
-
-internal val statusFadeOrig = WeakHashMap<View, android.graphics.drawable.Drawable?>()
-private fun fadeColorBehind(container: View): Pair<Int, String> {
-    val parent = container.parent as? ViewGroup
-    if (parent != null) {
-        val index = parent.indexOfChild(container)
-        for (i in index - 1 downTo 0) {
-            val sibling = parent.getChildAt(i)
-            if (sibling.visibility != View.VISIBLE) continue
-            if (sibling.width < container.width || sibling.height < container.height) continue
-            val c = (sibling.background as? android.graphics.drawable.ColorDrawable)?.color ?: continue
-            if ((c ushr 24) and 0xFF != 0xFF) continue
-            return c to "同层 ${sibling.javaClass.simpleName} 底色"
-        }
-    }
-    val root = container.rootView
-    ((root.background as? android.graphics.drawable.ColorDrawable)?.color)
-        ?.takeIf { (it ushr 24) and 0xFF == 0xFF }?.let { return it to "窗口根底色" }
-    (((root.context as? Activity)?.window?.decorView?.background) as? android.graphics.drawable.ColorDrawable)
-        ?.color?.takeIf { (it ushr 24) and 0xFF == 0xFF }?.let { return it to "DecorView 底色" }
-    return Palette.roles().surfaceContainerLowest to "MD3 角色色兜底"
-}
-
-/** 给这一层挂上安全区渐变；同一窗口只挂一层，重复调用没有副作用。 */

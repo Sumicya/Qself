@@ -164,6 +164,7 @@ internal class BubbleSurface(
     fun apply(self: Boolean, continued: Boolean, continues: Boolean, enabled: Boolean) {
         val v = surface.get() ?: return
         if (!enabled) { restore(); return }
+        if (active) restoreInnerState()
         active = true
         val dp = v.dp
         val roles = Palette.roles()
@@ -277,19 +278,8 @@ internal class BubbleSurface(
         savedQuoteMsgMargins.clear()
     }
 
-    fun restore() {
-        if (!active) return
-        active = false
-        lastChildCount = -1
-        surface.get()?.let {
-            it.background = savedBg
-            it.setPadding(savedSurfacePadding[0], savedSurfacePadding[1], savedSurfacePadding[2], savedSurfacePadding[3])
-            it.minimumWidth = savedSurfaceMin[0]
-            it.minimumHeight = savedSurfaceMin[1]
-            (it as? ViewGroup)?.let { group -> restoreArkOverflow(group) }
-            if (it is android.widget.TextView && savedSurfaceIncludePad != null) it.includeFontPadding = savedSurfaceIncludePad
-            savedSurfaceFasterPad?.let { pad -> setFasterIncludePad(it, pad) }
-        }
+    /** 把内层视图与引用树恢复到 QQ 的原始状态；复用同一行时先还原，再按当前消息重新清理。 */
+    private fun restoreInnerState() {
         for (state in innerClears) {
             state.ref.get()?.let { inner ->
                 inner.background = state.bg
@@ -318,15 +308,23 @@ internal class BubbleSurface(
                 }
             }
         }
-        for ((view, m) in savedQuoteMsgMargins) {
-            (view.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.leftMargin = m[0]; lp.topMargin = m[1]; lp.rightMargin = m[2]; lp.bottomMargin = m[3]
-                view.layoutParams = lp
-            }
+        restoreQuoteState()
+    }
+
+    fun restore() {
+        if (!active) return
+        active = false
+        lastChildCount = -1
+        surface.get()?.let {
+            it.background = savedBg
+            it.setPadding(savedSurfacePadding[0], savedSurfacePadding[1], savedSurfacePadding[2], savedSurfacePadding[3])
+            it.minimumWidth = savedSurfaceMin[0]
+            it.minimumHeight = savedSurfaceMin[1]
+            (it as? ViewGroup)?.let { group -> restoreArkOverflow(group) }
+            if (it is android.widget.TextView && savedSurfaceIncludePad != null) it.includeFontPadding = savedSurfaceIncludePad
+            savedSurfaceFasterPad?.let { pad -> setFasterIncludePad(it, pad) }
         }
-        savedQuoteMsgMargins.clear()
-        for ((view, vis) in hiddenQuoteBars) view.visibility = vis
-        hiddenQuoteBars.clear()
+        restoreInnerState()
     }
     /**
      * 把底板补到 Ark 卡片实际画到的宽度。

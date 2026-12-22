@@ -399,7 +399,6 @@ private class AppearanceObserver(decor: View) : ViewTreeObserver.OnGlobalLayoutL
 }
 
 fun resetLooks() {
-    resetStatusFades()
     watched.values.mapNotNull { it.get() }.forEach { it.dispose() }
     watched.clear()
     preferenceListener?.let { store()?.unregisterOnSharedPreferenceChangeListener(it) }

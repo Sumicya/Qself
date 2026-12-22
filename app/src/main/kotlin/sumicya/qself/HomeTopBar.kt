@@ -21,8 +21,7 @@ import kotlin.math.roundToInt
  * 实测边数：搬出符号被原文件引用 9 处，块内引用原文件只剩 View.dp / safeTopShiftDp /
  * safeTopWithShift 三个公开工具，没有回路。
  *
- * 边界：状态栏渐变的曲线（statusFadeAlpha / statusFadeColors / resetStatusFades）
- * 跟着 StatusFadeDrawable 归在 HeaderStyle.kt，这里只调用 statusFade/dropStatusFade。
+ * 边界：主页顶栏状态栏带直接用 [Glass]；聊天页安全区透明，不再有渐变绘制器。
  * AIO 顶栏的几何日志（aioLayoutSnapshot / aioGeometry）留在 Looks.kt：它记的是
  * AIO 标题栏的账，不是主页顶栏的账。
  * 失败语义：安全区换算失败时保持 QQ 原值，不把列表顶到状态栏下。
@@ -73,6 +72,7 @@ private fun tintHomeIcons(v: View?, dark: Boolean) {
 
 private val homeTopBlurVis = WeakHashMap<View, Int>()
 private val homeTopAppliedRootBgs = WeakHashMap<ViewGroup, android.graphics.drawable.Drawable?>()
+private val homeTopGlasses = WeakHashMap<View, Glass>()
 
 
 /**
@@ -187,7 +187,10 @@ internal fun homeTopBar(bar: ViewGroup) {
     }
     val scope = (bar.parent as? ViewGroup) ?: bar
     if (!on("玻璃底栏")) {
-        dropStatusFade(bar)
+        homeTopGlasses.remove(bar)?.let { glass ->
+            glass.dispose()
+            if (bar.background === glass) bar.background = homeTopBgs[bar]
+        }
         if (bar.id != 0x7f0a3245 && bar.background == null && homeTopBgs[bar] != null) bar.background = homeTopBgs[bar]
         homeTopClips[bar]?.let { bar.clipChildren = it.first; bar.clipToPadding = it.second }
         bar.findViewById<View>(0x7f0a0951)?.let { blur ->
@@ -211,8 +214,13 @@ internal fun homeTopBar(bar: ViewGroup) {
         return
     }
     // 0x7f0a6cfa 是整条 0..194 的顶栏容器（原本透明、在列表之后绘制）：安全区渐变就挂在它自己的背景上。
-    if (bar.id == 0x7f0a6cfa) statusFade(bar)
-    else if (bar.id != 0x7f0a3245 && bar.background != null) bar.background = null
+    if (bar.id == 0x7f0a6cfa) {
+        val glass = homeTopGlasses.getOrPut(bar) { Glass(bar, 0f, kernelSurface = true) }
+        if (bar.background !== glass) {
+            homeTopBgs.putIfAbsent(bar, bar.background)
+            bar.background = glass
+        }
+    } else if (bar.id != 0x7f0a3245 && bar.background != null) bar.background = null
     bar.clipChildren = false; bar.clipToPadding = false
     bar.findViewById<View>(0x7f0a0951)?.let { blur ->
         homeTopBlurVis.putIfAbsent(blur, blur.visibility)
@@ -311,6 +319,8 @@ internal fun resetHomeTopBars() {
         }
     }
     homeSafeAreas.clear()
+    homeTopGlasses.values.forEach { it.dispose() }
+    homeTopGlasses.clear()
     homeTopBgs.clear(); homeTopRecorded.clear(); homeTopClips.clear()
     homeTopBlurVis.clear(); homeDividers.clear(); homeTopAppliedRootBgs.clear()
     homeTopChildShifts.clear(); homeTopIconTints.clear(); homeTopIconRecorded.clear()
