@@ -1,3 +1,11 @@
+## 26.12.22 — 气泡皮肤钩子、搜索框玻璃与 Miuix 覆盖审计
+
+- **气泡皮肤钩子**：`BubblePadding` 在 `AIOBubbleSkinInfo$b.a()` 把皮肤底图换成透明 `ColorDrawable`，充值/个性气泡不再自己画底图；逐 View 清背景保留为兜底。`symbols.txt` 增补该类与方法，`dexcheck` 704 条符号 0 对不上。
+- **搜索框玻璃**：二级页 `QUISearchBar` 输入底板改挂 `Glass(..., Float.MAX_VALUE, kernelSurface = true)` 胶囊，还原时恢复原背景并 `dispose()`。
+- **覆盖审计**：已挂 Glass 的表面列进 `HANDOFF.md`；不挂相机预览、WebView 内部、QQ 系统级弹窗。无新增依赖；UI 颜色只来自 `Palette.roles()` 与 Glass 着色常量；`dimscan` 0。
+- **验证**：`./tools/check.sh` exit 0——106 Kotlin tests/178 classes、deadcode 0、dimscan 19/19 实扫 0、附录 B 通过、号源自检 19/19、重写不变量 9/9、Python 33 项 OK。
+- **交付**：main `e36c76e70b57f05b5c05f6e400b717acc769eec3` 触发 run #565（ID `51042418079`）成功；产物 `Qself-26.12.22.6.565`，Artifact ID `17540576171`，zip 437,962 B，APK 953,329 B。
+
 ## 26.12.22 — 气泡裁剪限定到气泡本身
 
 - **问题**：上一轮把 `clipToOutline` 挂在内容根上，尾巴、状态、昵称等气泡外内容也会被圆角轮廓裁掉。

@@ -13,7 +13,8 @@
 - 本轮：`BubbleSurface` 新增 `clipTarget`，`clipToOutline` 只作用于实际气泡子 View，避免裁掉尾巴/状态/昵称；无气泡子 View 时退回内容根。
 - 验收：`./tools/check.sh` exit 0——106 Kotlin tests / 178 classes、deadcode 0、dimscan 0、不变量完好、Python 33。
 - 交付：main `54385002c5124226d7acc2ebce0cf50279537e91`；run #564（ID `51039145329`）成功，产物 `Qself-26.12.22.5.564`，Artifact ID `17538132840`，zip 437,584 B，APK 952,529 B。
-- 下一轮：按 Miuix 规范继续处理消息格式覆盖；等用户给具体气泡现象/截图。
+- 交付：main `e36c76e70b57f05b5c05f6e400b717acc769eec3`；run #565（ID `51042418079`）成功，产物 `Qself-26.12.22.6.565`，Artifact ID `17540576171`，zip 437,962 B，APK 953,329 B。
+- 下一轮：等具体气泡现象/截图；按 Miuix 规范逐类修。
 
 ## 当前状态（2026-12-22；气泡裁剪轮）
 
