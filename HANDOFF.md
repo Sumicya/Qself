@@ -9,7 +9,7 @@
 
 ## 当前状态（2026-12-22；组首 ID/称号恢复 / 导出目录修正）
 - 组首 ID/称号：`RunVisibility` 现在同时继承 `native` 与 `lastWritten`，续条隐藏的 `GONE` 昵称根会在组首/关开关时恢复；`release()` 保留 `GONE` 账。105 项本地测试已过，真机未复验。
-- 导出路径：`Download/QQ/qq-diag.txt`；旧 `Download/qq-diag.txt` 由导出前清理删除。
+- 导出路径：只写 `Download/qq-diag.txt`；不再在 Download 下建子目录，也不再写 Android/data 副本。
 - `qq-diag.zip` 实测：头为 #572、7,509,262 B；`连发合并=OFF`，最新启动段无 AIO 打开；39 条主线程异常来自 `com.fanhua...`，不是 Qself。不能据此宣称 UI 已修。
 - 浮绘源缺失时不再点亮组首原生头像；绘制取当前 drawable，减少串图/闪动。真机未复验。
 

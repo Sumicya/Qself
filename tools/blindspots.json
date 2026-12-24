@@ -41,7 +41,7 @@
     },
     {
       "path": "app/src/main/kotlin/sumicya/qself/DiagLog.kt",
-      "why": "导出日志的正文里带着每一条事件文本，其中若干条写的是本模块的行为；这些文本会落进 Download/QQ/qq-diag.txt，是给主人看的",
+      "why": "导出日志的正文里带着每一条事件文本，其中若干条写的是本模块的行为；这些文本会落进 Download/qq-diag.txt，是给主人看的",
       "limit": "扫描器只查字符串里有没有模块名，判断不了「这段中文描述会不会暴露改造痕迹」；这一条只能人读"
     },
     {

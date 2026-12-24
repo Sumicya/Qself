@@ -1,7 +1,7 @@
-## 26.12.22 — 组首 ID/称号恢复，导出改到 Download/QQ
+## 26.12.22 — 组首 ID/称号恢复，导出改回 Download 根目录
 
 - **组首 ID/称号**：续条用 `GONE` 隐藏昵称根（昵称、ID、称号一起隐藏），但旧 `RunVisibility.apply(null)` 只恢复 `INVISIBLE`，复用到组首后昵称根仍停 `GONE`。现在把“上一轮写下的可见性”连同 `native` 一起继承，`GONE` 与 `INVISIBLE` 都在松手时回到 `native`；`release()` 也保留 `GONE` 账，避免复用时把自家隐藏当成 QQ 原生状态。
-- **导出目录**：公共文件从 `Download/qq-diag.txt` 改到 `Download/QQ/qq-diag.txt`；MediaStore 查询同时按 `DISPLAY_NAME` 与 `RELATIVE_PATH` 命中，旧根目录副本仍由导出前清理删除。
+- **导出目录**：公共文件固定在 `Download/qq-diag.txt`，不再在 Download 下建子目录，也不再写 Android/data 副本；MediaStore 查询按 `DISPLAY_NAME` 与 `RELATIVE_PATH=Download/` 命中。
 - **qq-diag 读证**：`qq-diag.zip` 头为 #572、7,509,262 B；`Switches` 仍是 `连发合并=OFF`，最新启动段没有打开 AIO，因此这份日志不能证明组首 ID/称号或浮动头像的真机表现。39 条 `UNCAUGHT EXCEPTION` 全部来自 `com.fanhua...`，不是 Qself。
 - **验证**：`./tools/check.sh` exit 0——105 Kotlin tests/184 classes、deadcode 0、dimscan 0、不变量完好、Python 33 项 OK。Android 构建与真机视觉未在本机执行。
 

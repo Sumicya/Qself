@@ -437,7 +437,7 @@ internal fun settingsSheet(anchor: View) {
     grid.addView(LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.END
         addView(TextView(ctx).apply {
-            text = "每点一次就与上次的 qq-diag.txt 合并去重，写入 Download/$LOG_SUBDIR，并先清掉历史编号副本，所以永远只留一个文件。"
+            text = "每点一次就与上次的 qq-diag.txt 合并去重，写入 Download/qq-diag.txt，并先清掉历史编号副本，不再写 Android/data 副本，所以永远只留一个文件。"
             textSize = Miuix.TEXT_XXS; setTextColor(sub)
             gravity = Gravity.END
             textAlignment = View.TEXT_ALIGNMENT_VIEW_END

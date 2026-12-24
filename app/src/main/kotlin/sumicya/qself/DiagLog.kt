@@ -452,16 +452,11 @@ private fun writeLogFiles(
     lastMergeRemoved = removed
     recordQselfEvent("合并导出写入 ${content.length} 字节：$mergeNote，清理历史副本 $removed 个")
     val savedPaths = ArrayList<String>()
-    for (dir in listOfNotNull(
-        runCatching { ctx.getExternalFilesDir(null) }.getOrNull(),
-        runCatching { ctx.externalCacheDir }.getOrNull(),
-        runCatching { ctx.filesDir }.getOrNull(),
-    )) {
-        runCatching {
-            val f = File(dir, LOG_FILE_NAME)
-            f.writeBytes(bytes)
-            savedPaths.add(f.absolutePath)
-        }
+    // 只留私有目录里的合并底稿；Android/data 下的副本不再生成，避免同一个 qq-diag.txt 出现在两个位置。
+    runCatching {
+        val f = File(ctx.filesDir, LOG_FILE_NAME)
+        f.writeBytes(bytes)
+        savedPaths.add(f.absolutePath)
     }
     if (!privateOnly) {
         // Android 10+ 的公共 Download 不能再用 File.writeBytes 直写；targetSdk 37 会静默 EACCES。
@@ -472,7 +467,7 @@ private fun writeLogFiles(
 
 
 /**
- * 公共 Download/QQ 只能经 MediaStore 写。返回给用户看的绝对路径；失败返回 null。
+ * 公共 Download 根目录只能经 MediaStore 写。返回给用户看的绝对路径；失败返回 null。
  * 同名文件存在时优先覆盖自己的记录；别的应用写的那份会抛 RecoverableSecurityException，
  * 这里记下授权 IntentSender，由导出的 Toast 流程弹一次系统授权。
  */
@@ -480,7 +475,7 @@ private fun writeDownloadCopy(ctx: Context, bytes: ByteArray): String? {
     val resolver = ctx.contentResolver
     val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
     val name = LOG_FILE_NAME
-    val relative = "${Environment.DIRECTORY_DOWNLOADS}/$LOG_SUBDIR/"
+    val relative = "${Environment.DIRECTORY_DOWNLOADS}/"
     var item: android.net.Uri? = null
     runCatching {
         resolver.query(
@@ -512,7 +507,7 @@ private fun writeDownloadCopy(ctx: Context, bytes: ByteArray): String? {
     if (pending) runCatching {
         resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
     }
-    return "/storage/emulated/0/${Environment.DIRECTORY_DOWNLOADS}/$LOG_SUBDIR/$name"
+    return "/storage/emulated/0/${Environment.DIRECTORY_DOWNLOADS}/$name"
 }
 
 fun exportFullQqLog(ctx: Context, currentActivity: Activity? = null) {
@@ -540,10 +535,10 @@ fun exportFullQqLog(ctx: Context, currentActivity: Activity? = null) {
         // 2. 只把本次相对上一次导出的新增记录镜像到 LSPosed 日志，重复导出不再刷屏
         val delta = runCatching { reportDeltaRecords(prior, fullReport) }.getOrDefault(0)
         runCatching {
-            val note = if (delta == 0) "无新增记录，完整累计日志见 /sdcard/Download/$LOG_SUBDIR/$LOG_FILE_NAME" else "新增 $delta 条记录"
+            val note = if (delta == 0) "无新增记录，完整累计日志见 /sdcard/Download/$LOG_FILE_NAME" else "新增 $delta 条记录"
             xposed.log(Log.INFO, "Diag", "[合并导出] $note", null)
         }
-        // 3. 写入 Download/QQ/qq-diag.txt 与外部应用目录（已经合并过，不再合第二遍），然后回主线程提示与分享
+        // 3. 写入 Download/qq-diag.txt 与私有合并底稿（不再写 Android/data 副本），然后回主线程提示与分享
         val paths = runCatching {
             writeLogFiles(ctx, includeLogcat = false, prebuiltReport = fullReport, priorLength = prior?.length ?: -1)
         }.getOrDefault(emptyList())
