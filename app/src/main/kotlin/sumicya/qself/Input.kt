@@ -114,7 +114,7 @@ private class PanelGlassState(val root: View) : ViewTreeObserver.OnPreDrawListen
     override fun onViewDetachedFromWindow(v: View) = detach()
 }
 
-private class MsgListUnderScroll(
+internal class MsgListUnderScroll(
     val group: ViewGroup,
     val edge: ViewGroup?,
     val refresh: ViewGroup?,
