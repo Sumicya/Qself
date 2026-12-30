@@ -1,5 +1,14 @@
 # 交接记录：历史基线与当前状态
 
+## 当前状态（2026-12-30；输入区职责拆分）
+
+- main：`67f87690e6750ca6982f2a6f54ef55e30230107f` 起手；Qself 最新分支 `fix/qq-export-and-nick` 已快进合入，分支领先 2、落后 0，合入前 main 为 `e7217da591c532e81f99c79d1008d18d468da205`，合入后为 `67f87690e6750ca6982f2a6f54ef55e30230107f`。
+- 本轮重构：`Input.kt` 保留布局钩子、消息列表下沉与面板玻璃；`NativeInput.kt` 接管 `InputDecoration`、`SendButtonPill`、`ButtonMargin`、`NativeInput` 和输入控件样式生命周期。只调整跨文件可见性，未改运行时判据。
+- 行数（`wc -l`）：`Input.kt` 991→598；`NativeInput.kt` 0→404；合计 991→1002（+11）。性能未测。
+- 验证：本地 `./tools/check.sh` 未运行；本轮 Actions 结果待完成。Android 真机未验证。
+- 下一轮第一件事：核对本轮 Actions 构建与项目检查结果，再评估 `HomeTabBar.kt` 的职责边界是否适合拆分。
+
+
 ## Miuix 玻璃覆盖清单（2026-12-22）
 
 - 已挂 `Glass`：聊天顶栏三胶囊、主页顶栏容器、主页底栏、聊天输入面板与输入框、设置面板、长按菜单、开关旋钮、文本/混合/语音/不支持消息气泡、二级页搜索框。

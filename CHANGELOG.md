@@ -1,3 +1,10 @@
+## 26.12.30 — 拆分输入控件与输入布局生命周期
+
+- **四问**：顶尖实践是把原生输入控件的状态/恢复生命周期与 QQ 输入布局钩子、消息列表几何分开；原始材料是 `Input.kt` 中 `NativeInput`、`InputDecoration`、`SendButtonPill`、`ButtonMargin` 及其调用点；方法是按职责迁入 `NativeInput.kt`，保持构造、钩子顺序和运行时判据不变，仅提升跨文件所需可见性；外部判据是项目检查、Actions 构建与原有输入行为回归。
+- **改动**：`Input.kt` 保留布局钩子、消息列表下沉、面板玻璃和绑定入口；新增 `NativeInput.kt` 承载输入控件装饰、发送按钮药丸、按钮间距及 NativeInput 生命周期。无新增依赖、无状态逻辑改写。
+- **行数**：按 `wc -l` 口径，`Input.kt` 991→598，`NativeInput.kt` 0→404，两文件合计 991→1002（+11）；增加来自文件边界与导入声明，换取控件生命周期与布局钩子分离；性能未测。
+- **验证**：本地未运行 `./tools/check.sh`；本次 main CI 待完成。Android 真机未验证。
+
 ## 26.12.22 — 组首 ID/称号恢复，导出改回 Download 根目录
 
 - **组首 ID/称号**：续条用 `GONE` 隐藏昵称根（昵称、ID、称号一起隐藏），但旧 `RunVisibility.apply(null)` 只恢复 `INVISIBLE`，复用到组首后昵称根仍停 `GONE`。现在把“上一轮写下的可见性”连同 `native` 一起继承，`GONE` 与 `INVISIBLE` 都在松手时回到 `native`；`release()` 也保留 `GONE` 账，避免复用时把自家隐藏当成 QQ 原生状态。
