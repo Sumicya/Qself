@@ -4,6 +4,7 @@
 - **改动**：`Input.kt` 保留布局钩子、消息列表下沉、面板玻璃和绑定入口；新增 `NativeInput.kt` 承载输入控件装饰、发送按钮药丸、按钮间距及 NativeInput 生命周期。无新增依赖、无状态逻辑改写。
 - **行数**：按 `wc -l` 口径，`Input.kt` 991→598，`NativeInput.kt` 0→404，两文件合计 991→1002（+11）；增加来自文件边界与导入声明，换取控件生命周期与布局钩子分离；性能未测。
 - **编译导入复核**：`RelativeLayout` 随 `NativeInput` 移至新文件，原文件移除对应闲置 import。
+- **跨文件可见性修复**：Actions #579 在 `:app:compileDebugKotlin` 报出 `Input.kt` 的 `internal` map 暴露了 `private MsgListUnderScroll`，且 `NativeInput.kt` 四处无法访问该类型。原始材料为两文件的声明与调用点；方法是将类型可见性提升为 `internal`，与既有 `internal` 注册表一致，不改状态和生命周期逻辑；顶尖实践是让跨文件共享类型的可见性与消费边界一致；外部判据是 Actions Kotlin 编译通过及 `./tools/check.sh`。
 - **验证**：本地未运行 `./tools/check.sh`；main Actions #578 待完成。Android 真机未验证。
 
 ## 26.12.22 — 组首 ID/称号恢复，导出改回 Download 根目录
