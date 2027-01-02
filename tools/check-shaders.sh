@@ -6,7 +6,7 @@ if [[ ${GITHUB_ACTIONS:-false} == true ]]; then
     sudo apt-get update -qq
     sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1
 fi
-T=${RUNNER_TEMP:-$HOME/.cache}/qself-skia-138
+T=${RUNNER_TEMP:-$HOME/.cache}/qself-skia-$(python3 -c 'import sys; print(sys.implementation.cache_tag)')
 python3 -m venv "$T"
-"$T/bin/python" -m pip install --disable-pip-version-check --quiet skia-python==138.0 numpy==2.2.6
+"$T/bin/python" -m pip install --disable-pip-version-check --quiet -r "$R/tools/requirements-shaders.txt"
 "$T/bin/python" "$R/tools/check_kernel_shaders.py"

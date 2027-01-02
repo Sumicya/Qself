@@ -1,7 +1,7 @@
 # Qself
 
 ## 是什么
-Qself 是给 NT QQ 使用的 LSPosed 模块，改造消息外观、连发合并、时间标签、头像圆角、输入栏、底栏和通知；不替代 QQ，开关只表示配置状态，效果以设备为准。
+Qself 是给 NT QQ 使用的 LSPosed 模块，改造消息外观、连发合并、时间标签、头像圆角、输入栏、底栏和通知；不替代 QQ，开关只表示配置状态，效果以设备为准。开发者见[本地构建与验证](BUILDING.md)。
 
 仅针对仓库锁定的 QQ 构建、Android 平台与 libxposed 接口；QQ 更新后需重核反射落点。部分功能需重新进入页面或重启 QQ。「系统 WebView」「停止统计上报」默认关闭，开启曾观察到掉线。模块不联网、不含原生 `.so`；许可证 GPL-3.0-or-later，第三方来源见 [NOTICE](third_party/NOTICE.md)，全文见 [LICENSE](LICENSE)。
 

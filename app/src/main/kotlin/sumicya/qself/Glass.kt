@@ -535,10 +535,7 @@ class Glass(
     fun kernelTouchDown(x: Float, y: Float = host.height / 2f) { kernel?.touchDown(x, y) }
     fun kernelTouchEnd(commit: Boolean = false) { kernel?.touchEnd(commit) }
 
-    fun beginKernelDrag(x: Float): Boolean {
-        val renderer = kernel ?: return false
-        renderer.begin(x); return true
-    }
+    fun beginKernelDrag(x: Float): Boolean = kernel?.begin(x) == true
     fun dragKernel(x: Float) { kernel?.drag(x) }
     fun endKernelDrag(commit: Boolean) { kernel?.end(commit) }
 

@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
-/**
- * QQ 徽标文案与尺寸的纯策略。
- *
- * 与 HomeTabBar 的 View/Hook 生命周期分离：这里仅保留参数判定和数值计算，
- * 不触碰视图、反射或全局状态。集合成员判断使用分支而不是每次调用构造 Set。
- */
+import java.util.WeakHashMap
+
 /** 只有 QQ 已经把标签压成 99+、且方法仍提供真实数值时才展开；不猜其它徽标文案。 */
 internal fun exactBadgeText(label: String?, count: Long): String? =
     if (label == "99+" && count > 99) count.toString() else null
@@ -29,3 +25,39 @@ internal fun bottomNumericBadge(label: String?, type: Int): Boolean =
 
 internal fun numericBadgeWidth(textWidth: Float, height: Int, horizontalPadding: Int): Int =
     maxOf(height, kotlin.math.ceil(textWidth.toDouble()).toInt() + horizontalPadding * 2)
+
+/** 三个输入均处于 badge.parent 的局部坐标；不把窗口像素直接写入 translationX。 */
+internal fun centeredBadgeTranslation(previous: Float, anchor: Float, center: Float): Float =
+    if (anchor.isFinite() && center.isFinite()) previous + anchor - center else previous
+
+internal fun raisedBadgeTranslation(original: Float, glyphHeight: Int): Float =
+    original - glyphHeight.coerceAtLeast(0) / 2f
+
+/** 一栏一份。角标重新测量只更新宽度，恢复时仍用第一次定位前的坐标。 */
+internal class BadgePositions<T : Any> {
+    class Position(val x: Float, val y: Float, var width: Int)
+    private val positions = WeakHashMap<T, Position>()
+
+    operator fun contains(badge: T) = positions.containsKey(badge)
+
+    fun measure(badge: T, x: Float, y: Float, width: Int): Position =
+        positions.getOrPut(badge) { Position(x, y, width) }.also { it.width = width }
+
+    // GONE 不触发 onLayout；每次按当下的可见性取最大值，隐藏后立即缩回。
+    fun uniformTabWidth(density: Float, shown: (T) -> Boolean): Int {
+        var widest = 0
+        for ((badge, position) in positions) {
+            if (shown(badge)) widest = maxOf(widest, position.width)
+        }
+        return kernelTabWidth(density, widest)
+    }
+
+    fun remove(badge: T): Position? = positions.remove(badge)
+
+    fun clear(restore: (T, Position) -> Unit): Boolean {
+        if (positions.isEmpty()) return false
+        positions.forEach { (badge, position) -> restore(badge, position) }
+        positions.clear()
+        return true
+    }
+}

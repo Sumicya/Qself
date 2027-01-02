@@ -18,26 +18,26 @@
   ],
   "deferred": [
     {
-      "path": "tools/ksu-shaders.json",
-      "why": "着色器清单是数据文件，尚未与 check_kernel_shaders.py 的期望逐条对照",
-      "limit": "清单条目与实际着色器不符时，只有真机编译才暴露"
-    },
-    {
       "path": "third_party/NOTICE.md",
-      "why": "第三方声明是文本，延期到许可整备时统一审",
-      "limit": "里面写的上游版本没有自动核对，可能已经落后于实际依赖"
+      "why": "已核对随包声明、着色器清单中的 KernelSU 和 Miuix 版本以及展开后的着色器摘要。",
+      "limit": "未联网重取上游原文件核对 source_file_sha256，也未自动复核其他移植逻辑。"
     }
   ],
   "open_questions": [
     {
+      "path": "app/src/main/kotlin/sumicya/qself/BarTouch.kt",
+      "why": "单元测试覆盖手势接管与终止规则，无法运行宿主的真实 ViewGroup 事件分发。",
+      "limit": "需在设备验证列表拒绝 DOWN、多指打断、拖动途中脱离窗口、重新挂载和偏好开关恢复；未测 GPU 开销和视图回收。"
+    },
+    {
+      "path": "app/src/main/kotlin/sumicya/qself/TabBadges.kt",
+      "why": "JVM 验证原坐标保存、显隐与宽度更新，实际映射和触摸区域由 Android 与 QQ 共同决定。",
+      "limit": "需在设备复验嵌套容器缩放、角标从数字切为红点、切换玻璃底栏与未读实数的两种顺序、重新进入首页后的点击位置。"
+    },
+    {
       "path": "app/src/main/kotlin/sumicya/qself/Qself.kt",
       "why": "Xposed 入口类由框架按名字反射加载，扫描器只能整类豁免；installAll 开头清 failed/failures 也测不到（要真 ClassLoader + 真框架句柄），原先覆盖它的缓存测试已撤。",
       "limit": "被豁免的是整类：这个类里若新增了真正没人调用的函数，照样不会报；清判定的行为无 JVM 判据。"
-    },
-    {
-      "path": "app/src/main/resources/META-INF/xposed/module.prop",
-      "why": "打包时由 gradle 覆写，仓里这份与产物里那份是否一致还没核过",
-      "limit": "不一致只会在装包后由 LSPosed 的模块页显示出来，扫描器看不见"
     },
     {
       "path": "app/src/main/kotlin/sumicya/qself/DiagLog.kt",

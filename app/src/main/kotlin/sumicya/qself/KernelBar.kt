@@ -192,17 +192,7 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
     }
     fun touchEnd(commit: Boolean = false) {
         if (!touching) return
-        touching = false
-        if (dragging) end(false)
-        else {
-            val items = tabs()
-            val index = if (commit) value.target.roundToInt().coerceIn(0, items.lastIndex.coerceAtLeast(0))
-                else items.indexOfFirst { it.isSelected }.coerceAtLeast(0)
-            chosen = items.getOrNull(index)
-            value.target = index.toFloat()
-            if (commit) chosen?.performClick()
-            press(false)
-        }
+        release(commit && !dragging)
     }
     private fun press(down: Boolean) {
         if (down) {
@@ -212,11 +202,13 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         } else { releasing = true; highlight.target = 0f; offset.target = 0f }
         schedule()
     }
-    fun begin(x: Float) {
-        if (tabs().isEmpty()) return
+    fun begin(x: Float): Boolean {
+        val count = tabs().size
+        if (count == 0) return false
         dragging = true; dragX = x
-        value.target = kernelIndex(x / dp, host.width / dp, tabs().size, host.layoutDirection == View.LAYOUT_DIRECTION_RTL).toFloat()
+        value.target = kernelIndex(x / dp, host.width / dp, count, host.layoutDirection == View.LAYOUT_DIRECTION_RTL).toFloat()
         press(true)
+        return true
     }
     fun drag(x: Float) {
         if (!dragging) return
@@ -231,15 +223,18 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         dragX = x; schedule()
     }
     fun end(commit: Boolean) {
-        if (!dragging) return
+        if (dragging) release(commit)
+    }
+    private fun release(commit: Boolean) {
         dragging = false; touching = false
         val tabs = tabs()
         val index = if (commit) value.target.roundToInt().coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
             else tabs.indexOfFirst { it.isSelected }.coerceAtLeast(0)
         chosen = tabs.getOrNull(index)
         value.target = index.toFloat()
-        if (commit) chosen?.performClick()
         press(false)
+        // performClick 可能同步换页或移除当前视图，回调之后不再改动手势状态。
+        if (commit) chosen?.performClick()
     }
     fun attach() {
         if (attached) return
@@ -251,6 +246,7 @@ internal class KernelBar(private val host: View, private val behind: (Canvas) ->
         frameClock.removeFrameCallback(frame)
         tracker?.recycle(); tracker = null; trackingVelocity = false
         ready = false; chosen = null; observed = null; releasing = false
+        cachedStrip = null; cachedTabs = emptyList()
         springs.forEach { it.snap(if (it === scaleX || it === scaleY) 1f else 0f) }
         scene.discardDisplayList(); base.discardDisplayList(); indicator.discardDisplayList(); shadow.discardDisplayList()
         tabSurface.discardDisplayList(); tabContent.discardDisplayList(); combined.discardDisplayList()

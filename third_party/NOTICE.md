@@ -9,5 +9,5 @@
   https://github.com/compose-miuix-ui/miuix/tree/v0.9.4/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur
   `internal/Shaders.kt` 的 BloomStroke dual-peak 与 ColorControls AGSL 被提取到 `KernelBar.kt`；保留着色器公式；按用户本轮要求，高光描边的 BloomStroke 已不实例化/不参与绘制，仅留着色器来源快照，删去未选用的 single-peak 路径和 Compose 运行时包装。
 
-Apache-2.0 许可全文见 `LICENSE-Apache-2.0.txt`，GPL-3.0 许可全文见 `LICENSE-GPL-3.0.txt`（与仓库根目录 LICENSE 相同）。本目录通过 assets 随 APK 分发。
+APK 的 `assets/` 下附有 `LICENSE-Apache-2.0.txt` 和 `GPL-3.0.txt`（与仓库根目录 LICENSE 相同），本说明也放在该目录。
 无上游二进制依赖、无 Compose/Miuix 运行库、无联网运行能力。此说明不表示 QQ 与 Compose 的渲染结果已经逐像素验收。

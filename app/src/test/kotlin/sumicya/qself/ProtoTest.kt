@@ -1,15 +1,59 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package sumicya.qself
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import sumicya.qself.BarGesture.Route
 
 /** 纯逻辑回归检查：防撤回 protobuf 判断与 99+ 精确数字替换条件。 */
 class ProtoTest {
+    @Test fun aClaimedOrFinishedDragCannotSwitchToAnotherReceiver() {
+        val gesture = BarGesture()
+        gesture.start(badge = false)
+        assertEquals(Route.TRACKING, gesture.dragRoute(-8f, 8f, 8))
+        assertEquals(Route.PAGE, gesture.dragRoute(-8f, -9f, 8))
+        assertEquals(Route.TAB, gesture.dragRoute(-9f, 9f, 8))
+        assertEquals(Route.TRACKING, gesture.route)
+        gesture.claim(tab = true)
+        assertEquals(Route.TAB, gesture.dragRoute(0f, 40f, 8))
+        gesture.interruptTab()
+        assertEquals(Route.DISCARD, gesture.dragRoute(40f, 0f, 8))
+        gesture.finish()
+        assertEquals(Route.IDLE, gesture.dragRoute(0f, 40f, 8))
+    }
+
+    @Test fun tabInterruptedByAnotherFingerEndsExactlyOnce() {
+        val gesture = BarGesture()
+        gesture.start(badge = false)
+        gesture.claim(tab = true)
+        assertTrue(gesture.interruptTab())
+        assertFalse(gesture.interruptTab())
+        assertEquals(Route.DISCARD, gesture.finish())
+        assertEquals(Route.IDLE, gesture.finish())
+        gesture.start(badge = false)
+        gesture.claim(tab = true)
+        assertEquals(Route.TAB, gesture.finish())
+    }
+
+    @Test fun badgeAndRejectedDownStayNativeUntilTransfer() {
+        val gesture = BarGesture()
+        gesture.start(badge = true)
+        assertTrue(runCatching { gesture.claim(tab = true) }.isFailure)
+        assertEquals(Route.BADGE, gesture.finish())
+        gesture.start(badge = false)
+        assertEquals(Route.TRACKING, gesture.finish())
+        gesture.start(badge = false)
+        gesture.claim(tab = false)
+        assertFalse(gesture.interruptTab())
+        assertTrue(runCatching { gesture.claim(tab = true) }.isFailure)
+        assertEquals(Route.PAGE, gesture.finish())
+        assertEquals(Route.IDLE, gesture.finish())
+    }
+
     @Test fun badgeRisesHalfAGlyphFromOriginalPositionWithoutLayoutDrift() {
         assertEquals(-7f,raisedBadgeTranslation(0f,14))
         assertEquals(-3.5f,raisedBadgeTranslation(4f,15))
@@ -419,7 +463,7 @@ class ProtoTest {
         assertFalse(drawerHit("我的钱包余额 12 元", setOf("钱包")))
         // 账号出口优先于任何藏规则
         for (exit in listOf("退登", "退出登录", "切换账号", "注销账号", "账号与安全", "设置")) {
-            assertTrue("出口不该被藏：$exit", keepName(exit))
+            assertTrue(keepName(exit), "出口不该被藏：$exit")
         }
         // 口径：白名单也是整名
         assertFalse(keepName("设置壁纸"))
@@ -434,7 +478,7 @@ class ProtoTest {
         assertEquals(0, runTopGap(false, 0f))
         // 续条永远比组首紧，density 变了也不许翻过来。
         for (d in listOf(0.75f, 1f, 1.5f, 2f, 2.75f, 3f, 4f)) {
-            assertTrue("density $d", runTopGap(true, d) <= runTopGap(false, d))
+            assertTrue(runTopGap(true, d) <= runTopGap(false, d), "density $d")
         }
     }
 
@@ -547,18 +591,18 @@ class ProtoTest {
      * 少了 ThreadLocal 计数，玻璃套玻璃就会把父链画进子玻璃的底图，屏幕上多出一摞鬼影。
      */
     @Test fun backdropRecorderLetsOnlyTheOutermostLayerRecord() {
-        assertFalse("刚进场地不该已经有录制在进行", BackdropRecorder.busy())
+        assertFalse(BackdropRecorder.busy(), "刚进场地不该已经有录制在进行")
         // 每次 begin 都必须配对一次 end——这条测试自己踩过一次：漏配对就多欠一层，后面的断言全错。
-        assertTrue("第一层应当拿到录制权", BackdropRecorder.begin())
-        assertTrue("第二层不该拿到录制权", !BackdropRecorder.begin())
-        assertTrue("第三层也不该", !BackdropRecorder.begin())
+        assertTrue(BackdropRecorder.begin(), "第一层应当拿到录制权")
+        assertFalse(BackdropRecorder.begin(), "第二层不该拿到录制权")
+        assertFalse(BackdropRecorder.begin(), "第三层也不该")
         BackdropRecorder.end()
         BackdropRecorder.end()
-        assertTrue("退到只剩顶层时还在录，内层依旧不给", !BackdropRecorder.begin())
+        assertFalse(BackdropRecorder.begin(), "退到只剩顶层时还在录，内层依旧不给")
         BackdropRecorder.end()
         BackdropRecorder.end()
-        assertFalse("全部退完必须清空", BackdropRecorder.busy())
-        assertTrue("清空后下一帧能重新拿到", BackdropRecorder.begin())
+        assertFalse(BackdropRecorder.busy(), "全部退完必须清空")
+        assertTrue(BackdropRecorder.begin(), "清空后下一帧能重新拿到")
         BackdropRecorder.end()
         assertFalse(BackdropRecorder.busy())
     }
@@ -581,8 +625,8 @@ class ProtoTest {
         assertFalse(BackdropRecorder.busy())
         BackdropRecorder.begin()
         assertFalse(
-            "共享底图录制期间，里面的玻璃不许再录自己的底图",
             glassMayRecordBackdrop(recordingAllowed = true, busy = BackdropRecorder.busy()),
+            "共享底图录制期间，里面的玻璃不许再录自己的底图",
         )
         BackdropRecorder.end()
         assertFalse(BackdropRecorder.busy())
@@ -595,11 +639,11 @@ class ProtoTest {
     @Test fun recordOpenLineCarriesWhoDepthAndTopFiveFrames() {
         val frames = listOf("a.b.C.d:1", "e.f.G.h:2", "i.j.K.l:3", "m.n.O.p:4", "q.r.S.t:5")
         val line = recordOpenLine("Glass.draw", 2, frames, 7, 1, 3)
-        assertTrue("要带谁开的录制", line.contains("who=Glass.draw"))
-        assertTrue("要带开录时的深度", line.contains("depth=2"))
-        assertTrue("调用栈前五帧按序俱全", frames.all { line.contains(it) })
-        assertTrue("正好五帧不多不少", line.split(" ← ").size == 5)
-        assertTrue("汇总字段：累计次数与深度区间", line.contains("open#7") && line.contains("depthRange=1~3"))
+        assertTrue(line.contains("who=Glass.draw"), "要带谁开的录制")
+        assertTrue(line.contains("depth=2"), "要带开录时的深度")
+        assertTrue(frames.all { line.contains(it) }, "调用栈前五帧按序俱全")
+        assertEquals(5, line.split(" ← ").size, "正好五帧不多不少")
+        assertTrue(line.contains("open#7") && line.contains("depthRange=1~3"), "汇总字段：累计次数与深度区间")
     }
 
     /** 状态层只换 alpha：RGB 一个字节都不许动，否则按下时会串色。 */
@@ -941,12 +985,12 @@ class ProtoTest {
         repeat(5) { FrameMeter.feed(60f) }
         repeat(FRAME_WINDOW_GAP + 5) { FrameMeter.feed(8.3f) }
         val snap = FrameMeter.snapshot()
-        assertTrue("周期没测出来：\n$snap", snap.contains("帧周期 8.3ms"))
-        assertTrue("刷新率没算出来：\n$snap", snap.contains("120Hz"))
+        assertTrue(snap.contains("帧周期 8.3ms"), "周期没测出来：\n$snap")
+        assertTrue(snap.contains("120Hz"), "刷新率没算出来：\n$snap")
         val win = snap.lineSequence().filter { it.startsWith("帧率窗口 ") }.last()
-        assertTrue("窗口：\n$win", win.contains("掉帧=5"))
-        assertTrue("窗口：\n$win", win.contains("卡顿=5"))
-        assertTrue("窗口：\n$win", win.contains("最长=60ms"))
+        assertTrue(win.contains("掉帧=5"), "窗口：\n$win")
+        assertTrue(win.contains("卡顿=5"), "窗口：\n$win")
+        assertTrue(win.contains("最长=60ms"), "窗口：\n$win")
     }
 
     @Test fun frameMeterPeriodIgnoresSpuriousShortFrames() {
@@ -956,9 +1000,9 @@ class ProtoTest {
         repeat(FRAME_PERIOD_EVERY.toInt() + 10) { FrameMeter.feed(8.3f) }
         val snap = FrameMeter.snapshot()
         val head = snap.lineSequence().first { it.startsWith("帧率（真机）") }
-        assertTrue("周期被抖动带偏：\n$snap", snap.contains("帧周期 8.3ms"))
-        assertTrue("8.3ms 的正常帧被判成掉帧：\n$head", head.contains("掉帧 0（0%"))
-        assertTrue("错过同步不该有：\n$head", head.contains("错过同步 0 次"))
+        assertTrue(snap.contains("帧周期 8.3ms"), "周期被抖动带偏：\n$snap")
+        assertTrue(head.contains("掉帧 0（0%"), "8.3ms 的正常帧被判成掉帧：\n$head")
+        assertTrue(head.contains("错过同步 0 次"), "错过同步不该有：\n$head")
     }
 
     @Test fun frameMeterRecordsOneLinePerGestureAndSkipsTaps() {
@@ -972,13 +1016,13 @@ class ProtoTest {
             repeat(3) { FrameMeter.feed(60f) }          // 三帧卡顿
             FrameMeter.noteTouch(TOUCH_UP)
             val line = FrameMeter.snapshot().lineSequence().first { it.startsWith("最近手势 : ") }
-            assertTrue("手势没记到：\n$line", line.contains("帧=123"))
-            assertTrue("掉帧数不对：\n$line", line.contains("掉帧=3"))
-            assertTrue("卡顿数不对：\n$line", line.contains("卡顿=3"))
-            assertTrue("最长帧不对：\n$line", line.contains("最长=60ms"))
-            assertTrue("没算出 fps：\n$line", line.contains("fps）"))
+            assertTrue(line.contains("帧=123"), "手势没记到：\n$line")
+            assertTrue(line.contains("掉帧=3"), "掉帧数不对：\n$line")
+            assertTrue(line.contains("卡顿=3"), "卡顿数不对：\n$line")
+            assertTrue(line.contains("最长=60ms"), "最长帧不对：\n$line")
+            assertTrue(line.contains("fps）"), "没算出 fps：\n$line")
             // 同一段手势还要无条件进事件流：导出日志里滑动一次就有一行，不必等窗口碰运气收口
-            assertTrue("手势没进事件流：\n$emitted", emitted.startsWith("帧率手势 ") && emitted.contains("帧=123"))
+            assertTrue(emitted.startsWith("帧率手势 ") && emitted.contains("帧=123"), "手势没进事件流：\n$emitted")
         } finally {
             frameEventSink = null
         }
@@ -987,7 +1031,7 @@ class ProtoTest {
         FrameMeter.noteTouch(TOUCH_DOWN)
         repeat(3) { FrameMeter.feed(8.3f) }
         FrameMeter.noteTouch(TOUCH_UP)
-        assertTrue("短触摸也记成了手势", FrameMeter.snapshot().contains("本进程还没有滑动记录"))
+        assertTrue(FrameMeter.snapshot().contains("本进程还没有滑动记录"), "短触摸也记成了手势")
     }
 
     @Test fun frameMeterClosesTheWindowAtTheStallInsteadOfThirtyFramesLater() {
@@ -998,10 +1042,10 @@ class ProtoTest {
         FrameMeter.feed(90f)
         FrameMeter.feed(8.3f)
         val win = FrameMeter.snapshot().lineSequence().lastOrNull { it.startsWith("帧率窗口 ") }
-        assertTrue("卡顿当下没有收口", win != null)
-        assertTrue("窗口内容不对：\n$win", win!!.contains("卡顿=1"))
-        assertTrue("窗口内容不对：\n$win", win.contains("最长=90ms"))
-        assertTrue("窗口帧数不对：\n$win", win.contains("帧=${FRAME_WINDOW_MIN + 2} "))
+        assertTrue(win != null, "卡顿当下没有收口")
+        assertTrue(win!!.contains("卡顿=1"), "窗口内容不对：\n$win")
+        assertTrue(win.contains("最长=90ms"), "窗口内容不对：\n$win")
+        assertTrue(win.contains("帧=${FRAME_WINDOW_MIN + 2} "), "窗口帧数不对：\n$win")
     }
 
     /**
@@ -1012,9 +1056,9 @@ class ProtoTest {
      */
     @Test fun listBottomInsetFollowsTheRealOverlayInsteadOfTheWindowHeight() {
         assertEquals(115, listBottomInsetPx(1881, 1778, 12, 696))
-        assertTrue("浮层完全在列表下方时不该让位", listBottomInsetPx(1881, 1979, 12, 696) == 0)
+        assertEquals(0, listBottomInsetPx(1881, 1979, 12, 696), "浮层完全在列表下方时不该让位")
         assertEquals(735, listBottomInsetPx(1881, 1158, 12, 1000))
-        assertTrue("还没布局时不能瞎让位", listBottomInsetPx(0, 1778, 12, 696) == 0)
+        assertEquals(0, listBottomInsetPx(0, 1778, 12, 696), "还没布局时不能瞎让位")
         assertEquals(696, listBottomInsetPx(1881, 100, 12, 696))
     }
 
@@ -1027,7 +1071,7 @@ class ProtoTest {
         var sum = 0L
         for (i in 1..24) {
             val got = acc.drain(i * frame)
-            assertTrue("单帧取走 $got ns，超过一个帧间隔", got <= frame)
+            assertTrue(got <= frame, "单帧取走 $got ns，超过一个帧间隔")
             sum += got
         }
         // 消息在第 200ms 结束，最后这 0.8ms 由 finish 补上；合计必须正好等于消息时长
@@ -1059,8 +1103,6 @@ class ProtoTest {
         MainThreadMeter.record(12.0, "")
         val into = DoubleArray(2)
         MainThreadMeter.take(into)
-        // 浮点必须走带 delta 的三参重载：JUnit 4.13 起两参 assertEquals(double, double) 的源码
-        // 就是一句 fail("Use assertEquals(expected, actual, delta)…")，跟数值对不对无关，写一次红一次。
         assertEquals(56.0, into[0], 1e-9)
         assertEquals(3.0, into[1], 1e-9)
         // 取走之后这一段必须清零，否则同一个窗口会被重复计一遍
@@ -1068,9 +1110,9 @@ class ProtoTest {
         assertEquals(0.0, into[0], 1e-9)
         assertEquals(0.0, into[1], 1e-9)
         val line = MainThreadMeter.summary()
-        assertTrue("没算出总条数：\n$line", line.contains("共 3 条消息"))
-        assertTrue("没点名最慢的那条：\n$line", line.contains("≥32ms 的 1 条"))
-        assertTrue("没写出最慢耗时：\n$line", line.contains("最慢 41ms 在 com.tencent.mobileqq.aio.msglist.b#what=113"))
+        assertTrue(line.contains("共 3 条消息"), "没算出总条数：\n$line")
+        assertTrue(line.contains("≥32ms 的 1 条"), "没点名最慢的那条：\n$line")
+        assertTrue(line.contains("最慢 41ms 在 com.tencent.mobileqq.aio.msglist.b#what=113"), "没写出最慢耗时：\n$line")
     }
 
     /**
@@ -1095,9 +1137,9 @@ class ProtoTest {
             StackTraceElement("sumicya.qself.PerfKt", "stallWatch", null, 0),
         )
         val where = culprit(stack)
-        assertTrue("没跳过系统帧：\n$where", where.startsWith("com.tencent.mobileqq.aio.msglist.b#a"))
-        assertTrue("没带上下一个业务帧：\n$where", where.contains("com.tencent.qqnt.kernel.nativeinterface.MsgRecord#doParse"))
-        assertFalse("把系统帧写进去了：\n$where", where.contains("android."))
+        assertTrue(where.startsWith("com.tencent.mobileqq.aio.msglist.b#a"), "没跳过系统帧：\n$where")
+        assertTrue(where.contains("com.tencent.qqnt.kernel.nativeinterface.MsgRecord#doParse"), "没带上下一个业务帧：\n$where")
+        assertFalse(where.contains("android."), "把系统帧写进去了：\n$where")
         assertEquals("(栈里全是系统帧)", culprit(arrayOf(StackTraceElement("android.view.View", "draw", null, 0))))
     }
 
@@ -1191,7 +1233,7 @@ class ProtoTest {
         } catch (_: IllegalArgumentException) {
             rejected = true
         }
-        assertTrue("malformed protobuf must be rejected: ${bytes.joinToString { (it.toInt() and 0xff).toString(16) }}", rejected)
+        assertTrue(rejected) { "malformed protobuf must be rejected: ${bytes.joinToString { (it.toInt() and 0xff).toString(16) }}" }
     }
 
     @Test fun protobufVarintsAreBoundedToTenBytesAndSixtyFourBits() {

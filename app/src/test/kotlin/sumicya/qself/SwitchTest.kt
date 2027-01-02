@@ -2,10 +2,10 @@
 package sumicya.qself
 
 import android.content.SharedPreferences
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * 开关读缓存的行为，用会数数的假 SharedPreferences 来验。
@@ -56,7 +56,7 @@ class SwitchTest {
         withPrefs(CountingPrefs(values)) {
             assertTrue(on("玻璃底栏"))
             values["玻璃底栏"] = false
-            assertFalse("改了 prefs 之后下一次读必须变", on("玻璃底栏"))
+            assertFalse(on("玻璃底栏"), "改了 prefs 之后下一次读必须变")
         }
     }
 
@@ -74,7 +74,7 @@ class SwitchTest {
         failed += "连发合并"
         try {
             withPrefs(prefs) {
-                assertFalse("装失败的功能必须报关，否则面板与行为对不上", on("连发合并"))
+                assertFalse(on("连发合并"), "装失败的功能必须报关，否则面板与行为对不上")
             }
         } finally {
             failed -= "连发合并"
@@ -91,7 +91,7 @@ class SwitchTest {
 
             // 重装成功：failed 里删掉它
             failed -= "连发合并"
-            assertTrue("重装成功之后必须读到开", on("连发合并"))
+            assertTrue(on("连发合并"), "重装成功之后必须读到开")
         }
     }
 
@@ -101,13 +101,13 @@ class SwitchTest {
         val ok = Feature("测试装成功", true, "夹具", { })
 
         val before = failed.size
-        assertTrue("失败的那项要写进 failed", installOne(boom).contains("✗测试装失败"))
-        assertTrue("失败的项必须在 failed 里", "测试装失败" in failed)
-        assertTrue("失败原因要留档", failures["测试装失败"]?.contains("故意的") == true)
+        assertTrue(installOne(boom).contains("✗测试装失败"), "失败的那项要写进 failed")
+        assertTrue("测试装失败" in failed, "失败的项必须在 failed 里")
+        assertTrue(failures["测试装失败"]?.contains("故意的") == true, "失败原因要留档")
 
-        assertTrue("成功的那项报告里是 ✓", installOne(ok).contains("✓测试装成功"))
-        assertTrue("成功的不该进 failed", "测试装成功" !in failed)
-        assertTrue("failed 只多了一条", failed.size == before + 1)
+        assertTrue(installOne(ok).contains("✓测试装成功"), "成功的那项报告里是 ✓")
+        assertTrue("测试装成功" !in failed, "成功的不该进 failed")
+        assertEquals(before + 1, failed.size, "failed 只多了一条")
 
         failed -= "测试装失败"; failures -= "测试装失败"
     }
@@ -137,10 +137,10 @@ class SwitchTest {
         val past = System.nanoTime() - 2_000_000L   // 2ms 前
         repeat(4) { CostMeter.add(COST_GLASS, past) }
         val line = CostMeter.line()
-        assertTrue("应当报出这一环，实得「$line」", line.contains("玻璃合成"))
-        assertTrue("次数应当是 4，实得「$line」", line.contains("4 次"))
+        assertTrue(line.contains("玻璃合成"), "应当报出这一环，实得「$line」")
+        assertTrue(line.contains("4 次"), "次数应当是 4，实得「$line」")
         CostMeter.reset()
-        assertTrue("reset 之后不该再有这一环", !CostMeter.line().contains("玻璃合成"))
+        assertFalse(CostMeter.line().contains("玻璃合成"), "reset 之后不该再有这一环")
     }
 
     @Test fun costMeterIgnoresOutOfRangeSlots() {
@@ -148,15 +148,15 @@ class SwitchTest {
         // 越界的槽应当被安静忽略，而不是抛 ArrayIndexOutOfBounds——那是绘制路径里的崩溃。
         CostMeter.add(-1, System.nanoTime())
         CostMeter.add(999, System.nanoTime())
-        assertTrue("越界槽不该产生输出", CostMeter.line().isEmpty())
+        assertTrue(CostMeter.line().isEmpty(), "越界槽不该产生输出")
     }
 
     @Test fun costMeterTakeResetsAndReturnsTheSameText() {
         CostMeter.reset()
         CostMeter.add(COST_LIST, System.nanoTime() - 1_000_000L)
         val taken = CostMeter.take()
-        assertTrue("take 应当返回刚才那一段的归因", taken.contains("消息几何"))
-        assertTrue("take 之后计数被清零", CostMeter.line().isEmpty())
+        assertTrue(taken.contains("消息几何"), "take 应当返回刚才那一段的归因")
+        assertTrue(CostMeter.line().isEmpty(), "take 之后计数被清零")
     }
 
     @Test fun costMeterCountsAreNotLostWhenTwoThreadsAdd() {
@@ -181,6 +181,6 @@ class SwitchTest {
 
         val line = CostMeter.line()
         val expected = threads * perThread
-        assertTrue("总次数应当是 $expected，实得「$line」", line.contains("$expected 次"))
+        assertTrue(line.contains("$expected 次"), "总次数应当是 $expected，实得「$line」")
     }
 }

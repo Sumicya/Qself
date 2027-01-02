@@ -78,7 +78,7 @@ private fun installDispatchDrawHook() {
         val source = chain.thisObject as? ViewGroup ?: return@hook chain.proceed()
         val background = source.background
         val glass = if (background is Glass) background
-        else if (floatStates.isEmpty()) null else floatStates[source]?.glass
+        else if (floated.isEmpty()) null else source.barState?.glass
         if (glass != null && glass.drawKernelContent(chain.getArg(0) as Canvas)) null else chain.proceed()
     }
 }
@@ -89,21 +89,21 @@ private fun installTouchHook() {
         // 子 View 的重复事件在 noteTouch 里按 gOpen 忽略。
         val event = chain.getArg(0) as? MotionEvent
         FrameMeter.noteTouch(event?.actionMasked ?: -1)
-        val source = chain.thisObject as? ViewGroup
-        if (source != null && on("玻璃底栏")) {
+        val source = chain.thisObject as? ViewGroup ?: return@hook chain.proceed()
+        if (event == null) return@hook chain.proceed()
+        if (on("玻璃底栏")) {
             aioHeaders[source]?.let { header ->
                 if (header.multiSelectRoot()?.visibility != View.VISIBLE) {
-                    return@hook header.dispatchPillTouch(chain.getArg(0) as MotionEvent)
+                    return@hook header.dispatchPillTouch(event)
                 }
             }
             secNavBars[source]?.let { sec ->
-                return@hook sec.dispatchPillTouch(chain.getArg(0) as MotionEvent)
+                return@hook sec.dispatchPillTouch(event)
             }
         }
-        val bar = source?.let { barTouchHosts[it]?.get() ?: it }
-        val state = floatStates[bar]?.touch
-        if (state == null || source == null) chain.proceed()
-        else state.dispatch(source, chain.getArg(0) as MotionEvent) { event -> chain.proceed(arrayOf<Any?>(event)) as Boolean }
+        val bar = barTouchHosts[source]?.get() ?: source
+        val touch = bar.barState?.touch ?: return@hook chain.proceed()
+        touch.dispatch(source, event) { forwarded -> chain.proceed(arrayOf<Any?>(forwarded)) as Boolean }
     }
 }
 
@@ -117,7 +117,7 @@ private fun installTabFrameHooks() {
         val frameFrag = cls("com.tencent.mobileqq.app.FrameFragment")
         hook(controller.getDeclaredMethod("checkEnableTabAnim", frameFrag, Boolean::class.javaPrimitiveType), gated = false) { chain ->
             chain.proceed().also {
-                floated.toList().forEach { (it as? ViewGroup)?.let(::homeBar) }
+                floated.toList().forEach(::homeBar)
             }
         }
         hook(controller.getDeclaredMethod("recoverUselessBackground", View::class.java), gated = false) { chain ->
@@ -337,7 +337,10 @@ private fun restoreStatusBar(activity: Activity?) {
 
 private fun watch(decor: View) {
     if (preferenceListener == null) store()?.let { prefs ->
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshLooks() }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            refreshLooks()
+            if (key == "未读实数" && on(key)) floated.toList().forEach(::requestTabBadgeLayout)
+        }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         preferenceListener = listener
     }
@@ -403,10 +406,9 @@ fun resetLooks() {
     watched.clear()
     preferenceListener?.let { store()?.unregisterOnSharedPreferenceChangeListener(it) }
     preferenceListener = null
-    floatStates.keys.toList().forEach(::restoreBar)
+    floated.toList().forEach(::restoreBar)
     hidden.entries.toList().forEach { (view, visibility) -> view.visibility = visibility }
     hidden.clear()
-    restoreClearedDecorations()
     restoreBadgeLayouts()
     resetAioHeaders()
     resetSecNavBars()

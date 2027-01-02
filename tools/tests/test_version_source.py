@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import check_apk
 import version_source as vs
 
 NS = "http://schemas.android.com/apk/res/android"
@@ -61,7 +62,46 @@ def apk(manifest: bytes, extra: dict[str, bytes] | None = None) -> bytes:
     return buf.getvalue()
 
 
+class PackageCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.files = {name: path.read_bytes() for name, path in check_apk.FILES.items()}
+        self.version = '26.12.14.1.479'
+
+    def test_matches_sources(self):
+        self.assertEqual(64, len(check_apk.check(apk(axml(), self.files), self.version)))
+
+    def test_invalid_code_date_or_structure_is_rejected(self):
+        for name, data in [(self.version, axml(version_code=478)), (self.version, axml(version_code=None)),
+                           ('27.2.29.1.479', axml('27.2.29.1.479')), (self.version, axml()[:-24])]:
+            with self.subTest(name=name, length=len(data)), self.assertRaises(ValueError):
+                check_apk.check(apk(data, self.files), name)
+
+    def test_wrong_version_and_stale_entries(self):
+        with self.assertRaisesRegex(ValueError, '版本不符'):
+            check_apk.check(apk(axml(), self.files), '26.12.14.2.480')
+        for name in (*self.files, 'assets/xposed_init'):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                check_apk.check(apk(axml(), self.files | {name: b'old'}), self.version)
+
+    def test_duplicate_entry(self):
+        data = io.BytesIO(apk(axml(), self.files))
+        with zipfile.ZipFile(data, 'a') as archive, self.assertWarns(UserWarning):
+            archive.writestr('assets/NOTICE.md', self.files['assets/NOTICE.md'])
+        with self.assertRaisesRegex(ValueError, '重复'):
+            check_apk.check(data.getvalue(), self.version)
+
+
 class VersionSourceTest(unittest.TestCase):
+    def test_rerun_keeps_the_original_name_even_across_midnight(self):
+        self.assertEqual('26.12.14.2.480', vs.next_version('26.12.14.2.480', '26.12.15', 480))
+
+    def test_settle_checks_both_manifest_versions(self):
+        with mock.patch.object(vs, 'artifacts', return_value=[('Qself-26.12.14.1.479', 42)]), \
+                mock.patch.object(vs, 'previous_apk', return_value=apk(axml('26.12.14.2.480', 480))):
+            for current in [axml(), axml('26.12.14.2.480', 480)]:
+                with self.assertRaises(SystemExit):
+                    vs.settle_decision('r/r', '26.12.14.2.480', apk(current), 480)
+
     def test_digest_is_independent_of_the_number(self):
         base = vs.de_numbered_digest(apk(axml("26.12.14.1.479", 479)))[1]
         longer = vs.de_numbered_digest(apk(axml("26.12.14.10.1480", 1480)))[1]
@@ -128,7 +168,7 @@ class VersionSourceTest(unittest.TestCase):
             vs.settle_decision("r/r", "26.12.14.1.479", apk(axml()), 480)
 
     def test_settle_treats_numbered_old_artifact_as_different(self):
-        old = apk(axml(), {"classes.dex": b"init 26.12.13.4.478"})   # 旧口径：dex 里带号
+        old = apk(axml('26.12.13.4.478', 478), {"classes.dex": b"init 26.12.13.4.478"})
         new = apk(axml("26.12.14.1.480", 480))
         with mock.patch.object(vs, "artifacts", return_value=[("Qself-26.12.13.4.478", 42)]), \
                 mock.patch.object(vs, "previous_apk", return_value=old):

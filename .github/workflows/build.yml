@@ -35,24 +35,24 @@ jobs:
       - name: 取代码
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: 准备 Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tools/requirements-shaders.txt
       - name: 装 JDK
         id: java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '27'
       - name: 装 Android SDK
         id: android_sdk
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd  # v4
         with:
-          packages: 'platform-tools'
-      - name: 装平台与构建工具
-        id: android_tools
-        run: |
-          set -euo pipefail
-          trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-tools.command"; exit "$rc"' ERR
-          exec > >(tee "$RUNNER_TEMP/qself-tools.log") 2>&1
-          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+          packages: 'platform-tools platforms;android-37.2 build-tools;37.0.0'
       - name: 装 Gradle 缓存
         id: gradle_cache
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6
@@ -87,7 +87,7 @@ jobs:
           python3 tools/ui_paths.py qq.apk
           python3 tools/workflow_check.py
           python3 -m unittest discover -s tools/tests -p 'test_*.py'
-      - name: Skia CPU 编译五份移植着色器（不是设备验收）
+      - name: Skia CPU 编译移植着色器
         id: shaders
         run: |
           set -euo pipefail
@@ -112,16 +112,13 @@ jobs:
           trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-build.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-build.log") 2>&1
           ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
-      - name: 核对模块入口
+      - name: 核对模块入口、许可与版本
         id: entry
         run: |
           set -euo pipefail
           trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-entry.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-entry.log") 2>&1
-          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
-          for f in java_init.list module.prop scope.list; do unzip -l "$APK" | grep -F "META-INF/xposed/$f"; done
-          if unzip -l "$APK" | grep -q 'assets/xposed_init'; then echo 'legacy entry packaged' >&2; exit 1; fi
-          sha256sum "$APK"
+          python3 tools/check_apk.py
       - name: 定号（去号哈希比对，定出不出新包）
         id: settle
         env:
@@ -132,7 +129,7 @@ jobs:
           set -euo pipefail
           trap 'rc=$?; printf "%s" "$BASH_COMMAND" > "$RUNNER_TEMP/qself-settle.command"; exit "$rc"' ERR
           exec > >(tee "$RUNNER_TEMP/qself-settle.log") 2>&1
-          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name 'Qself-*.apk' -print -quit)
+          APK="app/build/outputs/apk/debug/Qself-${QSELF_VERSION}.apk"
           python3 tools/version_source.py settle "$APK"
       - name: 上传产物
         id: upload
@@ -151,7 +148,7 @@ jobs:
           JAVA_OUTCOME: ${{ steps.java.outcome }}
           SDK_OUTCOME: ${{ steps.android_sdk.outcome }}
           CACHE_OUTCOME: ${{ steps.gradle_cache.outcome }}
-          TOOLS_OUTCOME: ${{ steps.android_tools.outcome }}
+          PYTHON_OUTCOME: ${{ steps.python.outcome }}
           QQ_OUTCOME: ${{ steps.qq_package.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           SHADERS_OUTCOME: ${{ steps.shaders.outcome }}
@@ -180,12 +177,12 @@ jobs:
           }
           if [[ "$CHECKOUT_OUTCOME" == failure ]]; then
             write_summary "取代码失败" "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" "$RUNNER_TEMP/no-checkout.log"
+          elif [[ "$PYTHON_OUTCOME" == failure ]]; then
+            write_summary "Python 安装失败" "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" "$RUNNER_TEMP/no-python.log"
           elif [[ "$JAVA_OUTCOME" == failure ]]; then
             write_summary "JDK 安装失败" "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880" "$RUNNER_TEMP/no-java.log"
           elif [[ "$SDK_OUTCOME" == failure ]]; then
             write_summary "Android SDK 安装失败" "android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd" "$RUNNER_TEMP/no-sdk.log"
-          elif [[ "$TOOLS_OUTCOME" == failure ]]; then
-            write_summary "Android 平台与构建工具安装失败" 'sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"' "$RUNNER_TEMP/qself-tools.log"
           elif [[ "$CACHE_OUTCOME" == failure ]]; then
             write_summary "Gradle 缓存初始化失败" "gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb" "$RUNNER_TEMP/no-cache.log"
           elif [[ "$QQ_OUTCOME" == failure ]]; then
@@ -199,7 +196,7 @@ jobs:
           elif [[ "$BUILD_OUTCOME" == failure ]]; then
             write_summary "Gradle 单元测试或 APK 构建失败" "./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug" "$RUNNER_TEMP/qself-build.log"
           elif [[ "$ENTRY_OUTCOME" == failure ]]; then
-            write_summary "APK 模块入口核对失败" "unzip -l <Qself-*.apk>; grep META-INF/xposed entries; reject assets/xposed_init; sha256sum <APK>" "$RUNNER_TEMP/qself-entry.log"
+            write_summary "APK 入口、许可或版本核对失败" "python3 tools/check_apk.py" "$RUNNER_TEMP/qself-entry.log"
           elif [[ "$SETTLE_OUTCOME" == failure ]]; then
             write_summary "版本定号失败" "python3 tools/version_source.py settle <APK>" "$RUNNER_TEMP/qself-settle.log"
           elif [[ "$UPLOAD_OUTCOME" == failure ]]; then
