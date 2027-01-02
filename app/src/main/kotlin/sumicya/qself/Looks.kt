@@ -60,6 +60,9 @@ private fun installResumeHook() {
             // 壁纸动态色资源可在 QQ 后台期间更新；回到前台时丢弃角色缓存，避免继续画旧壁纸色。
             Palette.invalidate()
             watch(decor)
+            // 已存在的标题栏、输入区和设置入口不会因为只失效缓存而主动重套文字/tint；
+            // 在恢复前台这一条统一入口补一次，保证同一帧切到新的 MD3E 角色色。
+            refreshLooks()
             noteTopInsets(decor)
             restoreStatusBar(activity)
             // 每个 Activity 只在第一次恢复前台时展开一次：从对话框、选图页退回来不算「进入」。
@@ -292,6 +295,9 @@ private val watched = WeakHashMap<View, WeakReference<AppearanceObserver>>()
 private var preferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
 fun refreshLooks() {
+    // 壁纸或主题变化时开关值可能不变；统一刷新先丢缓存，让所有现有材质读取同一份角色色。
+    Palette.invalidate()
+    refreshPageAnimations()
     if (!on("未读实数")) restoreBadgeLayouts() else refreshNativeBadges?.invoke()
     refreshAioHeaders()
     refreshSecNavBars()
@@ -402,6 +408,7 @@ private class AppearanceObserver(decor: View) : ViewTreeObserver.OnGlobalLayoutL
 }
 
 fun resetLooks() {
+    resetPageAnimations()
     watched.values.mapNotNull { it.get() }.forEach { it.dispose() }
     watched.clear()
     preferenceListener?.let { store()?.unregisterOnSharedPreferenceChangeListener(it) }

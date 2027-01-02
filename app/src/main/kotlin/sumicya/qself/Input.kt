@@ -10,7 +10,12 @@ import java.util.WeakHashMap
 
 /** 不搬移、不隐藏输入或按钮；玻璃只覆盖真实 EditText，不再给整个按钮父框铺底。 */
 /** 「输入区被接管」这一个判断散在十来处，改一个开关要改十处；收成一条。 */
-internal fun inputStyled() = on("输入栏药丸") || on("玻璃底栏")
+internal fun inputStyled(inputPillOn: Boolean, glassBarOn: Boolean): Boolean = inputPillOn || glassBarOn
+internal fun inputStyled() = inputStyled(on("输入栏药丸"), on("玻璃底栏"))
+
+/** 快捷栏胶囊只跟随「输入栏药丸」，输入区背景和面板玻璃跟随两项输入样式的总开关。 */
+internal fun inputDecorationEnabled(pillOnly: Boolean, inputPillOn: Boolean, glassBarOn: Boolean): Boolean =
+    if (pillOnly) inputPillOn else inputStyled(inputPillOn, glassBarOn)
 
 internal val inputs = WeakHashMap<EditText, WeakReference<NativeInput>>()
 internal val inputDecorations = WeakHashMap<View, InputDecoration>()
@@ -581,8 +586,7 @@ fun tgInput(edit: EditText, strip: ViewGroup? = null, sendBtn: View? = null) {
 }
 
 fun refreshInputLayout() {
-    val enabled = on("输入栏药丸")
-    inputDecorations.values.toList().forEach { if (enabled) it.apply() else it.restore() }
+    inputDecorations.values.toList().forEach { it.syncCurrent() }
     msgListUnderScrolls.values.toList().forEach { it.sync() }
     panelGlasses.values.toList().forEach { it.sync() }
     liveInputs().forEach { it.sync() }
@@ -594,4 +598,5 @@ fun resetInputLayout() {
     msgListUnderScrolls.values.toList().forEach { it.restore() }; msgListUnderScrolls.clear()
     panelGlasses.values.toList().forEach { it.dispose() }; panelGlasses.clear()
     liveInputs().forEach { it.dispose() }; inputs.clear()
+    aioInputTopY = 0
 }

@@ -185,7 +185,11 @@ private fun restoreUi(): Boolean {
     val restore = Runnable {
         try {
             resetMessageStyle(); resetChatLayout(); resetInputLayout(); resetLooks(); resetMenus()
-        } catch (t: Throwable) { failure = t } finally { finished.countDown() }
+        } catch (t: Throwable) { failure = t }
+        finally {
+            runCatching { FrameMeter.dispose() }.onFailure { if (failure == null) failure = it }
+            finished.countDown()
+        }
     }
     if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) restore.run()
     else {

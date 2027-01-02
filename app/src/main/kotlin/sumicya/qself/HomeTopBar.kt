@@ -63,7 +63,7 @@ private fun tintHomeIcons(v: View?, dark: Boolean) {
             homeTopIconTints[v] = v.imageTintList
             homeTopIconRecorded[v] = true
         }
-        val target = if (dark) bright else homeTopIconTints[v]
+        val target = bright
         if (v.imageTintList != target) v.imageTintList = target
     } else if (v is ViewGroup) {
         for (i in 0 until v.childCount) tintHomeIcons(v.getChildAt(i), dark)

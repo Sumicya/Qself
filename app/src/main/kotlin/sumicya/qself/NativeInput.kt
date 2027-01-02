@@ -19,11 +19,11 @@ private fun InputDecoration.sync(on: Boolean) = if (on) apply() else restore()
 
 /** 取（或建）这个 View 的装饰账并按开关节流。十一处调用点原来都是「getOrPut 再三元」两行。 */
 internal fun decorate(v: View, hide: Boolean = false, pillOnly: Boolean = false) {
-    inputDecorations.getOrPut(v) { InputDecoration(v, hide) }.sync(if (pillOnly) on("输入栏药丸") else inputStyled())
+    inputDecorations.getOrPut(v) { InputDecoration(v, hide, pillOnly) }.syncCurrent()
 }
 
 
-internal class InputDecoration(view: View, private val hide: Boolean = false) {
+internal class InputDecoration(view: View, private val hide: Boolean = false, private val pillOnly: Boolean = false) {
     private val view = WeakReference(view)
     private val background = view.background
     private val foreground = view.foreground
@@ -45,6 +45,7 @@ internal class InputDecoration(view: View, private val hide: Boolean = false) {
             if (hidden) { it.visibility = visibility; hidden = false }
         }
     }
+    fun syncCurrent() = sync(inputDecorationEnabled(pillOnly, on("输入栏药丸"), on("玻璃底栏")))
 }
 
 internal class SendButtonPill(view: View) {
@@ -68,8 +69,8 @@ internal class SendButtonPill(view: View) {
             updateSmoothRadii(v.background, targetRadius)
             dirty = true
         }
-        if (v is android.widget.TextView && night()) {
-            // 输入框里的字跟气泡一样走 onSurface：写死纯白在浅色玻璃上会看不见。
+        if (v is android.widget.TextView) {
+            // 输入框里的字跟气泡一样走 onSurface：浅色/深色都跟随当前 MD3E 角色。
             val onSurface = Palette.roles().onSurface
             if (v.currentTextColor != onSurface) { v.setTextColor(onSurface); dirty = true }
         }
@@ -224,13 +225,13 @@ internal class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = n
     fun attachSendButton(view: View) {
         if (sendPill == null) sendPill = SendButtonPill(view)
     }
-    private fun brightenIconsIn(group: ViewGroup?, dark: Boolean) {
+    private fun brightenIconsIn(group: ViewGroup?) {
         if (group == null) return
         val brightTint = android.content.res.ColorStateList.valueOf(Palette.roles().onSurface)
         fun walk(v: View) {
             if (v is android.widget.ImageView) {
                 if (!iconTints.containsKey(v)) iconTints[v] = v.imageTintList
-                val want = if (dark) brightTint else iconTints[v]
+                val want = brightTint
                 if (v.imageTintList != want) v.imageTintList = want
             } else if (v is ViewGroup && (v as View) !== edit.get()) {
                 for (i in 0 until v.childCount) v.getChildAt(i)?.let(::walk)
@@ -290,16 +291,13 @@ internal class NativeInput(edit: EditText, strip: ViewGroup?, sendBtn: View? = n
         if (edit.paddingLeft != padL || edit.paddingRight != padR) {
             edit.setPadding(padL, origPadding[1], padR, origPadding[3])
         }
-        val dark = night()
-        if (dark) {
-            // 正文 onSurface、占位 onSurfaceVariant：MD3 里这两级就是「主文字/次文字」。
-            val wantText = Palette.roles().onSurface
-            val wantHint = Palette.roles().onSurfaceVariant
-            if (edit.currentTextColor != wantText) edit.setTextColor(wantText)
-            if (edit.currentHintTextColor != wantHint) edit.setHintTextColor(wantHint)
-        }
-        brightenIconsIn((edit.parent as? ViewGroup)?.parent as? ViewGroup ?: edit.parent as? ViewGroup, dark)
-        brightenIconsIn(strip.get(), dark)
+        // 正文 onSurface、占位 onSurfaceVariant：MD3 里这两级就是「主文字/次文字」。
+        val wantText = Palette.roles().onSurface
+        val wantHint = Palette.roles().onSurfaceVariant
+        if (edit.currentTextColor != wantText) edit.setTextColor(wantText)
+        if (edit.currentHintTextColor != wantHint) edit.setHintTextColor(wantHint)
+        brightenIconsIn((edit.parent as? ViewGroup)?.parent as? ViewGroup ?: edit.parent as? ViewGroup)
+        brightenIconsIn(strip.get())
         repositionSafeArea(edit)
         sendPill?.apply()
         glass.sync()

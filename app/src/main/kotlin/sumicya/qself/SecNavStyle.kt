@@ -91,15 +91,10 @@ internal class SecNavBarState(val nav: ViewGroup) : ViewTreeObserver.OnPreDrawLi
                 recordedIconBgs[v] = true
             }
             if (v.background != null) v.background = null
-            if (dark) {
-                if (v.imageTintList != bright) v.imageTintList = bright
-            } else {
-                val orig = savedIconTints[v]
-                if (v.imageTintList != orig) v.imageTintList = orig
-            }
+            if (v.imageTintList != bright) v.imageTintList = bright
         } else if (v is TextView) {
             if (!savedTextColors.containsKey(v)) savedTextColors[v] = v.currentTextColor
-            if (dark) v.setTextColor(Palette.roles().onSurface) else savedTextColors[v]?.let(v::setTextColor)
+            v.setTextColor(Palette.roles().onSurface)
         } else if (v is ViewGroup) {
             for (i in 0 until v.childCount) tintTree(v.getChildAt(i), dark)
         }
@@ -384,15 +379,10 @@ internal class SearchBarState(val bar: ViewGroup) {
                 savedIconTints[v] = v.imageTintList
                 recordedIconTints[v] = true
             }
-            if (dark) {
-                if (v.imageTintList != bright) v.imageTintList = bright
-            } else {
-                val orig = savedIconTints[v]
-                if (v.imageTintList != orig) v.imageTintList = orig
-            }
+            if (v.imageTintList != bright) v.imageTintList = bright
         } else if (v is TextView) {
             if (!savedTextColors.containsKey(v)) savedTextColors[v] = v.currentTextColor
-            if (dark) v.setTextColor(Palette.roles().onSurface) else savedTextColors[v]?.let(v::setTextColor)
+            v.setTextColor(Palette.roles().onSurface)
         } else if (v is ViewGroup) {
             for (i in 0 until v.childCount) tintTree(v.getChildAt(i), dark)
         }

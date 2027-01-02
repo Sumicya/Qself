@@ -90,6 +90,20 @@ class ProtoTest {
         assertTrue(kotlin.math.abs(once.velocity-split.velocity) < .00001f)
     }
 
+    @Test fun nestedGlassNeverStartsAnotherBackdropRecording() {
+        assertTrue(glassMayRecordBackdrop(recordingAllowed = true, busy = false))
+        assertFalse(glassMayRecordBackdrop(recordingAllowed = true, busy = true))
+        assertFalse(glassMayRecordBackdrop(recordingAllowed = false, busy = false))
+    }
+
+    @Test fun pageBackTransformIsClampedAndRestoresAtTheEnd() {
+        assertEquals(1f, backScale(-1f))
+        assertEquals(.94f, backScale(1f), .0001f)
+        assertEquals(80f, backShift(1f, 800, edgeLeft = true))
+        assertEquals(-80f, backShift(1f, 800, edgeLeft = false))
+        assertEquals(80f, backShift(2f, 800, edgeLeft = true))
+    }
+
     @Test fun badgeBindingRetainsRealCountBeforeSetRedTextResetsIt() {
         val original = arrayOf<Any?>(null, 3, 12345, 99, "")
         val fixed = unclampedBadgeArgs(original)

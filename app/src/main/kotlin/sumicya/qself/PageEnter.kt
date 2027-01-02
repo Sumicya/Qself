@@ -56,6 +56,9 @@ private fun spring() = android.view.animation.PathInterpolator(0.34f, 1.56f, 0.6
 /** 同一个根 700ms 内只展开一次：Activity 恢复与 AIO 建页会同时来报同一个页面。 */
 private val enteredPages = WeakHashMap<View, Long>()
 
+/** 正在播放的进入动画。热重载时必须把半截 transform 还原。 */
+private val activeEnterViews = WeakHashMap<View, Boolean>()
+
 /**
  * 跳过一次进页也留一行：验收时要能分清「根本没触发」和「触发了但被挡住」。
  * 少了这一行，五次连开只导出三条收尾时，就只能靠猜是闸挡的、还是页面不该动。
@@ -128,6 +131,7 @@ private fun playEnter(v: View, source: String) {
     val sinceLast = now - (enteredPages[v] ?: 0L)
     if (sinceLast < 700L) return recordEnterSkip("700ms 去重", source, "距上次=${sinceLast}ms")
     enteredPages[v] = now
+    activeEnterViews[v] = true
     // 上一次返回手势的半路位移必须在这里清掉：cancel() 会丢掉被取消动画的 withEndAction
     //（AOSP ViewPropertyAnimator 的 onAnimationCancel 把它从 mAnimatorOnEndMap 里删掉），
     // 而 backSettle 的归零正写在那个 endAction 里；不清的话新页面会带着最多 10% 屏宽的横向偏移进来。
@@ -165,6 +169,7 @@ private fun playEnter(v: View, source: String) {
                 v.translationX = 0f
                 v.pivotX = v.width / 2f
                 v.pivotY = v.height / 2f
+                activeEnterViews.remove(v)
                 recordQselfEvent(
                     "进入收尾 : ${if (cancelled) "取消" else "自然结束"} " +
                         "收尾前 比例=${(restX * 1000).roundToInt() / 1000f}," +
@@ -274,11 +279,12 @@ private fun backSettle(root: View) {
  * `onCloseAnimationEndRunnable`（ActionBarLayout.java:2955-2962），动画没跑完不摘页。
  * 改前这里直接调 `backSettle`：把滑到一半的页面弹回 1.0 再让 QQ 摘掉，肉眼看是「先缩一下又弹回原大小」。
  */
-private fun backClose(root: View, handoff: () -> Unit) {
+private fun backClose(root: View, handoff: () -> Unit, canHandoff: () -> Boolean = { true }) {
     var handed = false
     fun once() {
         if (handed) return
         handed = true
+        if (!canHandoff()) return
         handoff()
         // 复位放在交回之后：页面可能被 QQ 复用，留在 alpha 0 就是整页看不见。
         root.animate().setListener(null)
@@ -326,22 +332,43 @@ private fun backClose(root: View, handoff: () -> Unit) {
  * 返回手势的观察者：所有事件原样转发，进度只用来给页面做 transform。
  * QQ 注册的 OnBackAnimationCallback 在这里换一个包装件；注销时按原引用换回去，行为与不装模块时一致。
  */
-private class BackDispatcher(private val activity: Activity, private val base: OnBackInvokedDispatcher) : OnBackInvokedDispatcher {
-    private val forwards = ArrayList<Pair<OnBackInvokedCallback, OnBackInvokedCallback>>()
+private class BackDispatcher(activity: Activity, private val base: OnBackInvokedDispatcher) : OnBackInvokedDispatcher {
+    private val activity = WeakReference(activity)
+    private data class Forward(
+        val priority: Int,
+        val original: OnBackInvokedCallback,
+        val wrapped: OnBackInvokedCallback,
+    )
+    private val forwards = ArrayList<Forward>()
 
     override fun registerOnBackInvokedCallback(priority: Int, callback: OnBackInvokedCallback) {
         val target: OnBackInvokedCallback =
             if (callback is OnBackAnimationCallback) BackGesture(activity, callback) else Plain(callback)
-        synchronized(forwards) { forwards += callback to target }
+        synchronized(forwards) { forwards += Forward(priority, callback, target) }
         base.registerOnBackInvokedCallback(priority, target)
     }
 
     override fun unregisterOnBackInvokedCallback(callback: OnBackInvokedCallback) {
         val target = synchronized(forwards) {
-            val index = forwards.indexOfFirst { it.first === callback }
-            if (index >= 0) forwards.removeAt(index).second else null
+            val index = forwards.indexOfFirst { it.original === callback }
+            if (index >= 0) forwards.removeAt(index).wrapped else null
         } ?: callback
         base.unregisterOnBackInvokedCallback(target)
+    }
+
+    /** 把 QQ 已登记的回调换回真实 dispatcher，避免下一代继续收到旧包装器。 */
+    fun dispose() {
+        val old = synchronized(forwards) { forwards.toList().also { forwards.clear() } }
+        old.forEach { entry ->
+            (entry.wrapped as? BackGesture)?.dispose()
+            runCatching { base.unregisterOnBackInvokedCallback(entry.wrapped) }
+            runCatching { base.registerOnBackInvokedCallback(entry.priority, entry.original) }
+        }
+    }
+
+    fun refresh() {
+        synchronized(forwards) { forwards.map { it.wrapped } }
+            .forEach { (it as? BackGesture)?.resetForToggle() }
     }
 
     private class Plain(private val delegate: OnBackInvokedCallback) : OnBackInvokedCallback {
@@ -349,7 +376,7 @@ private class BackDispatcher(private val activity: Activity, private val base: O
     }
 }
 
-private class BackGesture(private val activity: Activity, private val delegate: OnBackAnimationCallback) :
+private class BackGesture(private val activity: WeakReference<Activity>, private val delegate: OnBackAnimationCallback) :
     OnBackAnimationCallback {
     private var root: WeakReference<View>? = null
     private var edgeLeft = true
@@ -357,17 +384,24 @@ private class BackGesture(private val activity: Activity, private val delegate: 
     private var frames = 0
     private var startedAt = 0L
     private var closing = false
+    private var disposed = false
 
     override fun onBackStarted(backEvent: BackEvent) {
+        if (disposed) return delegate.onBackStarted(backEvent)
         startedAt = android.os.SystemClock.uptimeMillis()
         frames = 0
         maxProgress = 0f
         edgeLeft = backEvent.swipeEdge != BackEvent.EDGE_RIGHT
-        root = WeakReference(pageContent(activity)?.takeIf { pageAnimatable(activity) })
+        val activity = activity.get()
+        root = WeakReference(if (on("页面过渡动效")) activity?.let { pageContent(it)?.takeIf { pageAnimatable(it) } } else null)
         delegate.onBackStarted(backEvent)
     }
 
     override fun onBackProgressed(backEvent: BackEvent) {
+        if (disposed || !on("页面过渡动效")) {
+            resetForToggle()
+            return delegate.onBackProgressed(backEvent)
+        }
         val progress = backEvent.progress.coerceIn(0f, 1f)
         frames++
         if (progress > maxProgress) maxProgress = progress
@@ -376,19 +410,32 @@ private class BackGesture(private val activity: Activity, private val delegate: 
     }
 
     override fun onBackCancelled() {
+        if (disposed) return delegate.onBackCancelled()
         root?.get()?.let(::backSettle)
         report("取消")
         delegate.onBackCancelled()
     }
 
     override fun onBackInvoked() {
+        if (disposed || !on("页面过渡动效")) return delegate.onBackInvoked()
         // 过渡期间吞掉重复的返回：上游拿 transitionAnimationInProgress 挡这一下。
         if (closing) return
         val v = root?.get()
         report("提交")
         if (v == null) return delegate.onBackInvoked()
         closing = true
-        backClose(v) { delegate.onBackInvoked() }
+        backClose(v, { delegate.onBackInvoked() }, { !disposed && on("页面过渡动效") })
+    }
+
+    fun resetForToggle() {
+        root?.get()?.let(::resetPageTransform)
+        root = null
+        closing = false
+    }
+
+    fun dispose() {
+        disposed = true
+        resetForToggle()
     }
 
     /** 没有进度事件就不写这行：那说明 QQ 没启用预测性返回，写了只会变成噪声。 */
@@ -407,10 +454,40 @@ private fun predictiveBack() {
     hook(Activity::class.java.getMethod("getOnBackInvokedDispatcher"), gated = false) { chain ->
         val real = chain.proceed() as? OnBackInvokedDispatcher ?: return@hook chain.proceed()
         val activity = chain.thisObject as? Activity ?: return@hook real
-        if (!on("页面过渡动效")) return@hook real
         if (activity.window?.isFloating == true) return@hook real
         backDispatchers.getOrPut(activity) { BackDispatcher(activity, real) }
     }
+}
+
+private fun resetPageTransform(view: View) {
+    view.animate().cancel()
+    view.animate().setListener(null)
+    view.alpha = 1f
+    view.scaleX = 1f
+    view.scaleY = 1f
+    view.translationX = 0f
+    view.pivotX = view.width / 2f
+    view.pivotY = view.height / 2f
+}
+
+/** 关闭开关时立即清掉当前页面变换，dispatcher 包装继续保留以便重新打开后接住回调。 */
+internal fun refreshPageAnimations() {
+    if (on("页面过渡动效")) return
+    (activeEnterViews.keys.toList() + enteredPages.keys.toList()).distinct().forEach(::resetPageTransform)
+    activeEnterViews.clear()
+    enteredPages.clear()
+    enteredActivities.clear()
+    backDispatchers.values.toList().forEach { it.refresh() }
+}
+
+/** 热重载的完整页面动效清理：状态、半截变换、预测返回包装器一起收口。 */
+internal fun resetPageAnimations() {
+    (activeEnterViews.keys.toList() + enteredPages.keys.toList()).distinct().forEach(::resetPageTransform)
+    activeEnterViews.clear()
+    enteredPages.clear()
+    enteredActivities.clear()
+    backDispatchers.values.toList().forEach { it.dispose() }
+    backDispatchers.clear()
 }
 
 /**

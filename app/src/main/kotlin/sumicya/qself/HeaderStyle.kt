@@ -244,12 +244,7 @@ internal class HeaderState(
                 savedIconTints[view] = view.imageTintList
                 recordedIconTints[view] = true
             }
-            if (dark) {
-                if (view.imageTintList != bright) view.imageTintList = bright
-            } else {
-                val orig = savedIconTints[view]
-                if (view.imageTintList != orig) view.imageTintList = orig
-            }
+            if (view.imageTintList != bright) view.imageTintList = bright
         } else if (view is TextView) {
             // sm1.u#f (0x7f0a2ec2 ivTitleBtnLeft) 是 TextView，返回箭头图标设在其 background 上，不能置空其 background！
             if (recordedBgTints[view] != true) {
@@ -257,16 +252,9 @@ internal class HeaderState(
                 recordedBgTints[view] = true
             }
             if (!savedSubColors.containsKey(view)) savedSubColors[view] = view.currentTextColor
-            if (dark) {
-                if (view.backgroundTintList != bright) view.backgroundTintList = bright
-                view.compoundDrawableTintList = bright
-                view.setTextColor(Palette.roles().onSurface)
-            } else {
-                val orig = savedBgTints[view]
-                if (view.backgroundTintList != orig) view.backgroundTintList = orig
-                view.compoundDrawableTintList = null
-                savedSubColors[view]?.let(view::setTextColor)
-            }
+            if (view.backgroundTintList != bright) view.backgroundTintList = bright
+            view.compoundDrawableTintList = bright
+            view.setTextColor(Palette.roles().onSurface)
         } else if (view is ViewGroup) {
             for (i in 0 until view.childCount) tintIcons(view.getChildAt(i), dark)
         }
@@ -397,16 +385,16 @@ internal class HeaderState(
         titleTv?.let {
             it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Miuix.HEADER_TITLE_SP)
             it.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            if (dark) it.setTextColor(Palette.roles().onSurface) else origTitleColor?.let(it::setTextColor)
+            it.setTextColor(Palette.roles().onSurface)
         }
         titleTailTv?.let {
-            if (dark) it.setTextColor(Palette.roles().onSurfaceVariant) else origTailColor?.let(it::setTextColor)
+            it.setTextColor(Palette.roles().onSurfaceVariant)
         }
         for (sub in listOf(centerSub1(), centerSub2())) sub?.let {
             if (!savedSubColors.containsKey(it)) savedSubColors[it] = it.currentTextColor
             it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Miuix.HEADER_SUB_SP)
             it.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            if (dark) it.setTextColor(Palette.roles().onSurfaceVariant) else savedSubColors[it]?.let(it::setTextColor)
+            it.setTextColor(Palette.roles().onSurfaceVariant)
         }
         bar.requestLayout(); bar.invalidate()
     }

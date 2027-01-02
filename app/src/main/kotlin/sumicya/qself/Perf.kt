@@ -210,6 +210,13 @@ internal object MainThreadMeter {
         thread.start()
         watchdog = thread
     }
+
+    /** 热重载时停止旧代看门狗，避免新旧 ClassLoader 各留一条后台线程。 */
+    fun stopWatchdog() {
+        watchdog?.interrupt()
+        watchdog = null
+        reset()
+    }
 }
 
     /** 装主线程消息钩子。counted=false：每秒上千次，进钩子计数会刷满事件流；只认主线程。 */
@@ -299,6 +306,21 @@ internal object FrameMeter {
         CostMeter.reset()
     }
 
+    /** 移除 Choreographer 回调并清掉旧代诊断状态；热重载后由新代重新安装。 */
+    @Synchronized
+    fun dispose() {
+        val clock = frameClock as? android.view.Choreographer
+        val callback = frameCallback as? android.view.Choreographer.FrameCallback
+        if (clock != null && callback != null) runCatching { clock.removeFrameCallback(callback) }
+        frameClock = null
+        frameCallback = null
+        waker = null
+        installed = false
+        MainThreadMeter.stopWatchdog()
+        frameEventSink = null
+        reset()
+    }
+
     private val ring = FloatArray(FRAME_RING)
     private var ringIdx = 0
     private var ringSize = 0
@@ -324,6 +346,8 @@ internal object FrameMeter {
     @Volatile private var drewSinceCallback = false
     @Volatile private var drawSignalSeen = false
     @Volatile private var loopPosted = false
+    private var frameClock: Any? = null
+    private var frameCallback: Any? = null
 
     /** 记一帧的真实间隔（毫秒）。纯计算，JVM 单测可以直接灌数。 */
     @Synchronized
@@ -448,6 +472,7 @@ internal object FrameMeter {
         val choreographer = android.view.Choreographer.getInstance()
         val callback = object : android.view.Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
+                if (!installed) return
                 loopPosted = false
                 val last = lastNanos
                 lastNanos = frameTimeNanos
@@ -463,6 +488,8 @@ internal object FrameMeter {
                 }
             }
         }
+        frameClock = choreographer
+        frameCallback = callback
         // 唤醒器存成 Any：JVM 单测里没有 Choreographer，字段带上 FrameCallback 类型会在类加载时就炸。
         waker = { if (!loopPosted) { loopPosted = true; choreographer.postFrameCallback(callback) } }
         loopPosted = true

@@ -128,6 +128,13 @@ class SwitchTest {
         assertEquals(tint(roles.secondaryContainer, 0xD8), Palette.glassBottom(roles))
     }
 
+    @Test fun inputDecorationRefreshUsesTheSameSwitchAsItsCreationPath() {
+        assertTrue(inputDecorationEnabled(pillOnly = false, inputPillOn = false, glassBarOn = true))
+        assertFalse(inputDecorationEnabled(pillOnly = true, inputPillOn = false, glassBarOn = true))
+        assertTrue(inputDecorationEnabled(pillOnly = true, inputPillOn = true, glassBarOn = false))
+        assertFalse(inputDecorationEnabled(pillOnly = false, inputPillOn = false, glassBarOn = false))
+    }
+
     // ── Perf.kt 的 CostMeter ─────────────────────────────────────────────────
 
     @Test fun costMeterCountsEveryCallAndAveragesPerCall() {
